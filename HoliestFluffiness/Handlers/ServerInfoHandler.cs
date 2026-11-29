@@ -137,7 +137,7 @@ public sealed class ServerInfoHandler : IDisposable
 
     private void UpdateNearbyEntry()
     {
-        var shown = config.NearbyDtrEnabled;
+        var shown = config.NearbyDtrEnabled && !clientState.IsPvP;
         if (dtrNearby.Shown != shown) dtrNearby.Shown = shown;
         if (!shown) return;
 

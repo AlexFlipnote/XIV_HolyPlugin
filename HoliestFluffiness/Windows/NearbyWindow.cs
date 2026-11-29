@@ -26,6 +26,7 @@ public sealed class NearbyWindow : Window, IDisposable
     private readonly ICondition      condition;
     private readonly ICommandManager commandManager;
     private readonly IGameGui        gameGui;
+    private readonly IClientState    clientState;
 
     private string searchText      = string.Empty;
     private bool   useRegex;
@@ -49,7 +50,7 @@ public sealed class NearbyWindow : Window, IDisposable
 
     public NearbyWindow(
         Configuration config, NearbyHandler handler, IObjectTable objectTable,
-        ITargetManager targetManager, ICondition condition, ICommandManager commandManager, IGameGui gameGui)
+        ITargetManager targetManager, ICondition condition, ICommandManager commandManager, IGameGui gameGui, IClientState clientState)
         : base("Nearby Players##HFNearby")
     {
         this.config         = config;
@@ -59,12 +60,19 @@ public sealed class NearbyWindow : Window, IDisposable
         this.condition      = condition;
         this.commandManager = commandManager;
         this.gameGui        = gameGui;
+        this.clientState    = clientState;
 
         Size          = new Vector2(500, 430);
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
     public void Dispose() { }
+
+    // Runs every frame even while closed; shuts the window if it was left open going into PvP
+    public override void PreOpenCheck()
+    {
+        if (IsOpen && clientState.IsPvP) IsOpen = false;
+    }
 
     public override bool DrawConditions()
     {
@@ -101,7 +109,7 @@ public sealed class NearbyWindow : Window, IDisposable
     public void DrawMarkers()
     {
         if (!config.NearbyMarkTargeting || !config.NearbyShowTargeters) return;
-        if (condition[ConditionFlag.PvPDisplayActive]) return;
+        if (clientState.IsPvP || condition[ConditionFlag.PvPDisplayActive]) return;
 
         var dl   = ImGui.GetBackgroundDrawList();
         var col  = ImGui.GetColorU32(config.NearbyMarkTargetingColour);

@@ -262,8 +262,8 @@ public sealed class Plugin : IDalamudPlugin
         doorbellHandler.OnAlreadyHere += OnDoorbellAlreadyHere;
         readyCheckHandler.ReadyCheckEnded += foodCheckHandler.Invalidate;
         foodCheckHandler.CountdownStarted += OnCountdownStartedFlash;
-        nearbyWindow           = new NearbyWindow(configuration, nearbyHandler, ObjectTable, TargetManager, Condition, CommandManager, GameGui);
-        nearbyHandler.ShouldRun = () => nearbyWindow.IsOpen || configuration.NearbyDtrEnabled;
+        nearbyWindow           = new NearbyWindow(configuration, nearbyHandler, ObjectTable, TargetManager, Condition, CommandManager, GameGui, ClientState);
+        nearbyHandler.ShouldRun = () => !ClientState.IsPvP && (nearbyWindow.IsOpen || configuration.NearbyDtrEnabled);
         fateListWindow         = new FateListWindow(FateTable, TextureProvider);
         pingChartWindow        = new PingChartWindow(serverInfoHandler);
         fpsChartWindow         = new FpsChartWindow(serverInfoHandler);
