@@ -50,6 +50,12 @@ public sealed class LotterySaleWindow : Window
     // opening the same placard again copies again (entry counts may have moved since).
     private string? autoCopiedKey;
 
+    // The placard fills its fields in over a few frames, so the auto-copy waits for price and size
+    // to show up (or this long since the plot first parsed) before copying a partial line.
+    private string? autoCopyPendingKey;
+    private DateTime autoCopyPendingSince;
+    private static readonly TimeSpan AutoCopyMaxWait = TimeSpan.FromSeconds(2);
+
     public LotterySaleWindow(Configuration config, CharacterDb characterDb, IGameGui gameGui, IObjectTable objectTable)
         : base("Lottery##HFLotterySale", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoSavedSettings)
     {
@@ -84,7 +90,8 @@ public sealed class LotterySaleWindow : Window
     {
         if (sale == null)
         {
-            autoCopiedKey = null;
+            autoCopiedKey      = null;
+            autoCopyPendingKey = null;
             return;
         }
 
@@ -92,6 +99,15 @@ public sealed class LotterySaleWindow : Window
 
         var key = $"{world}|{sale.District}|{sale.Ward}|{sale.Plot}";
         if (key == autoCopiedKey) return;
+
+        if (key != autoCopyPendingKey)
+        {
+            autoCopyPendingKey   = key;
+            autoCopyPendingSince = DateTime.UtcNow;
+        }
+
+        var complete = sale.Price != null && sale.Size != null;
+        if (!complete && DateTime.UtcNow - autoCopyPendingSince < AutoCopyMaxWait) return;
 
         autoCopiedKey = key;
         ImGui.SetClipboardText(CopyText(sale));
