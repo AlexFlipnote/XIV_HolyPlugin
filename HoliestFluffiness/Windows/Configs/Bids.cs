@@ -92,10 +92,12 @@ public partial class ConfigWindow
         bool lifestreamOn  = Common.IsPluginLoaded(pluginInterface, "Lifestream");
         string? currentKey = Common.GetCurrentPlayerKey(objectTable);
 
+        int bidCount = cachedBids?.Count ?? 0;
         BeginSection(
-            "Bids",
+            bidCount > 0 ? $"Bids ({bidCount})" : "Bids",
             "Housing lottery bids are tracked automatically when you place or confirm a bid. " +
-            "Once the lottery concludes, whether you win and claim the plot, get refunded, or simply lose, the entry is removed automatically, anything still listed here is still an active, unresolved bid.");
+            "Once the lottery concludes, whether you win and claim the plot, get refunded, or simply lose, the entry is removed automatically, anything still listed here is still an active, unresolved bid.",
+            id: "Bids");
 
         DrawTableToolbar(ref bidFilter, "##bidfilter", LoadBids, "Refresh##bidrefresh");
 

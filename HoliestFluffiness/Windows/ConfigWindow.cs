@@ -508,13 +508,13 @@ public partial class ConfigWindow : Window
 
     // ── Section helpers ───────────────────────────────────────────────────────
 
-    private void BeginSection(string title, string? desc = null, Action? afterTitle = null)
+    private void BeginSection(string title, string? desc = null, Action? afterTitle = null, string? id = null)
     {
         // This child exists only to give each section its own scroll position; ##main already
         // paints the single faded ChildBg layer, so this one must stay transparent or the two
         // stack into a visibly more opaque background.
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
-        ImGui.BeginChild(title + "##sec", new Vector2(0, 0), false);
+        ImGui.BeginChild((id ?? title) + "##sec",new Vector2(0, 0), false);
 
         ImGui.Dummy(new Vector2(0, 6));
         if (Theme.UseCustom) ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColGold);
