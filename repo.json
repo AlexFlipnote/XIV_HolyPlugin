@@ -24,17 +24,17 @@
             "fluffiness",
             "cute"
         ],
-        "AssemblyVersion": "0.12.47",
+        "AssemblyVersion": "0.12.48",
         "DalamudApiLevel": 15,
         "IconUrl": "https://raw.githubusercontent.com/AlexFlipnote/XIV_HolyPlugin/master/HoliestFluffiness/Images/icon.png",
         "ImageUrls": [],
         "IsHide": false,
         "IsTestingExclusive": false,
-        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.47/latest.zip",
-        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.47/latest.zip",
-        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.47/latest.zip",
-        "Changelog": "Fixed \"Auto-copy lottery sales\" sometimes leaving the price out of the copied line. The placard fills in its details over a few frames, and the auto-copy fired as soon as it could read the plot and entry count, before the price had loaded. It now waits until the price and plot size are shown before copying, and only falls back to copying what it has if they still have not appeared after 2 seconds. The \"Copy sale\" button was not affected.",
-        "DownloadCount": 591,
-        "LastUpdate": 1796076283
+        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.48/latest.zip",
+        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.48/latest.zip",
+        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.48/latest.zip",
+        "Changelog": "The Bids page title now shows how many bids you have placed, like \"Bids (3)\". With no bids it stays as just \"Bids\".",
+        "DownloadCount": 593,
+        "LastUpdate": 1796077534
     }
 ]
