@@ -156,6 +156,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
     private const int MaxSpikes = 100;
     public const int FrameRingLen = 3000; // ~25-50 s depending on FPS; lows need a long window to mean anything
     private readonly float[] frameRing = new float[FrameRingLen];
+    private readonly float[] fpsSortBuf = new float[FrameRingLen];
     private int  frameRingPos, frameRingCount;
     private long lastDrawTs, startTs, lastLoadingTs;
     private List<(string Name, object Ds)> spikeDrawSources = [];
@@ -270,22 +271,23 @@ internal sealed class ProcessMonitorHandler : IDisposable
 
         var n = frameRingCount;
         if (n < 10) { FpsStats = default; return; }
-        var buf = new float[n];
-        // Order does not matter here, and the ring fills from index 0, so the first n slots are the live ones
+        // Order does not matter here, and the ring fills from index 0, so the first n slots are the live ones.
+        // One buffer for the life of the handler: this runs twice a second while hdebug is open.
+        var buf = fpsSortBuf;
         Array.Copy(frameRing, buf, n);
-        Array.Sort(buf);
+        Array.Sort(buf, 0, n);
 
         double sum = 0;
-        foreach (var f in buf) sum += f;
-        static float WorstAvg(float[] sorted, int count)
+        for (var i = 0; i < n; i++) sum += buf[i];
+        static float WorstAvg(float[] sorted, int len, int count)
         {
             double s = 0;
-            for (var i = sorted.Length - count; i < sorted.Length; i++) s += sorted[i];
+            for (var i = len - count; i < len; i++) s += sorted[i];
             return (float)(s / count);
         }
 
-        var w1  = WorstAvg(buf, Math.Max(1, n / 100));
-        var w01 = WorstAvg(buf, Math.Max(1, n / 1000));
+        var w1  = WorstAvg(buf, n, Math.Max(1, n / 100));
+        var w01 = WorstAvg(buf, n, Math.Max(1, n / 1000));
         FpsStats = ((float)(1000.0 / (sum / n)), 1000f / w1, 1000f / w01, n);
     }
 

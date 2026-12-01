@@ -49,7 +49,9 @@ public sealed unsafe class ActionFadeHandler : IDisposable
         {
             hook = gameInterop.HookFromAddress<AddonActionBarBase.Delegates.UpdateHotbarSlot>(
                 AddonActionBarBase.MemberFunctionPointers.UpdateHotbarSlot, Detour);
-            hook.Enable();
+            // The game calls this for every hotbar slot every frame, so the hook only runs while the
+            // feature is on; SetEnabled flips it when the setting changes
+            if (config.ActionFadeEnabled) hook.Enable();
             HookRegistry.Record(nameof(ActionFadeHandler), "UpdateHotbarSlot", hook);
         }
         catch (Exception ex)
@@ -60,6 +62,16 @@ public sealed unsafe class ActionFadeHandler : IDisposable
     }
 
     public bool IsAvailable => hook != null;
+
+    // Called from the settings toggle (main thread). Turning off puts every slot back to opaque first.
+    public void SetEnabled(bool enabled)
+    {
+        if (hook == null) return;
+        if (enabled) { hook.Enable(); return; }
+        hook.Disable();
+        if (wasActive) ResetAll();
+        wasActive = false;
+    }
 
     private bool Active => config.ActionFadeEnabled;
 
@@ -96,10 +108,27 @@ public sealed unsafe class ActionFadeHandler : IDisposable
         // Level is the synced level while synced, so this only catches actions the sync took away;
         // cooldowns, resources and range are left to the game's own greying
         var entry = (ActionBarSlotNumberArray*)&numbers->IntArray[numberIndex];
-        var level = objectTable.LocalPlayer?.Level ?? 0;
+        var level = LevelThisFrame();
         var fade  = entry->Type == SlotType.Action && level > 0 && ActionLevel(entry->ActionId) > level;
 
         Apply(slot, fade);
+    }
+
+    // The detour runs once per slot (~150 a frame); the object table hands out a wrapper per lookup,
+    // so read the level once per frame instead
+    private uint levelFrame = uint.MaxValue;
+    private byte level;
+
+    private byte LevelThisFrame()
+    {
+        var fw = FFXIVClientStructs.FFXIV.Client.System.Framework.Framework.Instance();
+        var frame = fw != null ? fw->FrameCounter : 0;
+        if (frame != levelFrame || frame == 0)
+        {
+            levelFrame = frame;
+            level      = objectTable.LocalPlayer?.Level ?? 0;
+        }
+        return level;
     }
 
     private byte ActionLevel(uint actionId)

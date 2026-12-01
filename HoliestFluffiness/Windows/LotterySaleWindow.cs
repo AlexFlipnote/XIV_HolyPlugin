@@ -70,16 +70,33 @@ public sealed class LotterySaleWindow : Window
         RespectCloseHotkey = false;
     }
 
+    // Reading every string off the placard and running the regexes is the expensive part, and the
+    // text only fills in over the first moments (price and size arrive late), so a new placard
+    // parses at once and an open one rechecks four times a second instead of every frame
+    private nint lastParsedAddon;
+    private long nextParseMs;
+    private const long ReparseMs = 250;
+
     public override unsafe void PreOpenCheck()
     {
-        sale = null;
         var addon = config.WardInfoWindowEnabled ? GetAddon() : null;
-        if (addon != null) sale = Parse(ReadAllText(addon));
-
-        if (sale != null && Common.TryGetLocalPlayer(objectTable, out var player))
+        var now   = Environment.TickCount64;
+        if (addon == null)
         {
-            world = player.CurrentWorld.ValueNullable?.Name.ExtractText();
-            RefreshOwnBid(Common.CharacterKey(player), sale);
+            sale = null;
+            lastParsedAddon = 0;
+        }
+        else if ((nint)addon != lastParsedAddon || now >= nextParseMs)
+        {
+            lastParsedAddon = (nint)addon;
+            nextParseMs     = now + ReparseMs;
+            sale = Parse(ReadAllText(addon));
+
+            if (sale != null && Common.TryGetLocalPlayer(objectTable, out var player))
+            {
+                world = player.CurrentWorld.ValueNullable?.Name.ExtractText();
+                RefreshOwnBid(Common.CharacterKey(player), sale);
+            }
         }
 
         IsOpen = sale != null;

@@ -58,6 +58,16 @@ public sealed class NearbyHandler : IDisposable
 
     public void ClearTargeterHistory() => PreviousTargeters.Clear();
 
+    // True while something needs the full player list (the Nearby window). Otherwise only the server
+    // bar's count is wanted, and that skips the per-player records, strings and sort entirely.
+    public Func<bool>? DetailWanted { get; set; }
+
+    // Matches NearbyPlayers.Count when the list is built, but is kept current even when it is not
+    public int NearbyCount { get; private set; }
+
+    private readonly HashSet<uint>            partyIds    = [];
+    private readonly Dictionary<uint, string> jobAbbrevs  = [];
+
     private void OnUpdate(IFramework fw)
     {
         if (ShouldRun?.Invoke() != true) return;
@@ -67,27 +77,50 @@ public sealed class NearbyHandler : IDisposable
         var local = objectTable.LocalPlayer;
         if (local == null) return;
 
-        UpdateNearby(local);
+        if (DetailWanted?.Invoke() == true)
+            UpdateNearby(local);
+        else
+            CountNearby(local);
+
         if (config.NearbyShowTargeters)
             UpdateTargeters(local);
-        else
-            CurrentTargeters = [];
+        else if (CurrentTargeters.Count > 0)
+            CurrentTargeters = []; // only on change: the window re-sorts whenever this reference changes
+    }
+
+    private bool Counts(IPlayerCharacter pc, IPlayerCharacter local) =>
+        pc.GameObjectId != local.GameObjectId && pc.ObjectIndex < 240 && pc.Level != 0 &&
+        !(config.NearbyFilterLowLevel && pc.Level <= 3) &&
+        !(config.NearbyFilterAfk && pc.OnlineStatus.RowId == 17);
+
+    private void CountNearby(IPlayerCharacter local)
+    {
+        var count = config.NearbyDebugSelf ? 1 : 0;
+        foreach (var obj in objectTable)
+            if (obj is IPlayerCharacter pc && Counts(pc, local)) count++;
+        NearbyCount = count;
+    }
+
+    private string JobAbbrev(IPlayerCharacter pc)
+    {
+        var id = pc.ClassJob.RowId;
+        if (jobAbbrevs.TryGetValue(id, out var abbrev)) return abbrev;
+        abbrev = pc.ClassJob.ValueNullable?.Abbreviation.ExtractText() ?? "?";
+        jobAbbrevs[id] = abbrev;
+        return abbrev;
     }
 
     private unsafe void UpdateNearby(IPlayerCharacter local)
     {
-        var partyIds  = partyList.Select(m => m.EntityId).ToHashSet();
+        partyIds.Clear();
+        foreach (var m in partyList) partyIds.Add(m.EntityId);
         var localFcTag = local.CompanyTag.TextValue;
         var players   = new List<NearbyPlayer>();
 
         foreach (var obj in objectTable)
         {
             if (obj is not IPlayerCharacter pc) continue;
-            if (pc.GameObjectId == local.GameObjectId) continue;
-            if (pc.ObjectIndex >= 240) continue;
-            if (pc.Level == 0) continue;
-            if (config.NearbyFilterLowLevel && pc.Level <= 3) continue;
-            if (config.NearbyFilterAfk && pc.OnlineStatus.RowId == 17) continue;
+            if (!Counts(pc, local)) continue;
 
             var chara    = (Character*)pc.Address;
             var isFriend = chara->IsFriend;
@@ -98,7 +131,7 @@ public sealed class NearbyHandler : IDisposable
                 pc.Name.TextValue,
                 Common.WorldName(pc) ?? "",
                 fcTag,
-                pc.ClassJob.ValueNullable?.Abbreviation.ExtractText() ?? "?",
+                JobAbbrev(pc),
                 pc.Level,
                 partyIds.Contains(pc.EntityId),
                 isFriend,
@@ -127,6 +160,7 @@ public sealed class NearbyHandler : IDisposable
         NearbyPlayers = [.. players
             .OrderByDescending(p => p.IsParty ? 4 : p.IsFriend ? 3 : p.IsLocalFc ? 2 : 0)
             .ThenBy(p => p.Name)];
+        NearbyCount = NearbyPlayers.Count;
     }
 
     private void UpdateTargeters(IPlayerCharacter local)

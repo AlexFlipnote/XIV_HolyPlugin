@@ -31,8 +31,18 @@ public sealed class DoorbellHandler : IDisposable
     public event Action<string, string, uint>? OnLeft;
     public event Action<List<(string Name, string World, uint WorldId)>>? OnAlreadyHere;
 
-    public DoorbellHandler(IClientState clientState, IObjectTable objectTable, IFramework framework)
+    private readonly Configuration config;
+    private bool baselinePending;
+
+    // Off by default for everyone, so the scan only runs while some doorbell output is switched on
+    private bool AnyEnabled =>
+        config.DoorbellEnterChat || config.DoorbellEnterSound ||
+        config.DoorbellLeaveChat || config.DoorbellLeaveSound ||
+        config.DoorbellAlreadyHereChat || config.DoorbellAlreadyHereSound;
+
+    public DoorbellHandler(Configuration config, IClientState clientState, IObjectTable objectTable, IFramework framework)
     {
+        this.config        = config;
         this.clientState   = clientState;
         this.objectTable   = objectTable;
         this.framework     = framework;
@@ -63,6 +73,17 @@ public sealed class DoorbellHandler : IDisposable
         if (nowMs < nextScanMs) return;
         nextScanMs = nowMs + ScanIntervalMs;
 
+        if (!AnyEnabled)
+        {
+            // Forget who is here; if it is switched on mid-visit, the next scan is a silent baseline
+            // instead of announcing everyone in the house as having just walked in
+            if (knownPlayers.Count > 0) knownPlayers.Clear();
+            baselinePending = nowMs > 2000;
+            return;
+        }
+        var baseline = baselinePending;
+        baselinePending = false;
+
         seen.Clear();
 
         foreach (var obj in objectTable)
@@ -77,12 +98,14 @@ public sealed class DoorbellHandler : IDisposable
             {
                 var worldId = pc.HomeWorld.RowId;
                 var world   = Common.WorldName(pc) ?? "";
-                knownPlayers[id] = new KnownPlayer { Name = pc.Name.TextValue, World = world, WorldId = worldId, LastSeenMs = nowMs };
+                var name    = pc.Name.TextValue;
+                knownPlayers[id] = new KnownPlayer { Name = name, World = world, WorldId = worldId, LastSeenMs = nowMs };
 
+                if (baseline) continue;
                 if (nowMs > 2000)
-                    OnEntered?.Invoke(pc.Name.TextValue, world, worldId);
+                    OnEntered?.Invoke(name, world, worldId);
                 else
-                    alreadyHereQueue.Add((pc.Name.TextValue, world, worldId));
+                    alreadyHereQueue.Add((name, world, worldId));
             }
             else
             {

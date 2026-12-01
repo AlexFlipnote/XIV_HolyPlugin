@@ -118,9 +118,15 @@ public sealed class ServerInfoHandler : IDisposable
     public void SetFpsClickAction(Action leftClick, Action rightClick)
         => dtrFps.OnClick = e => (e.ClickType == MouseClickType.Right ? rightClick : leftClick)();
 
+    // The ping loop sleeps on this while nothing shows a ping, instead of waking every second
+    private readonly SemaphoreSlim pingSignal = new(0, 1);
+    private long nextDcCheckMs;
+
     private unsafe void OnUpdate(IFramework fw)
     {
-        pingWanted = clientState.IsLoggedIn && config.ServerInfoPingEnabled;
+        var wanted = clientState.IsLoggedIn && config.ServerInfoPingEnabled;
+        if (wanted && !pingWanted && pingSignal.CurrentCount == 0) pingSignal.Release();
+        pingWanted = wanted;
         if (!clientState.IsLoggedIn)
         {
             if (dtrPing.Shown)   dtrPing.Shown   = false;
@@ -129,7 +135,13 @@ public sealed class ServerInfoHandler : IDisposable
             return;
         }
 
-        UpdateDcAddress();
+        // Only the ping fallback needs the data centre, and it only changes with the world
+        var nowMs = Environment.TickCount64;
+        if (pingWanted && nowMs >= nextDcCheckMs)
+        {
+            nextDcCheckMs = nowMs + 1000;
+            UpdateDcAddress();
+        }
         UpdateFps();
         UpdatePingEntry();
         UpdateNearbyEntry();
@@ -141,7 +153,7 @@ public sealed class ServerInfoHandler : IDisposable
         if (dtrNearby.Shown != shown) dtrNearby.Shown = shown;
         if (!shown) return;
 
-        var count = nearbyHandler?.NearbyPlayers.Count ?? 0;
+        var count = nearbyHandler?.NearbyCount ?? 0;
         if (count == lastNearbyCount) return;
         lastNearbyCount = count;
         dtrNearby.Text    = $"\U0000e033 {count}";
@@ -319,10 +331,10 @@ public sealed class ServerInfoHandler : IDisposable
     {
         while (!token.IsCancellationRequested)
         {
-            // Nothing shows the result, so skip the TCP table read and the ping entirely
+            // Nothing shows the result: sleep until OnUpdate signals that ping was switched on
             if (!pingWanted)
             {
-                await Task.Delay(1000, token).ConfigureAwait(false);
+                await pingSignal.WaitAsync(token).ConfigureAwait(false);
                 continue;
             }
 

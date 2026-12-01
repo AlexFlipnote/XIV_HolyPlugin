@@ -48,6 +48,9 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
     // Space between the media buttons; each one's click area reaches halfway into it
     private const float  ButtonSpacing = 8f;
     private static readonly MediaAction[] Buttons = [MediaAction.Previous, MediaAction.TogglePlayPause, MediaAction.Next];
+    // ImGui ids for the hit areas, built once rather than formatted every frame
+    private static readonly string[] ButtonIds = ["##hfmediaexpbarPrevious", "##hfmediaexpbarTogglePlayPause", "##hfmediaexpbarNext"];
+    private static readonly string[] TextIds   = ["##hfmediaexpbarclick0", "##hfmediaexpbarclick1"];
     // The percentage, right-aligned in a box as wide as "100%" so the track never moves, then a track
     // this wide VolumeGap after it
     private const float  VolumeWidth       = 80f;
@@ -222,7 +225,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
             hoveredButton = -1;
             for (var i = 0; showButtons && i < Buttons.Length; i++)
             {
-                if (HitArea($"##hfmediaexpbar{Buttons[i]}", buttonRects[i].Min, buttonRects[i].Max, out var hovered))
+                if (HitArea(ButtonIds[i], buttonRects[i].Min, buttonRects[i].Max, out var hovered))
                     media.Send(Buttons[i]);
                 if (hovered) hoveredButton = i;
             }
@@ -231,7 +234,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
             else volumeDragging = false;
 
             for (var i = 0; clickAction != null && i < textRects.Length; i++)
-                if (textShown[i] && HitArea($"##hfmediaexpbarclick{i}", textRects[i].Min, textRects[i].Max, out _)) clickAction();
+                if (textShown[i] && HitArea(TextIds[i], textRects[i].Min, textRects[i].Max, out _)) clickAction();
         }
         ImGui.End();
         ImGui.PopStyleVar(3);

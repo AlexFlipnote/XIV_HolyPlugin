@@ -106,8 +106,18 @@ internal static class Common
     }
 
     // Null while the world sheet row is unresolvable, which happens briefly during zone/login
-    internal static string? WorldName(IPlayerCharacter player) =>
-        player.HomeWorld.ValueNullable?.Name.ExtractText();
+    // World names never change at runtime; scans of every nearby player call this, so the Excel lookup
+    // and text extraction happen once per world instead of once per player per scan
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<uint, string> worldNames = new();
+
+    internal static string? WorldName(IPlayerCharacter player)
+    {
+        var id = player.HomeWorld.RowId;
+        if (worldNames.TryGetValue(id, out var cached)) return cached;
+        var name = player.HomeWorld.ValueNullable?.Name.ExtractText();
+        if (!string.IsNullOrEmpty(name)) worldNames[id] = name;
+        return name;
+    }
 
     // Canonical "Name@World" identity used as the key for every per-character store.
     internal static string CharacterKey(IPlayerCharacter player) =>

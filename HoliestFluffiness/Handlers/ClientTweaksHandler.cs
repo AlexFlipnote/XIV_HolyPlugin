@@ -16,6 +16,7 @@ public sealed unsafe class ClientTweaksHandler : IDisposable
     private readonly IAddonLifecycle addonLifecycle;
     private readonly IFramework      framework;
     private readonly IntPtr          windowHandle;
+    private readonly IClientState    clientState;
 
     [DllImport("user32.dll")]
     private static extern int SendMessage(IntPtr hWnd, int wMsg, IntPtr wParam, IntPtr lParam);
@@ -31,12 +32,13 @@ public sealed unsafe class ClientTweaksHandler : IDisposable
         "ShopExchangeItemDialog", "FGSExitDialog",
     };
 
-    public ClientTweaksHandler(Configuration config, IAddonLifecycle addonLifecycle, IFramework framework, IntPtr windowHandle)
+    public ClientTweaksHandler(Configuration config, IAddonLifecycle addonLifecycle, IFramework framework, IntPtr windowHandle, IClientState clientState)
     {
         this.config         = config;
         this.addonLifecycle = addonLifecycle;
         this.framework      = framework;
         this.windowHandle   = windowHandle;
+        this.clientState    = clientState;
 
         addonLifecycle.RegisterListener(AddonEvent.PostSetup,           "_ActionBar", OnActionBarUpdate);
         addonLifecycle.RegisterListener(AddonEvent.PostRequestedUpdate, "_ActionBar", OnActionBarUpdate);
@@ -57,7 +59,8 @@ public sealed unsafe class ClientTweaksHandler : IDisposable
                 SendMessage(windowHandle, WM_CLOSE, 0, 0);
         }
 
-        if (config.TitleMovieDisabled)
+        // The lobby idle timer only matters on the title and character select screens
+        if (config.TitleMovieDisabled && !clientState.IsLoggedIn)
         {
             var agent = AgentLobby.Instance();
             if (agent != null) agent->IdleTime = 0;

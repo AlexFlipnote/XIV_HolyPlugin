@@ -99,7 +99,9 @@ public sealed class MediaHandler : IDisposable
     private static readonly TimeSpan CachedTimelineGrace = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan SeekMarkerWindow    = TimeSpan.FromMilliseconds(500);
     private const int AfterCommandMs    = 150;
-    private const int DisabledMs        = 2000;
+    // Nothing has read Current for this long: no window, bar or server entry is showing media, so
+    // the worker parks until something asks again instead of polling Windows for nobody
+    private const int DemandWindowMs    = 3000;
     private const int RequestTimeoutMs  = 5000;
     private const int PropsTimeoutMs    = 2000;
     private const int MaxSessions       = 16;
@@ -119,6 +121,8 @@ public sealed class MediaHandler : IDisposable
     private readonly Thread thread;
     private volatile bool stopping;
     private volatile MediaSnapshot? current;
+    private long          lastDemandMs;
+    private volatile bool parked;
 
     // Worker-thread only
     private nint manager;
@@ -152,8 +156,19 @@ public sealed class MediaHandler : IDisposable
     // False once Windows refused the session manager (Wine, stripped-down installs); stays false
     public bool IsAvailable { get; private set; } = true;
 
-    // Null when disabled or nothing has an open media session
-    public MediaSnapshot? Current => current;
+    // Null when disabled or nothing has an open media session. Reading it is what keeps the worker
+    // polling: every consumer reads it each frame while visible, and a parked worker wakes on the read.
+    public MediaSnapshot? Current
+    {
+        get
+        {
+            Volatile.Write(ref lastDemandMs, Environment.TickCount64);
+            if (parked) wake.Set();
+            return current;
+        }
+    }
+
+    private bool Demanded => Environment.TickCount64 - Volatile.Read(ref lastDemandMs) < DemandWindowMs;
 
     public void Send(MediaAction command, long arg = 0)
     {
@@ -176,7 +191,13 @@ public sealed class MediaHandler : IDisposable
             var wait = 0;
             while (!stopping)
             {
-                if (wait > 0) wake.WaitOne(wait);
+                if (wait != 0)
+                {
+                    // Timeout.Infinite parks until a command, a read of Current or Dispose wakes us
+                    parked = wait == Timeout.Infinite;
+                    wake.WaitOne(wait);
+                    parked = false;
+                }
                 if (stopping) break;
                 try
                 {
@@ -203,14 +224,18 @@ public sealed class MediaHandler : IDisposable
         {
             commands.Clear();
             current = null;
-            return DisabledMs;
+            return Timeout.Infinite;
         }
+
+        // Enabled but nothing on screen wants it and no command is waiting: keep the last snapshot
+        // (a /media command reads it, which wakes us for a fresh one) and sleep until asked
+        if (!Demanded && commands.IsEmpty) return Timeout.Infinite;
 
         if (manager == 0 && !TryCreateManager())
         {
             IsAvailable = false;
             current     = null;
-            return DisabledMs;
+            return Timeout.Infinite;
         }
 
         var session = PickSession();
@@ -220,7 +245,9 @@ public sealed class MediaHandler : IDisposable
             var commanded = session != 0 && RunCommands(session);
             current = session == 0 ? null : Read(session);
             if (commanded) return AfterCommandMs;
-            if (!timelineMissing) return PollMs;
+            // Fast sampling only catches Firefox's brief timeline reports while playing; paused, a
+            // play/pause flip re-anchors the cached timeline anyway, so there is nothing to catch
+            if (!timelineMissing || current?.Status != MediaStatus.Playing) return PollMs;
             WatchTimeline(session);
             return 0;
         }

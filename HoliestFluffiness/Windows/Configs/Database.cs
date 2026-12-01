@@ -203,6 +203,25 @@ public partial class ConfigWindow
 
     // A character is stale if it was last seen more than N days ago, or if it has never been
     // logged into (only seen on the character select screen, so Gil was never read).
+    // The stale list only changes with the table, the day setting, or the clock crossing someone's
+    // cutoff, so rebuild it on those instead of filtering and sorting the whole table every frame
+    private IReadOnlyList<CharacterRecord>? staleSource;
+    private int                             staleDays = -1;
+    private long                            staleBuiltMs;
+    private List<CharacterRecord>           staleCache = [];
+
+    private List<CharacterRecord> StaleForBulkUpdate(IReadOnlyList<CharacterRecord> all, int days)
+    {
+        var now = Environment.TickCount64;
+        if (ReferenceEquals(all, staleSource) && days == staleDays && now - staleBuiltMs < 30_000) return staleCache;
+        var cutoff   = DateTime.UtcNow.AddDays(-days);
+        staleCache   = OrderForBulkUpdate(all.Where(r => IsStale(r, cutoff)));
+        staleSource  = all;
+        staleDays    = days;
+        staleBuiltMs = now;
+        return staleCache;
+    }
+
     private static bool IsStale(CharacterRecord r, DateTime cutoffUtc) => r.Gil < 0 || r.LastSeen < cutoffUtc;
 
     private void DrawUpdater()
@@ -227,10 +246,9 @@ public partial class ConfigWindow
             return;
         }
 
-        var all     = characterDb.GetAll();
+        var all     = characterDb.GetAllCached();
         var days    = configuration.CharactersDbStaleDays;
-        var cutoff  = DateTime.UtcNow.AddDays(-days);
-        var stale   = OrderForBulkUpdate(all.Where(r => IsStale(r, cutoff)));
+        var stale   = StaleForBulkUpdate(all, days);
         var skipped = all.Count - stale.Count;
         var dayWord = days == 1 ? "day" : "days";
 
@@ -258,6 +276,7 @@ public partial class ConfigWindow
     private void StartBulkUpdate(List<CharacterRecord> chars)
     {
         if (chars.Count == 0) return;
+        chars = [.. chars]; // the stale list is a shared cache; the run gets its own copy
         bulkUpdateCts?.Cancel();
         bulkUpdateCts?.Dispose();
         bulkUpdateCts = new CancellationTokenSource();

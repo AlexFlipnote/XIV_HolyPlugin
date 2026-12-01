@@ -85,6 +85,14 @@ public sealed unsafe class RenderingHandler : IDisposable
 
     private void OnFrameworkUpdate(IFramework fw)
     {
+        // Off with nothing left to restore: the common case for every user, so it must not read
+        // conditions or the render manager. The slow path below only runs to undo an applied state.
+        if (!config.DisableRenderEnabled && appliedDisabled == null && ecommonsFrameData == null)
+        {
+            unfocusedSince = 0;
+            return;
+        }
+
         var manager = Manager.Instance();
         if (manager == null) return;
 

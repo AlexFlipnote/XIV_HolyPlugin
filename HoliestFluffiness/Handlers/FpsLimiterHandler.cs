@@ -54,12 +54,20 @@ public sealed class FpsLimiterHandler : IDisposable
 
     private unsafe void OnUpdate(IFramework fw)
     {
+        // Every user pays for this subscription, so with no cap configured it must cost two branches
+        if (!config.FpsLimitEnabled && !config.FpsLimitBackgroundEnabled && !config.FpsLimitAfkEnabled)
+        {
+            if (lastTarget != 0) { ActiveTarget = lastTarget = 0; nextFrame = 0; IsLimiting = false; }
+            return;
+        }
+
         var gameFw = GameFramework.Instance();
         int? target = null;
         if (gameFw != null)
         {
             var inactive = gameFw->WindowInactive;
-            var afk      = objectTable[0] is IPlayerCharacter pc && pc.OnlineStatus.RowId == AfkOnlineStatus;
+            // The object table hands out a wrapper per lookup; only pay for it when the AFK cap needs it
+            var afk      = config.FpsLimitAfkEnabled && objectTable[0] is IPlayerCharacter pc && pc.OnlineStatus.RowId == AfkOnlineStatus;
 
             if (inactive && config.FpsLimitBackgroundEnabled)
                 target = Math.Clamp(config.FpsLimitBackgroundTarget, MinBackgroundFps, MaxBackgroundFps);

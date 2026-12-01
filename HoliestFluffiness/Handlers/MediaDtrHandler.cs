@@ -39,8 +39,9 @@ public sealed class MediaDtrHandler : IDisposable
 
     private void OnUpdate(IFramework fw)
     {
-        var song  = media.Current;
-        var shown = config.MediaEnabled && config.MediaDtrEnabled && clientState.IsLoggedIn && song is { Title.Length: > 0 };
+        // Reading Current keeps the media worker polling, so only read it when the entry could show
+        var song  = config.MediaEnabled && config.MediaDtrEnabled && clientState.IsLoggedIn ? media.Current : null;
+        var shown = song is { Title.Length: > 0 };
         if (entry.Shown != shown) entry.Shown = shown;
         if (!shown || song == null) return;
 

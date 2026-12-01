@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
@@ -151,7 +152,7 @@ public class MediaWindow : Window, IDisposable
     }
 
     // Cover on the left, song and artist beside it on one line each, cut with "..." when too long
-    private static void DrawHeader(MediaSnapshot song, IDalamudTextureWrap? cover)
+    private void DrawHeader(MediaSnapshot song, IDalamudTextureWrap? cover)
     {
         var start  = ImGui.GetCursorScreenPos();
         var lineH  = ImGui.GetTextLineHeightWithSpacing();
@@ -192,7 +193,18 @@ public class MediaWindow : Window, IDisposable
         ImGui.GetWindowDrawList().AddImageRounded(cover.Handle, start, start + size, Vector2.Zero, Vector2.One,
             ImGui.ColorConvertFloat4ToU32(Vector4.One), ArtRounding);
 
-    private static string Ellipsize(string text, float width)
+    // Trimming measures the text once per character it drops, so the result is kept per (text, width)
+    // instead of redone every frame; title and artist are the only two live entries
+    private readonly Dictionary<(string Text, float Width), string> ellipsized = [];
+
+    private string Ellipsize(string text, float width)
+    {
+        if (ellipsized.TryGetValue((text, width), out var cached)) return cached;
+        if (ellipsized.Count > 8) ellipsized.Clear();
+        return ellipsized[(text, width)] = EllipsizeUncached(text, width);
+    }
+
+    private static string EllipsizeUncached(string text, float width)
     {
         if (ImGui.CalcTextSize(text).X <= width) return text;
         for (var len = text.Length - 1; len > 0; len--)

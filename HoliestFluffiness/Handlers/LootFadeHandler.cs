@@ -29,9 +29,10 @@ public sealed unsafe class LootFadeHandler : IDisposable
         if (addon == null || addon->RootNode == null) return;
 
         // When the feature is off, hold the window fully opaque so toggling it restores immediately.
-        addon->RootNode->Color.A = config.LootFadeEnabled && AllLootRolled()
+        var alpha = config.LootFadeEnabled && AllLootRolled()
             ? (byte)(255 * (1f - config.LootFadePercent))
             : (byte)255;
+        if (addon->RootNode->Color.A != alpha) addon->RootNode->Color.A = alpha;
     }
 
     private static void OnFinalize(AddonEvent type, AddonArgs args)

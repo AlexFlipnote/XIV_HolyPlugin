@@ -132,6 +132,9 @@ public class FoodCheckHandler : IDisposable
     private void RunCheck(bool ignoreDutyFilter, int clearDelayMs = 30_000)
     {
         if (!clientState.IsLoggedIn) return;
+        // Nothing would be shown or played, so skip the party scan and Excel lookups entirely
+        // (Automatic triggers only; a manual /foodcheck always runs.)
+        if (!ignoreDutyFilter && !config.FoodCheckEcho && !config.FoodCheckSound && !config.FoodCheckHighlight) return;
         if (!ignoreDutyFilter && !PassesDutyFilter()) return;
 
         var all       = BuildEntries();
@@ -245,9 +248,12 @@ public class FoodCheckHandler : IDisposable
         clearCts?.Dispose();
         var cts = new CancellationTokenSource();
         clearCts = cts;
+        // Taken now: a second call can dispose cts before this task first runs, and reading
+        // .Token from a disposed source throws instead of cancelling
+        var token = cts.Token;
         Task.Run(async () =>
         {
-            try { await Task.Delay(delayMs, cts.Token); }
+            try { await Task.Delay(delayMs, token); }
             catch (OperationCanceledException) { return; }
             await framework.RunOnFrameworkThread(Invalidate);
         });

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Text.Json;
+using System.Threading;
 using SQLite;
 
 namespace HoliestFluffiness;
@@ -149,6 +150,7 @@ public sealed class CharacterDb : IDisposable
     private void RaiseChanged()
     {
         statsCache = null;
+        allCache   = null;
         Changed?.Invoke();
     }
 
@@ -222,6 +224,12 @@ public sealed class CharacterDb : IDisposable
         lock (dbLock) return [.. db.Table<CharacterRecord>()];
     }
 
+    // For UI that redraws every frame: one table read per change instead of per frame. Shared and
+    // read-only; anything that edits a record must use GetAll/GetByKey and Upsert.
+    private volatile IReadOnlyList<CharacterRecord>? allCache;
+
+    public IReadOnlyList<CharacterRecord> GetAllCached() => allCache ??= GetAll();
+
     public void Delete(string key)
     {
         lock (dbLock) db.Delete<CharacterRecord>(key);
@@ -284,17 +292,24 @@ public sealed class CharacterDb : IDisposable
     public void AddNote(NoteRecord note)
     {
         lock (dbLock) db.Insert(note);
+        Interlocked.Increment(ref notesVersion);
     }
 
     public void UpdateNote(NoteRecord note)
     {
         lock (dbLock) db.Update(note);
+        Interlocked.Increment(ref notesVersion);
     }
 
     public void DeleteNote(int id)
     {
         lock (dbLock) db.Delete<NoteRecord>(id);
+        Interlocked.Increment(ref notesVersion);
     }
+
+    // Bumped on every note write, so per-frame UI can cache query results until it changes
+    private int notesVersion;
+    public int NotesVersion => Volatile.Read(ref notesVersion);
 
     public void Dispose()
     {

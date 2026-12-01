@@ -150,7 +150,7 @@ public partial class ConfigWindow
         ConfigCheckbox(
             "Fade synced down actions##actionfade",
             configuration.ActionFadeEnabled,
-            v => configuration.ActionFadeEnabled = v,
+            v => { configuration.ActionFadeEnabled = v; actionFadeHandler.SetEnabled(v); },
             actionFadeHandler.IsAvailable
                 ? "Fades hotbar actions above your current level, like when synced down in a duty. Cooldowns and resources are left alone."
                 : "Unavailable: the hotbar update could not be hooked on your current game version.");

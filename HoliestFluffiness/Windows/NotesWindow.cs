@@ -109,7 +109,20 @@ public sealed class NotesWindow : Window, IDisposable
         return key != null ? characterDb.GetNotesForCharacter(key) : [.. characterDb.GetAllNotes().Where(n => n.IsGlobal)];
     }
 
+    // Draw runs every frame; the query, filter and sort only rerun when one of their inputs changes
+    private List<NoteRecord> filteredCache = [];
+    private (int Version, string? Key, Filter Filter, string Search)? filteredFor;
+
     private List<NoteRecord> GetFilteredNotes()
+    {
+        var inputs = (characterDb.NotesVersion, notesHandler.CurrentCharacterKey, filter, searchText);
+        if (filteredFor == inputs) return filteredCache;
+        filteredCache = BuildFilteredNotes();
+        filteredFor   = inputs;
+        return filteredCache;
+    }
+
+    private List<NoteRecord> BuildFilteredNotes()
     {
         var all = GetAllNotesForCharacter();
 

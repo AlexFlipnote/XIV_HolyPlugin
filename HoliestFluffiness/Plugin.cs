@@ -165,6 +165,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly IntPtr windowHandle;
     private readonly string originalTitle;
     private uint? lastTitleWorldId;
+    private long  lastTitleCheck;
 
     private CancellationTokenSource? loginCts;
     private readonly object ctsLock = new();
@@ -172,6 +173,8 @@ public sealed class Plugin : IDalamudPlugin
     private string? pendingLifestreamArgs;
     private HousingBidRecord? pendingBid;
     private (string district, int ward)? _loginZone;
+    // The zone announcement only matters right after login; outside that window chat lines skip the regex
+    private long loginZoneUntilMs;
     private string? lastKnownName;
     private string? lastKnownWorld;
 
@@ -233,10 +236,10 @@ public sealed class Plugin : IDalamudPlugin
         serverInfoHandler.SetNearbyHandler(nearbyHandler);
         commendationHandler    = new CommendationHandler(configuration, ClientState, Framework, PartyList);
         commendationHandler.OnCommendation += OnCommendationReceived;
-        doorbellHandler        = new DoorbellHandler(ClientState, ObjectTable, Framework);
+        doorbellHandler        = new DoorbellHandler(configuration, ClientState, ObjectTable, Framework);
         combatHitHandler       = new CombatHitHandler(configuration, FlyTextGui, PluginInterface, ObjectTable, GameInterop, Log);
         dynamicTravelerHandler  = new DynamicTravelerHandler(configuration, NamePlateGui, DataManager, Log);
-        clientTweaksHandler     = new ClientTweaksHandler(configuration, AddonLifecycle, Framework, windowHandle);
+        clientTweaksHandler     = new ClientTweaksHandler(configuration, AddonLifecycle, Framework, windowHandle, ClientState);
         renderingHandler        = new RenderingHandler(configuration, Framework, Condition, GameInterop, PluginInterface, Log);
         drawSheatheHandler      = new DrawSheatheHandler(configuration, GameInterop, Framework, ObjectTable, Log);
         lootFadeHandler         = new LootFadeHandler(configuration, AddonLifecycle);
@@ -263,7 +266,8 @@ public sealed class Plugin : IDalamudPlugin
         readyCheckHandler.ReadyCheckEnded += foodCheckHandler.Invalidate;
         foodCheckHandler.CountdownStarted += OnCountdownStartedFlash;
         nearbyWindow           = new NearbyWindow(configuration, nearbyHandler, ObjectTable, TargetManager, Condition, CommandManager, GameGui, ClientState);
-        nearbyHandler.ShouldRun = () => !ClientState.IsPvP && (nearbyWindow.IsOpen || configuration.NearbyDtrEnabled);
+        nearbyHandler.ShouldRun    = () => !ClientState.IsPvP && (nearbyWindow.IsOpen || configuration.NearbyDtrEnabled);
+        nearbyHandler.DetailWanted = () => nearbyWindow.IsOpen;
         fateListWindow         = new FateListWindow(FateTable, TextureProvider);
         pingChartWindow        = new PingChartWindow(serverInfoHandler);
         fpsChartWindow         = new FpsChartWindow(serverInfoHandler);
@@ -366,7 +370,7 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.Draw += windowSystem.Draw;
         PluginInterface.UiBuilder.Draw += nearbyWindow.DrawMarkers;
         PluginInterface.UiBuilder.Draw += mediaExpBarHandler.DrawOverlay;
-        PluginInterface.UiBuilder.Draw += () => Common.DrawToasts();
+        PluginInterface.UiBuilder.Draw += Common.DrawToasts;
         PluginInterface.UiBuilder.OpenConfigUi += OpenConfigUi;
         PluginInterface.UiBuilder.OpenMainUi   += OpenMainUi;
 
@@ -528,8 +532,10 @@ public sealed class Plugin : IDalamudPlugin
             return;
         }
 
+        // The media worker sleeps while nothing shows media, so the snapshot can be stale or empty here.
+        // Controls go straight to the worker (it ignores them with no session); only "now" needs data.
         var song = mediaHandler.Current;
-        if (song == null && sub is not ("help" or "?"))
+        if (song == null && sub is "now" or "np" or "song")
         {
             ChatGui.PrintError("[HF] Nothing is playing right now.");
             return;
@@ -938,6 +944,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnChatMessageZone(IHandleableChatMessage message)
     {
+        if (_loginZone != null || Environment.TickCount64 > loginZoneUntilMs) return;
         var m = LoginZoneRx.Match(message.Message.ToString());
         if (m.Success)
             _loginZone = (m.Groups[1].Value, int.Parse(m.Groups[2].Value));
@@ -946,6 +953,7 @@ public sealed class Plugin : IDalamudPlugin
     private void OnLogin()
     {
         _loginZone         = null;
+        loginZoneUntilMs   = Environment.TickCount64 + 60_000;
         switchingCharacter = false;
         if (ObjectTable[0] is IPlayerCharacter player)
         {
@@ -1093,8 +1101,16 @@ public sealed class Plugin : IDalamudPlugin
         SyncTitleMenuEntry();
 
         if (!configuration.ClientAppendNameOnLogin) return;
+
+        // The world only changes across a zone transition, so once a second is plenty; the object
+        // table hands out a wrapper per lookup and that is not worth paying every frame
+        var now = Environment.TickCount64;
+        if (now - lastTitleCheck < 1000) return;
+        lastTitleCheck = now;
+
         var player  = ObjectTable[0] as IPlayerCharacter;
-        var worldId = player?.CurrentWorld.IsValid == true ? (uint?)player.CurrentWorld.RowId : null;
+        var rowId   = player?.CurrentWorld.RowId ?? 0;
+        var worldId = rowId != 0 ? (uint?)rowId : null;
         if (worldId == lastTitleWorldId) return;
         lastTitleWorldId = worldId;
         UpdateClientTitle();
@@ -1103,6 +1119,7 @@ public sealed class Plugin : IDalamudPlugin
     public void Dispose()
     {
         Framework.Update -= OnClientTitleFrameworkUpdate;
+        PluginInterface.UiBuilder.Draw -= Common.DrawToasts;
         SetWindowText(windowHandle, originalTitle);
         ClientState.Login  -= OnLogin;
         ClientState.Logout -= OnLogout;
