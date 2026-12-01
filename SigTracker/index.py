@@ -79,36 +79,45 @@ def short_hash(path: Path) -> str:
     return hashlib.md5(path.read_bytes()[:4096]).hexdigest()[:8]
 
 
-def resolve_exe(cli_exe: Path | None) -> Path:
+def resolve_exe(cli_exe: Path | None) -> tuple[Path, str]:
     """
     Pick the exe to scan: --exe, then GAME_PATH from .env, then the default install path.
 
     GAME_PATH may point at ffxiv_dx11.exe itself or at the folder holding it.
+    Returns the path along with where it came from, for the scan header.
     """
     if cli_exe is not None:
-        return cli_exe
+        return cli_exe, "--exe"
 
     if not ENV_FILE.exists():
-        return DEFAULT_PATH
+        return DEFAULT_PATH, "default"
 
     raw = DotEnv(ENV_FILE, handle_key_not_found=True)["GAME_PATH"]
     if not raw:
-        return DEFAULT_PATH
+        return DEFAULT_PATH, "default"
 
     path = Path(str(raw)).expanduser()
-    return path / EXE_NAME if path.is_dir() else path
+    return (path / EXE_NAME if path.is_dir() else path), ".env"
 
 
-def scan(exe_path: Path) -> None:
+def scan(exe_path: Path, source: str) -> None:
     """Scan the given exe against every sig in Sigs.cs, recording new RVAs and anchor bytes."""
+    print(f"Exe ({source}): {exe_path}")
     if not exe_path.exists():
-        print(f"exe not found: {exe_path}")
-        print("Set GAME_PATH in SigTracker/.env (see .env.example) or pass 'scan --exe <path>'.")
+        print("exe not found. Set GAME_PATH in SigTracker/.env (see .env.example) or pass 'scan --exe <path>'.")
         return
 
     table = load_table()
-    data = pefile.PE(str(exe_path)).get_memory_mapped_image()
     ehash = short_hash(exe_path)
+    known = any(
+        h.get("exe_hash") == ehash
+        for p in SIGS_DIR.glob("*.json")
+        for h in load_sig(p)["history"]
+    )
+    print(f"Build {ehash} ({'seen before' if known else 'new build'}), scanning {len(table)} sigs\n")
+
+    data = pefile.PE(str(exe_path)).get_memory_mapped_image()
+    ok = failed = recorded = 0
 
     for name, pattern in sorted(table.items()):
         path = SIGS_DIR / f"{name}.json"
@@ -117,9 +126,18 @@ def scan(exe_path: Path) -> None:
         m = sig_to_regex(pattern).search(data)
 
         if m:
+            ok += 1
             rva = hex(m.start())
             anchor = data[m.start():m.start() + ANCHOR_N].hex(" ").upper()
+            note = ""
             if last.get("exe_hash") != ehash or last.get("pattern") != pattern:
+                recorded += 1
+                if not last:
+                    note = "  (new baseline)"
+                elif last.get("rva") != rva:
+                    note = f"  (recorded, moved from {last.get('rva')})"
+                else:
+                    note = "  (recorded)"
                 SIGS_DIR.mkdir(exist_ok=True)
                 entry["history"].append({
                     "pattern": pattern,
@@ -129,8 +147,9 @@ def scan(exe_path: Path) -> None:
                     "date": datetime.now(UTC).strftime("%Y-%m-%d"),
                 })
                 save_sig(entry)
-            print(f"  OK  {name}: {rva}{'  (new)' if not last else ''}")
+            print(f"  OK  {name}: {rva}{note}")
         else:
+            failed += 1
             print(f"FAIL  {name}: sig broken")
             if "bytes_at_rva" in last:
                 anchor = bytes.fromhex(last["bytes_at_rva"].replace(" ", ""))
@@ -148,6 +167,8 @@ def scan(exe_path: Path) -> None:
     for path in sorted(SIGS_DIR.glob("*.json")):
         if path.stem not in table:
             print(f" ORPH {path.stem}: history exists but no field in Sigs.cs, renamed or retired?")
+
+    print(f"\n{ok} ok, {failed} failed, {recorded} history entries written")
 
 
 def check() -> None:
@@ -208,7 +229,7 @@ if __name__ == "__main__":
 
     match args.cmd:
         case "scan":
-            scan(resolve_exe(args.exe))
+            scan(*resolve_exe(args.exe))
         case "check":
             check()
         case "list":
