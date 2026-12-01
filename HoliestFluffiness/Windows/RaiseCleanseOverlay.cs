@@ -4,12 +4,12 @@ using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Objects.SubKinds;
-using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Component.GUI;
+using CsBattleChara = FFXIVClientStructs.FFXIV.Client.Game.Character.BattleChara;
 
 namespace HoliestFluffiness.Windows;
 
@@ -106,20 +106,25 @@ public class RaiseCleanseOverlay : HfOverlayWindow
         }
         if (!showRaise && !showCleanse) return;
 
+        // Members straight from the HUD agent rather than eight object-table searches a frame. Raise
+        // casts only matter for a dead member, which is rare, so the scan of every player waits for one.
+        var anyDead = false;
+        for (var i = 0; i < 8 && showRaise && !anyDead; i++)
+            anyDead = Member(hud, i) is var m && m != null && m->Character.GameObject.IsDead();
+
         casts.Clear();
-        if (showRaise) CollectRaiseCasts(me.GameObjectId);
+        if (anyDead) CollectRaiseCasts(me.GameObjectId);
 
         for (var i = 0; i < 8; i++)
         {
-            var entityId = hud->PartyMembers[i].EntityId;
-            if (entityId is 0 or 0xE0000000) continue;
-            if (objectTable.SearchByEntityId(entityId) is not IBattleChara member) continue;
+            var member = Member(hud, i);
+            if (member == null) continue;
 
-            if (member.IsDead)
+            if (member->Character.GameObject.IsDead())
             {
                 if (!showRaise) continue;
                 var hasRaise = HasAnyStatus(member, RaiseStatuses);
-                casts.TryGetValue(member.GameObjectId, out var onMember);
+                casts.TryGetValue(member->Character.GameObject.GetGameObjectId(), out var onMember);
 
                 // Your raise is wasted if they already have one, or someone else got there first
                 if (onMember.ByMe && (hasRaise || onMember.ByOthers))
@@ -153,10 +158,17 @@ public class RaiseCleanseOverlay : HfOverlayWindow
         }
     }
 
-    private static bool HasAnyStatus(IBattleChara chara, HashSet<uint> ids)
+    private static unsafe CsBattleChara* Member(AgentHUD* hud, int i)
     {
-        foreach (var status in chara.StatusList)
-            if (ids.Contains(status.StatusId)) return true;
+        ref var m = ref hud->PartyMembers[i];
+        return m.EntityId is 0 or 0xE0000000 ? null : m.Object;
+    }
+
+    // Read off the game's status array directly; Dalamud's StatusList builds a wrapper per status
+    private static unsafe bool HasAnyStatus(CsBattleChara* chara, HashSet<uint> ids)
+    {
+        foreach (ref readonly var status in chara->StatusManager.Status)
+            if (status.StatusId != 0 && ids.Contains(status.StatusId)) return true;
         return false;
     }
 

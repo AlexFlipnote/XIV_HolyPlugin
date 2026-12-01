@@ -125,15 +125,22 @@ public sealed unsafe class CombatHitHandler : IDisposable
     public void TestHit(FlyTextKind kind, bool showText, string text, bool soundEnabled,
                         string soundPath, string defaultAbsolute, float volume)
     {
+        // Sound first: the fly text below goes through ClientStructs and can throw after a patch
+        if (soundEnabled)
+            SoundEngine.Play(string.IsNullOrEmpty(soundPath) ? defaultAbsolute : soundPath, volume);
         if (showText)
         {
             var label = string.IsNullOrEmpty(text)
                 ? SeString.Empty
                 : new SeStringBuilder().AddText(text).Build();
-            flyTextGui.AddFlyText(kind, 1, 3333, 0, SeString.Empty, label, 0, 0, 0);
+            // Dalamud's AddFlyText writes through StringArrayData.SetValue, broken on some game builds
+            try { flyTextGui.AddFlyText(kind, 1, 3333, 0, SeString.Empty, label, 0, 0, 0); }
+            catch (InvalidOperationException ex)
+            {
+                FeatureFaults.Report("CombatHitPreview", ex, disabled: false);
+                log.Warning(ex, "[HF] CombatHit: test fly text unavailable (ClientStructs sig broken by a patch).");
+            }
         }
-        if (soundEnabled)
-            SoundEngine.Play(string.IsNullOrEmpty(soundPath) ? defaultAbsolute : soundPath, volume);
     }
 
     private string Resolve(string configPath, string defaultRelative) =>

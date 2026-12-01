@@ -1199,6 +1199,7 @@ public sealed class Plugin : IDalamudPlugin
         doorbellHandler.Dispose();
         combatHitHandler.Dispose();
         dynamicTravelerHandler.Dispose();
+        SoundEngine.Shutdown();
         clientTweaksHandler.Dispose();
         renderingHandler.Dispose();
         drawSheatheHandler.Dispose();

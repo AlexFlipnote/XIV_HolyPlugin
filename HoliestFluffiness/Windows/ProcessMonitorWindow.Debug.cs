@@ -40,7 +40,7 @@ public sealed partial class ProcessMonitorWindow
         new("Apartment sweep walk", null,                                         ["PointWalker"],             ["PointWalker"],
             ["RMIWalk", "RMIWalkIsInputEnabled1", "RMIWalkIsInputEnabled2"], []),
         new("Combat hit sounds",    c => c.CombatCEnabled || c.CombatChoEnabled || c.CombatChtEnabled ||
-                                         c.CombatDEnabled || c.CombatDcEnabled,   ["CombatHitHandler"],        [], [], []),
+                                         c.CombatDEnabled || c.CombatDcEnabled,   ["CombatHitHandler"],        ["CombatHitPreview"], [], []),
         new("Draw/sheathe emote",   c => c.DrawSheatheEmoteEnabled,               ["DrawSheatheHandler"],      [], [], []),
         // Dalamud's nameplate FreeCompanyTag setter goes through StringArrayData.SetValue
         new("Dynamic traveler",     c => c.DynamicTravelerEnabled,                [],                          ["DynamicTraveler"], [], [CsSetValue]),

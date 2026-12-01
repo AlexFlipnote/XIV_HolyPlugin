@@ -44,7 +44,10 @@ public sealed record MediaSnapshot(
 
     public float Progress => HasTimeline ? (float)Math.Clamp(LivePosition / Duration, 0d, 1d) : 0f;
 
-    public string Display => Artist.Length > 0 ? $"{Title} - {Artist}" : Title;
+    // Built on first use and kept: the exp bar and DTR read it every frame. A `with` copy keeps the
+    // cached value, which is fine because nothing changes Title or Artist that way.
+    private string? display;
+    public string Display => display ??= Artist.Length > 0 ? $"{Title} - {Artist}" : Title;
 
     public string TimeText => HasTimeline ? $"{FormatTime(LivePosition)} / {FormatTime(Duration)}" : "";
 

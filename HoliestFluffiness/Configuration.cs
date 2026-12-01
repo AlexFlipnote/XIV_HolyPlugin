@@ -290,8 +290,13 @@ public class Configuration : IPluginConfiguration
             LoginInfoOrder = expected;
     }
 
+    // Every settings change goes through Save, so handlers that only hook the game while their
+    // feature is on resync from here instead of each checkbox calling into them
+    public event Action? Saved;
+
     public void Save()
     {
         pluginInterface.SavePluginConfig(this);
+        Saved?.Invoke();
     }
 }

@@ -398,8 +398,17 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         var x     = gaugePos.X;
         var width = (float)gaugeNode->AtkResNode.Width;
 
-        var plainTime = BuildTime(song, preview);
-        var time      = WithPaused(plainTime, song);
+        // The text only changes when the shown whole second does, so build it then instead of every frame
+        var shownPos = preview is { } fraction && song.HasTimeline ? song.Duration * fraction : song.LivePosition;
+        var timeKey  = (song.HasTimeline, (long)shownPos.TotalSeconds, song.Duration.Ticks, song.IsPlaying);
+        if (timeKey != lastTimeKey || cachedTime == null)
+        {
+            cachedPlainTime = BuildTime(song, preview);
+            cachedTime      = WithPaused(cachedPlainTime, song);
+            lastTimeKey     = timeKey;
+        }
+        var plainTime = cachedPlainTime!;
+        var time      = cachedTime;
         if (time != lastTime)
         {
             (timePlainWidth, timeAnchor) = MeasureAnchor(timeNode, plainTime);
@@ -538,6 +547,10 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         ButtonNode(0)->Width + ButtonNode(1)->Width + ButtonNode(2)->Width + ButtonSpacing * 2;
 
     // Sized once to the widest it can read; the text is right-aligned in it, so the track never moves
+    private (bool, long, long, bool) lastTimeKey;
+    private string? cachedPlainTime, cachedTime;
+    private int     lastVolumePercent = -1;
+
     private void UpdateVolumeText(float? volume)
     {
         var value = &volumeNode->AtkResNode;
@@ -545,11 +558,16 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         {
             volumeNode->SetText("100%");
             value->SetWidth((ushort)Math.Ceiling(Measure(volumeNode)));
-            lastVolumeText = "";
+            lastVolumeText    = "";
+            lastVolumePercent = -1;
         }
         if (volume is not { } level) return;
 
-        var text = $"{MathF.Round(level * 100)}%";
+        // Compare the number first so the string is only built when the shown percent changes
+        var percent = (int)MathF.Round(level * 100);
+        if (percent == lastVolumePercent) return;
+        lastVolumePercent = percent;
+        var text = $"{percent}%";
         if (text == lastVolumeText) return;
         volumeNode->SetText(text);
         lastVolumeText = text;
@@ -807,6 +825,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         volumeNode = CreateTextNode(addon, template, VolumeNodeId, AlignmentType.Right);
         addon->UldManager.UpdateDrawNodeList();
         lastLabel = lastTime = lastVolumeText = "";
+        lastVolumePercent = -1;
         lastLabelWidth = -1;
         buttonsPlaying = -1;
     }
