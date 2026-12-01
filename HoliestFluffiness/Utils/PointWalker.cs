@@ -54,6 +54,7 @@ public sealed unsafe class PointWalker : IDisposable
         }
         catch (Exception ex)
         {
+            FeatureFaults.Report("PointWalker", ex, disabled: true);
             log.Warning(ex, "[HF] PointWalker: input check sigs not found; walking to points is disabled.");
         }
 

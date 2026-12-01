@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Hooking;
 using Dalamud.Game.ClientState.Objects.SubKinds;
@@ -127,34 +128,42 @@ internal static class Common
     // Returns null instead of throwing: a patch that moves one signature should disable that
     // one feature, not take down the whole plugin from Plugin's constructor.
     internal static Hook<T>? TryCreateHook<T>(nint address, T detour, IGameInteropProvider gameInterop,
-        IPluginLog log, string failureMessage, bool enable = true) where T : Delegate
+        IPluginLog log, string failureMessage, bool enable = true,
+        [CallerFilePath] string callerFile = "") where T : Delegate
     {
         try
         {
+            // ClientStructs leaves an unresolved function pointer at 0 instead of throwing
+            if (address == 0) throw new InvalidOperationException("ClientStructs did not resolve the address");
             var hook = gameInterop.HookFromAddress(address, detour);
             if (enable) hook.Enable();
+            HookRegistry.Record(callerFile, HookRegistry.NameOf<T>(), hook);
             return hook;
         }
         catch (Exception ex)
         {
             log.Warning(ex, failureMessage);
+            HookRegistry.Record(callerFile, HookRegistry.NameOf<T>(), null, ex);
             return null;
         }
     }
 
     // Same contract as TryCreateHook, for addresses coming from Sigs.cs rather than ClientStructs
     internal static Hook<T>? TryCreateHookFromSignature<T>(string signature, T detour, IGameInteropProvider gameInterop,
-        IPluginLog log, string failureMessage, bool enable = true) where T : Delegate
+        IPluginLog log, string failureMessage, bool enable = true,
+        [CallerFilePath] string callerFile = "") where T : Delegate
     {
         try
         {
             var hook = gameInterop.HookFromSignature(signature, detour);
             if (enable) hook.Enable();
+            HookRegistry.Record(callerFile, HookRegistry.NameOf<T>(), hook);
             return hook;
         }
         catch (Exception ex)
         {
             log.Warning(ex, failureMessage);
+            HookRegistry.Record(callerFile, HookRegistry.NameOf<T>(), null, ex);
             return null;
         }
     }

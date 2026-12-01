@@ -33,15 +33,22 @@ public sealed unsafe class PhysicsHandler : IDisposable
             if (addr == 0)
             {
                 log.Warning("[HF] Physics: ClientStructs did not resolve BoneSimulator::Update.");
+                HookRegistry.Record(nameof(PhysicsHandler), "BoneSimulator.Update", null,
+                    new InvalidOperationException("ClientStructs did not resolve the address"));
                 return;
             }
 
             hook = gameInterop.HookFromAddress<PhysicsDelegate>(addr, Detour);
+            HookRegistry.Record(nameof(PhysicsHandler), "BoneSimulator.Update", hook);
             Recalculate();
             if (config.PhysicsEnabled)
                 EnableInternal();
         }
-        catch (Exception ex) { log.Warning(ex, "[HF] Physics: hook init failed."); }
+        catch (Exception ex)
+        {
+            HookRegistry.Record(nameof(PhysicsHandler), "BoneSimulator.Update", null, ex);
+            log.Warning(ex, "[HF] Physics: hook init failed.");
+        }
     }
 
     public void Enable()

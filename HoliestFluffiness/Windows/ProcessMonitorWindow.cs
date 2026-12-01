@@ -5,15 +5,19 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
+using Dalamud.Plugin;
+using Dalamud.Plugin.Services;
 using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
 // /hdebug: what is eating the frame, the CPU and the memory. Sampling only runs while this window is open.
-public sealed class ProcessMonitorWindow : Window, IDisposable
+public sealed partial class ProcessMonitorWindow : Window, IDisposable
 {
     private readonly Configuration         config;
     private readonly ProcessMonitorHandler handler;
+    private readonly ISigScanner           sigScanner;
+    private readonly IDalamudPluginInterface pluginInterface;
 
     private string pluginSearch = "";
     private string sourceSearch = "";
@@ -32,10 +36,13 @@ public sealed class ProcessMonitorWindow : Window, IDisposable
     private readonly List<PluginStatRow> pluginBuf = [];
     private readonly List<ThreadStatRow> threadBuf = [];
 
-    internal ProcessMonitorWindow(Configuration config, ProcessMonitorHandler handler) : base("hdebug##HFProcessMonitor")
+    internal ProcessMonitorWindow(Configuration config, ProcessMonitorHandler handler, ISigScanner sigScanner,
+        IDalamudPluginInterface pluginInterface) : base("hdebug##HFProcessMonitor")
     {
-        this.config   = config;
-        this.handler  = handler;
+        this.config     = config;
+        this.handler    = handler;
+        this.sigScanner = sigScanner;
+        this.pluginInterface = pluginInterface;
         hideIdlePlugins          = config.HdebugHideIdlePlugins;
         hideSelf                 = config.HdebugHideSelf;
         hideIdleThreads          = config.HdebugHideIdleThreads;
@@ -97,6 +104,7 @@ public sealed class ProcessMonitorWindow : Window, IDisposable
         if (ImGui.BeginTabItem("Injected")) { DrawInjected(); ImGui.EndTabItem(); }
         if (ImGui.BeginTabItem("I/O"))      { DrawIo();       ImGui.EndTabItem(); }
         if (ImGui.BeginTabItem("Memory"))   { DrawMemory();   ImGui.EndTabItem(); }
+        if (ImGui.BeginTabItem("Debug"))    { DrawDebug();    ImGui.EndTabItem(); }
         ImGui.EndTabBar();
     }
 

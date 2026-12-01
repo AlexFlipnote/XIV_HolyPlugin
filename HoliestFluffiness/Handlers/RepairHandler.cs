@@ -54,7 +54,11 @@ public sealed unsafe class RepairHandler : IDisposable
             loadIcon = Marshal.GetDelegateForFunctionPointer<LoadIconByIdDelegate>(fnAddr);
             log.Debug($"[HF] Repair: LoadIconByID at 0x{fnAddr:X16}");
         }
-        catch (Exception ex) { log.Warning(ex, "[HF] Repair: LoadIconByID sig failed."); }
+        catch (Exception ex)
+        {
+            FeatureFaults.Report("Repair", ex, disabled: false);
+            log.Warning(ex, "[HF] Repair: LoadIconByID sig failed.");
+        }
 
         receiveEventHook = Common.TryCreateHookFromSignature<ReceiveEventDelegate>(
             Sigs.ReceiveEvent, OnReceiveEvent, gameInterop, log,

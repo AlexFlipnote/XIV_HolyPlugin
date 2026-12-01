@@ -14,18 +14,21 @@ public sealed unsafe class DynamicTravelerHandler : IDisposable
     private readonly Configuration       config;
     private readonly INamePlateGui       namePlateGui;
     private readonly ExcelSheet<World>?  worldSheet;
+    private readonly IPluginLog          log;
+    private bool                         broken;
 
-    public DynamicTravelerHandler(Configuration config, INamePlateGui namePlateGui, IDataManager dataManager)
+    public DynamicTravelerHandler(Configuration config, INamePlateGui namePlateGui, IDataManager dataManager, IPluginLog log)
     {
         this.config       = config;
         this.namePlateGui = namePlateGui;
+        this.log          = log;
         worldSheet        = dataManager.GetExcelSheet<World>();
         namePlateGui.OnDataUpdate += OnNamePlateDataUpdate;
     }
 
     private void OnNamePlateDataUpdate(INamePlateUpdateContext context, IReadOnlyList<INamePlateUpdateHandler> handlers)
     {
-        if (!config.DynamicTravelerEnabled) return;
+        if (!config.DynamicTravelerEnabled || broken) return;
 
         foreach (var handler in handlers)
         {
@@ -53,7 +56,16 @@ public sealed unsafe class DynamicTravelerHandler : IDisposable
                 .AddText("» ")
                 .Build();
 
-            handler.FreeCompanyTag = tag;
+            // Dalamud writes the tag through ClientStructs; when a patch breaks that sig the setter throws
+            // on every nameplate every frame. Trip once and stay off until the next load.
+            try { handler.FreeCompanyTag = tag; }
+            catch (InvalidOperationException ex)
+            {
+                broken = true;
+                FeatureFaults.Report("DynamicTraveler", ex, disabled: true);
+                log.Warning(ex, "[HF] DynamicTraveler: Dalamud could not write the FC tag (ClientStructs sig broken by a patch); disabled until reload.");
+                return;
+            }
         }
     }
 

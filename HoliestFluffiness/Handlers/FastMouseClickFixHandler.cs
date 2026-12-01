@@ -37,7 +37,11 @@ public sealed class FastMouseClickFixHandler : IDisposable
             if (config.FastMouseClickFixEnabled)
                 EnableInternal();
         }
-        catch (Exception ex) { log.Warning(ex, "[HF] FastMouseClickFix: sig scan failed."); }
+        catch (Exception ex)
+        {
+            FeatureFaults.Report("FastMouseClickFix", ex, disabled: true);
+            log.Warning(ex, "[HF] FastMouseClickFix: sig scan failed.");
+        }
     }
 
     public void Enable()

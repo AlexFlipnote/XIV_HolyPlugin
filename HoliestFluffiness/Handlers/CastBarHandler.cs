@@ -96,8 +96,17 @@ public sealed unsafe class CastBarHandler : IDisposable
         if (!string.IsNullOrEmpty(name))
         {
             var castBarText = AtkStage.Instance()->GetStringArrayData(StringArrayType.CastBar);
-            if (castBarText != null)
-                castBarText->SetValue(0, name, false, true, false);
+            // SetValue is resolved by ClientStructs and throws when a patch breaks its sig
+            try
+            {
+                if (castBarText != null)
+                    castBarText->SetValue(0, name, false, true, false);
+            }
+            catch (InvalidOperationException ex)
+            {
+                FeatureFaults.Report("CastBar", ex, disabled: false);
+                log.Warning(ex, "[HF] CastBar: StringArrayData.SetValue unresolved (ClientStructs sig broken by a patch).");
+            }
         }
 
         ClearState();

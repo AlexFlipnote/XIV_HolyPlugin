@@ -235,7 +235,7 @@ public sealed class Plugin : IDalamudPlugin
         commendationHandler.OnCommendation += OnCommendationReceived;
         doorbellHandler        = new DoorbellHandler(ClientState, ObjectTable, Framework);
         combatHitHandler       = new CombatHitHandler(configuration, FlyTextGui, PluginInterface, ObjectTable, GameInterop, Log);
-        dynamicTravelerHandler  = new DynamicTravelerHandler(configuration, NamePlateGui, DataManager);
+        dynamicTravelerHandler  = new DynamicTravelerHandler(configuration, NamePlateGui, DataManager, Log);
         clientTweaksHandler     = new ClientTweaksHandler(configuration, AddonLifecycle, Framework, windowHandle);
         renderingHandler        = new RenderingHandler(configuration, Framework, Condition, GameInterop, PluginInterface, Log);
         drawSheatheHandler      = new DrawSheatheHandler(configuration, GameInterop, Framework, ObjectTable, Log);
@@ -268,7 +268,7 @@ public sealed class Plugin : IDalamudPlugin
         pingChartWindow        = new PingChartWindow(serverInfoHandler);
         fpsChartWindow         = new FpsChartWindow(serverInfoHandler);
         processMonitorHandler  = new ProcessMonitorHandler(PluginInterface, Condition, Log);
-        processMonitorWindow   = new ProcessMonitorWindow(configuration, processMonitorHandler);
+        processMonitorWindow   = new ProcessMonitorWindow(configuration, processMonitorHandler, SigScanner, PluginInterface);
         serverInfoHandler.SetNearbyClickAction(() => CommandManager.ProcessCommand(NearbyCommand));
         serverInfoHandler.SetPingClickAction(() => pingChartWindow.IsOpen = !pingChartWindow.IsOpen);
         serverInfoHandler.SetFpsClickAction(() => fpsChartWindow.IsOpen = !fpsChartWindow.IsOpen, () =>
@@ -1155,6 +1155,8 @@ public sealed class Plugin : IDalamudPlugin
         fpsChartWindow.Dispose();
         processMonitorWindow.Dispose();
         processMonitorHandler.Dispose();
+        HookRegistry.Clear();
+        FeatureFaults.Clear();
         charaSelectHandler.Dispose();
         housingLotteryHandler.Dispose();
         serverInfoHandler.Dispose();
