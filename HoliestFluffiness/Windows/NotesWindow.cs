@@ -22,9 +22,7 @@ public sealed class NotesWindow : Window
     private string searchText = string.Empty;
     private Filter filter     = Filter.All;
     private int?   selectedId;
-    // True while editing a brand-new note that has never been written to the database; it only
-    // gets a real row (and an id) the first time SaveIfDirty actually has something to persist, so
-    // clicking "New Note" repeatedly without typing anything never litters empty rows.
+    // Unsaved new note; it gets a DB row only on its first real save, so empty "New Note" clicks leave no rows.
     private bool   isDraft;
 
     // Edit buffers for the attached panel; loaded from the selected record, written back on Save
@@ -85,10 +83,7 @@ public sealed class NotesWindow : Window
             DrawAttachedEditPanel();
     }
 
-    // A draft has no row in the list yet regardless of filter/search, so it's exempt - this is
-    // only for a real note that's being edited and has quietly stopped matching the current
-    // filter/search (or was deleted elsewhere): saves whatever's pending, then closes the panel,
-    // since there's no point leaving it open on something you can no longer see or reach.
+    // Real (non-draft) note that stopped matching the filter/search or was deleted: save pending edits and close the panel.
     private void CloseEditPanelIfEditedNoteHidden(List<NoteRecord> visibleNotes)
     {
         if (isDraft || selectedId is not int id) return;
@@ -141,15 +136,13 @@ public sealed class NotesWindow : Window
         return [.. SortNotes(filtered)];
     }
 
-    // By title then creation date, not last-edited - re-sorting a note to the top just because you
-    // tweaked it is disorienting.
+    // Title then creation date, not last-edited, so editing a note doesn't jump it to the top.
     private static IEnumerable<NoteRecord> SortNotes(IEnumerable<NoteRecord> notes) => notes
         .OrderByDescending(n => n.Pinned)
         .ThenBy(n => n.Title, StringComparer.OrdinalIgnoreCase)
         .ThenBy(n => n.CreatedAt);
 
-    // Popout pages through this note's "peers": other notes bound to the same duty, or - if this
-    // one is a general note - other general notes. Not the main list's active filter/search.
+    // Popout pages through peers: notes on the same duty, or other general notes. Not the main list's filter/search.
     private List<NoteRecord> GetPopoutPeers(NoteRecord n) =>
         [.. SortNotes(GetAllNotesForCharacter().Where(x => x.DutyId == n.DutyId))];
 
@@ -170,9 +163,7 @@ public sealed class NotesWindow : Window
         ImGui.EndChild();
     }
 
-    // Draws one invisible, full-block Selectable spanning the title, scope, and (if present) duty
-    // lines (so the highlight/hover covers them as a single unit) then overlays the text lines on
-    // top of it - otherwise the title and its dimmed lines below it read as separate list rows.
+    // One invisible Selectable spanning all lines with the text drawn on top, so the entry hovers as one row.
     private void DrawNoteRow(NoteRecord n)
     {
         var isSelected  = selectedId == n.Id;
@@ -187,8 +178,7 @@ public sealed class NotesWindow : Window
         ImGui.PushStyleColor(ImGuiCol.Header,        isSelected ? Theme.ColGoldMid : Vector4.Zero);
         ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Theme.ColGoldSub);
         ImGui.PushStyleColor(ImGuiCol.HeaderActive,  Theme.ColGoldMid);
-        // No SpanAllColumns here - that flag is meant for Selectables inside an actual table and
-        // misbehaves (including scroll-wheel hit-testing) without one; this list is a plain child.
+        // No SpanAllColumns: it's meant for tables and breaks scroll-wheel hit-testing in a plain child.
         var clicked = ImGui.Selectable($"##noterow{n.Id}", isSelected, ImGuiSelectableFlags.None, new Vector2(0, rowH));
         ImGui.PopStyleColor(3);
 
@@ -210,8 +200,7 @@ public sealed class NotesWindow : Window
 
         if (hasDutyLine)
         {
-            // Muted gold instead of the plain dimmed white the scope line uses, so it reads as a
-            // distinct "duty" tag rather than more of the same line above it.
+            // Muted gold so the duty line reads as a tag, distinct from the scope line.
             ImGui.SetCursorPos(new Vector2(rowStart.X + indent, scopeY + lineH + lineGap));
             Common.ColoredText(Theme.ColWhiteDim, $"- {DutyName(n.DutyId!.Value)}");
         }
@@ -230,9 +219,7 @@ public sealed class NotesWindow : Window
         ImGui.TextDisabled(n.Title);
         ImGui.Separator();
 
-        // Pages through this note's peers - other notes on the same duty, or other general notes
-        // if this one has none - not the main list's active filter/search. Popping out a 2nd time
-        // (even a different note) just refocuses that page.
+        // Popping out again (even a different note) refocuses the existing popout.
         if (ImGui.MenuItem("Popout"))
             notePreviewWindow.Show(GetPopoutPeers(n), n.Id);
 
@@ -322,9 +309,7 @@ public sealed class NotesWindow : Window
         ImGui.InputTextWithHint("##notessearch", SearchHint(), ref searchText, 64);
         Common.PopSearchInput();
 
-        // The filter dropdown used to sit here too, but that made the footer feel cramped for a
-        // 3rd control; right-clicking the search box picks a filter instead, and the hint text
-        // reflects whichever one is active so it's never hidden state.
+        // Right-click the search box to pick a filter; the hint text shows the active one.
         if (ImGui.IsItemHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
             ImGui.OpenPopup("##notesfilterpopup");
         DrawFilterPopup();
@@ -521,8 +506,7 @@ public sealed class NotesWindow : Window
         DrawBottomRow();
     }
 
-    // Title on the left, duty button pinned top-right - one button now that "clear" lives inside
-    // the picker popup instead (see DrawDutyPickerPopup), so it's compact enough to sit up here.
+    // Title left, duty button pinned top-right.
     private void DrawEditHeader()
     {
         ImGui.AlignTextToFramePadding();
@@ -550,7 +534,6 @@ public sealed class NotesWindow : Window
         ImGui.Spacing();
     }
 
-    // Save + Settings bottom-left, Delete pinned bottom-right.
     private void DrawBottomRow()
     {
         const float saveW = 70f, settingsW = 80f, gap = 8f;
@@ -570,11 +553,10 @@ public sealed class NotesWindow : Window
         DrawDeleteButton();
     }
 
-    // Two clicks to actually delete: the first swaps the label to "Are you sure?" for 4 seconds
-    // and reverts on its own if nothing follows, so a stray click can't nuke a note outright.
+    // Two-click delete: the label becomes "Are you sure?" for 4 seconds, then reverts.
     private void DrawDeleteButton()
     {
-        // A draft has nothing saved yet, so discarding it costs nothing - skip the confirm step.
+        // A draft has nothing saved; skip the confirm.
         var confirming = !isDraft && deleteConfirmExpiresAt is double expires && ImGui.GetTime() < expires;
         if (deleteConfirmExpiresAt.HasValue && !confirming) deleteConfirmExpiresAt = null;
 

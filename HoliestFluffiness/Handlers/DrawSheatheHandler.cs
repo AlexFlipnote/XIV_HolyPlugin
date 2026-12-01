@@ -10,10 +10,9 @@ namespace HoliestFluffiness.Handlers;
 
 // Replaces the native "Draw/Sheathe Weapon" keybind with the /draw and /sheathe emotes.
 //
-// Both the keybind and the emotes toggle weapon state via WeaponState.SetUnsheathed, so we hook it
-// and swallow only the genuine keybind press, queueing the emote instead. The emote's own call also
-// reads as "from keybind" (the key is usually still held), so a one-shot flag lets exactly that one
-// through; a time window instead would make a rapid second press fall back to the native toggle.
+// Hooks WeaponState.SetUnsheathed and swallows only the real keybind press, queueing the emote. The
+// emote's own call also looks keybind-driven, so a one-shot flag lets exactly that one through; a time
+// window would let a rapid second press hit the native toggle.
 public sealed unsafe class DrawSheatheHandler : IDisposable
 {
     private const ushort DrawEmoteId    = 238;   // "/draw"

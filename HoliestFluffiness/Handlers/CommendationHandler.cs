@@ -41,8 +41,7 @@ public sealed class CommendationHandler : IDisposable
         currentPartySize = largestPartySize = lastAreaPartySize = Math.Max(partyList.Length, 1);
     }
 
-    // Without this the previous character's count survives and falsely triggers on the next
-    // character's first zone change.
+    // Otherwise the previous character's count falsely triggers on the next character's first zone change
     private void OnLogout(int type, int code)
     {
         lastCommendationCount = -1;

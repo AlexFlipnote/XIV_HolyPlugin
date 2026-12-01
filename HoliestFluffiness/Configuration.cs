@@ -147,12 +147,10 @@ public class Configuration : IPluginConfiguration
 
     public bool WardInfoWindowEnabled { get; set; } = false;
 
-    // Copies the lottery sale one-liner to the clipboard as soon as a "For Sale" placard opens,
-    // saving the "Copy sale" click. Opt-in since it overwrites whatever was on the clipboard.
+    // Copies the sale one-liner when a "For Sale" placard opens. Opt-in, it overwrites the clipboard.
     public bool LotteryAutoCopy { get; set; } = false;
 
-    // Which districts "Sweep all districts" (the standalone Ward Info window's auto-sweep-all
-    // automation) walks through - unticking one skips it entirely, all on by default.
+    // Districts "Sweep all districts" walks; all on by default
     public bool WardInfoAutoSweepMist          { get; set; } = true;
     public bool WardInfoAutoSweepLavenderBeds  { get; set; } = true;
     public bool WardInfoAutoSweepGoblet        { get; set; } = true;
@@ -290,8 +288,7 @@ public class Configuration : IPluginConfiguration
             LoginInfoOrder = expected;
     }
 
-    // Every settings change goes through Save, so handlers that only hook the game while their
-    // feature is on resync from here instead of each checkbox calling into them
+    // Every settings change goes through Save, so hook-owning handlers resync from here
     public event Action? Saved;
 
     public void Save()

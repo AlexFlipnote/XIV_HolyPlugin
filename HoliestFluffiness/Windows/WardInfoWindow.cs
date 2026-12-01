@@ -11,13 +11,8 @@ using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
-// Docks to the right of the native "Select Residential Ward" (HousingSelectBlock) menu and shows
-// every plot captured so far this session: owner/FC and price/availability. Data comes from
-// WardInfoHandler, which is purely in-memory and session-scoped - nothing here touches config or
-// the database. See feedback-dalamud-plugin-constraints: capture is always passive; the Sweep
-// button is the only user-triggered automation here, and it never runs on its own. Standalone row
-// clicks hand off to Lifestream's /li command (via the injected `teleport` action) - that is
-// Lifestream's own automation, not this plugin's, and only ever fires from an explicit click.
+// Docks to the right of the native ward menu and lists every plot captured this session (in-memory only).
+// Capture is passive; Sweep and row clicks (Lifestream /li) only ever run from an explicit user action.
 public sealed class WardInfoWindow : Window
 {
     private readonly Configuration config;
@@ -50,14 +45,10 @@ public sealed class WardInfoWindow : Window
     private LandIdent? rowsBufContext;
     private bool rowsBufIsAll;
 
-    // The plot whose row was last clicked (i.e. last teleported to), so it stays highlighted -
-    // otherwise, switching between characters mid-sweep leaves no way to tell which row was
-    // actually checked last without cross-referencing ward/plot numbers by hand.
+    // Last clicked (teleported-to) plot, kept highlighted so it's clear which was checked last mid-sweep.
     private (short WorldId, short TerritoryTypeId, short WardNumber, int PlotIndex)? lastClickedPlot;
 
-    // Tenant is per-ward (every plot in a ward shares the same restriction), captured straight from
-    // the game's own HousingWardInfo blob - not guessed from ward numbers, which the assignment of
-    // FC-only/personal-only wards isn't fixed enough to hardcode reliably.
+    // Per-ward, read from HousingWardInfo; FC/personal ward assignment isn't fixed enough to hardcode.
     private readonly record struct PlotRow(short WorldId, short TerritoryTypeId, short WardNumber, int PlotIndex, HouseInfoEntry Entry, TenantType Tenant, byte? Size);
 
     private const uint ColWard = 0, ColPlot = 1, ColSize = 2, ColOwner = 3, ColDistrict = 4, ColWorld = 5;
@@ -82,9 +73,7 @@ public sealed class WardInfoWindow : Window
             new("Plot", ColPlot, ImGuiTableColumnFlags.WidthFixed, 34f, r => r.PlotIndex,  r => ImGui.TextUnformatted($"{r.PlotIndex + 1}")),
             new("Size", ColSize, ImGuiTableColumnFlags.WidthFixed, 34f, r => r.Size ?? -1, r => ImGui.TextUnformatted(SizeLabel(r.Size))),
             new("Owner/Price", ColOwner, ImGuiTableColumnFlags.WidthStretch, 1f, r => OwnerSortKey(r.Entry), DrawOwner),
-            // Hidden by default (right-click a header to show) - most people already know which
-            // district/world they're browsing, but power users combining "All indexes" with a sort
-            // or filter want these available without them cluttering the common case.
+            // Hidden by default; right-click a header to show.
             new("District", ColDistrict, ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.DefaultHide, 110f,
                 r => DistrictName(r.TerritoryTypeId), r => ImGui.TextUnformatted(DistrictName(r.TerritoryTypeId))),
             new("World", ColWorld, ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.DefaultHide, 90f,
@@ -92,12 +81,7 @@ public sealed class WardInfoWindow : Window
         ];
     }
 
-    // /wardinfo (and /wi) show this: a normal, resizable, freely-movable window usable anywhere,
-    // still reading from the same session-scoped cache. It layers on top of the auto-docked
-    // behavior rather than replacing it - if the native menu happens to be open at the same time,
-    // docking still wins (see PreDraw). Once shown this way, it only closes via its own close
-    // button (or Escape) - re-running /wardinfo does not hide it again. Gated on the same "Show
-    // ward info panel" setting as docking, so turning that off really does disable the feature.
+    // /wardinfo standalone mode. Docking still wins if the native menu is open; closes only via its close button or Escape.
     public void ShowStandalone()
     {
         if (config.WardInfoWindowEnabled) standaloneOpen = true;
@@ -107,40 +91,23 @@ public sealed class WardInfoWindow : Window
     {
         var addonOpen = config.WardInfoWindowEnabled && GetAddon() != null;
 
-        // A transition from open to closed that we didn't cause (the close button, Escape - only
-        // reachable while not docked, since the close button is hidden while docked) means the
-        // user just closed it manually. Without checking wasOpen here, standaloneOpen would still
-        // be true the moment it's first set (before IsOpen has caught up to it), and this same
-        // check would wrongly read that as "already closed itself" and undo the open before it
-        // ever appeared; requiring an actual true-to-false transition avoids that false positive.
+        // Require a real open-to-closed transition; standaloneOpen is set before IsOpen catches up, so checking it alone would undo the open.
         if (wasOpen && !IsOpen && !addonOpen) standaloneOpen = false;
 
         IsOpen = addonOpen || standaloneOpen;
         wasOpen = IsOpen;
     }
 
-    // While the native "Select Residential Ward" menu is open, this window locks to its right edge
-    // and current height every frame and loses its close/pin chrome, so it reads as "attached to"
-    // that window rather than a separate floating panel. The moment the native menu closes (or was
-    // never open - opened via /wardinfo instead), it behaves like any other resizable plugin window.
-    //
-    // Docked positioning uses WindowNode (the actual visible frame) rather than RootNode, which
-    // carries extra invisible margin on every side that would otherwise leak past the native
-    // window's real edges, and walks the full parent chain via Common.GetNodePosition rather than
-    // a single-level addon->Scale multiply, since that's the same helper ReadyCheckOverlay already
-    // relies on for precise native-node screen positions.
-    // True while either our own auto-sweep-all or Lifestream itself is actively driving the
-    // character/menus - the window must not dock or accept input during this, since none of it is
-    // the user manually browsing right now.
+    // Docked: locks to the native menu's right edge and height each frame, without close/pin chrome. Otherwise a normal window.
+    // Uses WindowNode, not RootNode (invisible margin), and Common.GetNodePosition for the full parent-chain scale.
+    // Our auto-sweep-all or Lifestream is driving the character; don't dock or accept input.
     private bool IsBusy => handler.IsAutoSweeping || apartmentSweep.IsRunning || isLifestreamBusy();
 
     public override unsafe void PreDraw()
     {
         Common.PushWindowTheme();
 
-        // Suppressed while busy even if the native menu happens to be open (auto-sweep-all drives
-        // it directly) - docking mid-automation would reposition/reshape the window and hide its
-        // close button right as the user has the least ability to react to that.
+        // Don't dock while busy; it would reshape the window and hide its close button mid-automation.
         var addon = GetAddon();
         docked = !IsBusy && addon != null && addon->WindowNode != null;
 
@@ -159,8 +126,7 @@ public sealed class WardInfoWindow : Window
         }
         else
         {
-            // Appearing (not FirstUseEver) so every standalone (/wardinfo) open starts at this
-            // default size rather than remembering whatever it was last manually resized to.
+            // Appearing, so each /wardinfo open starts at the default size.
             ImGui.SetNextWindowSize(new Vector2(500, 500), ImGuiCond.Appearing);
         }
     }
@@ -171,10 +137,7 @@ public sealed class WardInfoWindow : Window
     {
         var busy = IsBusy;
 
-        // Sweep/Cancel (or Sweep-all/Cancel) now shares the top row with the header/dropdown
-        // instead of the toolbar below, freeing that row for the growing set of filters. It's
-        // drawn outside the disabled block below - Cancel must stay clickable while busy, since
-        // that's the only way to stop auto-sweep-all once it's running.
+        // Drawn outside the disabled block below; Cancel must stay clickable while busy.
         if (docked)
         {
             ImGui.BeginDisabled(busy);
@@ -195,9 +158,7 @@ public sealed class WardInfoWindow : Window
             DrawAutoSweepAllButtonRightAligned(autoSweepLabel);
         }
 
-        // Everything else here is disabled while busy - there's no manual browsing to do while
-        // auto-sweep-all or Lifestream is actively driving the character, and leaving it
-        // interactive risks a click fighting with whatever the automation is doing this same frame.
+        // Disabled while busy so clicks can't fight the automation.
         ImGui.BeginDisabled(busy);
         DrawSearchRow();
         DrawToolbar();
@@ -208,7 +169,7 @@ public sealed class WardInfoWindow : Window
         ImGui.BeginDisabled(busy);
         try
         {
-            // "All indexes" only makes sense standalone - docked always follows a single ward.
+            // "All indexes" only makes sense standalone; docked follows a single ward.
             var showAll = !docked && allIndexesSelected;
             var current = showAll ? null : ResolveCurrentContext();
 
@@ -219,9 +180,7 @@ public sealed class WardInfoWindow : Window
                 return;
             }
 
-            // Rebuilding from GetPlots()/GetAllPlots() every frame would hand ConfigTable a fresh,
-            // unsorted list each time and undo the user's column sort the moment they picked one -
-            // only rebuild when the underlying data (or which view we're looking at) actually changed.
+            // Rebuild only when data or view changes; a fresh list every frame would undo the user's column sort.
             if (showAll)
             {
                 if (handler.Version != rowsBufVersion || !rowsBufIsAll)
@@ -261,8 +220,7 @@ public sealed class WardInfoWindow : Window
                 else if (!showUnrestricted) return false;
                 // Plot 1-30 (index 0-29) is a ward's main area, 31-60 (index 30-59) its subdivision.
                 if (r.PlotIndex < 30 ? !showMainPlots : !showSubdivisionPlots) return false;
-                // Unresolved size (Excel row not yet available) always passes - same fail-open
-                // rule as the tenant filter, since we can't tell which checkbox it should honor.
+                // Unresolved size passes (fail-open, same as the tenant filter).
                 if (r.Size == 0 && !showSmall) return false;
                 if (r.Size == 1 && !showMedium) return false;
                 if (r.Size == 2 && !showLarge) return false;
@@ -272,10 +230,7 @@ public sealed class WardInfoWindow : Window
                     : r.Entry.EstateOwnerName.Contains(search, StringComparison.OrdinalIgnoreCase);
             }
 
-            // Same table id in both branches (not "##wardinfotableall" vs "##wardinfotable") so
-            // ImGui's own persisted column show/hide, order and width carry over between "All
-            // indexes" and a single district instead of each tracking its own independent state -
-            // the column set is identical either way, only which rows and sort tiebreak differ.
+            // Same table id in both views so ImGui's persisted column visibility, order and width carry over.
             if (showAll)
                 ConfigTable.DrawDataTable("##wardinfotable", columns, ref rowsBuf,
                     stableTieBreak: r => $"{r.WorldId:D5}_{r.TerritoryTypeId:D5}_{r.WardNumber:D3}_{r.PlotIndex:D3}",
@@ -291,9 +246,7 @@ public sealed class WardInfoWindow : Window
         }
     }
 
-    // While docked, always follows whatever ward is currently open in the native menu. Otherwise
-    // (standalone via /wardinfo) an explicit dropdown pick wins, falling back to the last-browsed
-    // ward if nothing's been picked yet.
+    // Docked follows the native menu's ward; standalone uses the dropdown pick, else the last-browsed ward.
     private LandIdent? ResolveCurrentContext()
     {
         if (docked) return handler.LastLandIdent;
@@ -301,8 +254,7 @@ public sealed class WardInfoWindow : Window
         return handler.LastLandIdent;
     }
 
-    // Plain left-aligned "District (World)" - no captured count - since this now shares its row
-    // with the Sweep button and needs to stay compact.
+    // No captured count; it shares its row with the Sweep button.
     private void DrawHeader(LandIdent? current)
     {
         ImGui.TextUnformatted(current == null
@@ -310,12 +262,8 @@ public sealed class WardInfoWindow : Window
             : DistrictLabel(current.WorldId, current.TerritoryTypeId));
     }
 
-    // Replaces the plain header when not docked: lets a standalone viewer pick any previously-
-    // captured (world, district) to browse, or "All indexes" to combine every captured district/
-    // world into one table, instead of only ever showing whatever was most recently browsed live.
-    // `reserveWidth` is the space to leave for the Sweep-all button the caller draws right after
-    // this via SameLine - kept as a separate method (rather than drawing the button here) so that
-    // button can sit outside the disabled-while-busy block this is wrapped in.
+    // Standalone ward picker. `reserveWidth` leaves room for the Sweep-all button, which the caller draws
+    // so it stays outside the disabled-while-busy block.
     private void DrawDistrictDropdown(float reserveWidth)
     {
         var districts = handler.GetCachedDistricts().ToList();
@@ -438,9 +386,6 @@ public sealed class WardInfoWindow : Window
         }
     }
 
-    // Filter row: hide-owned toggle (gold-themed like NearbyWindow's pin button), tenant filter,
-    // plot-subset filter, and size filter. Sweep/Sweep-all now lives up on the header row instead
-    // (see Draw()).
     private void DrawToolbar()
     {
         DrawHideOwnedButton();
@@ -464,11 +409,7 @@ public sealed class WardInfoWindow : Window
         ImGui.PopStyleColor(4);
     }
 
-    // Every plot in a ward shares one tenant restriction, so filtering by it is really filtering by
-    // ward - lets a house hunter looking only for an FC (or only a personal) plot skip straight past
-    // wards that could never have what they want, without reading each row's tag individually.
-    // Multi-select combo, same shape as the size filter: each checkbox is an independent category,
-    // so e.g. "FC" + "Unrestricted" can be shown together while "Private" stays excluded.
+    // Tenant is per-ward, so this effectively filters wards. Multi-select: each checkbox is independent.
     private void DrawTenantFilterDropdown()
     {
         var preview = (showUnrestricted, showFcOnly, showPrivateOnly) switch
@@ -489,9 +430,7 @@ public sealed class WardInfoWindow : Window
         }
     }
 
-    // Plots 1-30 are a ward's main area, 31-60 its subdivision (a separate area some wards have) -
-    // house hunters often only care about one or the other. Every plot is exactly one of the two,
-    // so unlike tenant/size there's no third "unresolved" case to fail open on.
+    // Plots 1-30 are the main area, 31-60 the subdivision. Every plot is one or the other, so no fail-open case.
     private void DrawPlotSubsetDropdown()
     {
         var preview = (showMainPlots, showSubdivisionPlots) switch
@@ -511,8 +450,7 @@ public sealed class WardInfoWindow : Window
         }
     }
 
-    // Multi-select combo (checkboxes stay checked and the popup stays open across clicks, unlike
-    // Selectable) - toggling any of the three off narrows the table to the remaining size(s).
+    // Checkboxes keep the popup open across clicks, unlike Selectable.
     private void DrawSizeFilterDropdown()
     {
         var preview = (showSmall, showMedium, showLarge) switch
@@ -555,8 +493,7 @@ public sealed class WardInfoWindow : Window
     private static float ButtonWidth(string label) =>
         ImGui.CalcTextSize(label.Split('#')[0]).X + ImGui.GetStyle().FramePadding.X * 2;
 
-    // Only offered here, on the panel docked to the live ward menu, so it always targets the
-    // district that menu is showing. Progress and the result appear in ApartmentSweepWindow.
+    // Docked only, so it always targets the district the native menu shows. Progress shows in ApartmentSweepWindow.
     private void DrawFindApartmentButton(string label)
     {
         var current = handler.LastLandIdent;
@@ -589,15 +526,12 @@ public sealed class WardInfoWindow : Window
             ImGui.SetTooltip("Clicks through the wards currently shown in the open menu to fill in the table faster.\nOnly runs while you keep the menu open.");
     }
 
-    // Standalone-only counterpart to Sweep: teleports through every housing district on this world,
-    // sweeping each one before moving to the next. Runs unattended once started - Cancel stops it
-    // at any point, same as the docked Sweep button's Cancel.
+    // Standalone counterpart to Sweep: sweeps every district on this world in turn. Cancel stops it at any point.
     private string AutoSweepButtonLabel() => handler.IsAutoSweeping
         ? $"Cancel ({handler.AutoSweepCurrentDistrict}: {handler.SweptCount}/{handler.SweepTotal})##wardinfoautosweep"
         : "Sweep all districts##wardinfoautosweep";
 
-    // Takes the label pre-computed by the caller (Draw()) rather than recomputing it, since Draw()
-    // also needs it up front to size the district dropdown that sits to this button's left.
+    // Label comes from Draw(), which also needs it to size the district dropdown.
     private void DrawAutoSweepAllButtonRightAligned(string label)
     {
         var width = ImGui.CalcTextSize(label.Split('#')[0]).X + ImGui.GetStyle().FramePadding.X * 2;
@@ -620,14 +554,8 @@ public sealed class WardInfoWindow : Window
             ImGui.SetTooltip("Teleports to each housing district's gateway aetheryte, opens its ward menu, and sweeps it - repeating until every district is done.\nRuns unattended once started; press Cancel to stop early.");
     }
 
-    // First column's cell: an invisible Selectable spanning every column, matching NearbyWindow's
-    // full-row hover treatment (see NearbyWindow.DrawNearbyTable) instead of only highlighting this
-    // one cell. Hovering shows the plot's full address as a tooltip.
-    //
-    // Clicking only does something while standalone: it hands the address straight to Lifestream
-    // (/li), which already handles teleporting to the right aetheryte first if needed - the same
-    // mechanism GoToBid uses in Plugin.cs. While docked to the native menu this is disabled - the
-    // player is already looking at that menu live, so a click here would just be a distraction.
+    // Invisible Selectable spanning every column for full-row hover, like NearbyWindow. Tooltip shows the address.
+    // Click (standalone only) hands the address to Lifestream /li, which handles the aetheryte teleport.
     private void DrawWardCell(PlotRow r)
     {
         var world    = WorldName(r.WorldId);
@@ -652,10 +580,7 @@ public sealed class WardInfoWindow : Window
         }
     }
 
-    // Mirrors the native "Owner/Price" column exactly for owned plots: green name if the house
-    // currently allows visitors, red if it doesn't, FC names keep their guillemets. Unowned plots
-    // additionally tag the price with which tenant type(s) the ward allows (FC, Private, or
-    // FC+Private for the unrestricted majority).
+    // Mirrors the native Owner/Price column: green if visitors allowed, red if not. Unowned plots tag the allowed tenant type.
     private static void DrawOwner(PlotRow r)
     {
         string label;

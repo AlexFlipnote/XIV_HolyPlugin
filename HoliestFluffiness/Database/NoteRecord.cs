@@ -37,8 +37,7 @@ public class NoteRecord
     [Column("pinned")]
     public bool Pinned { get; set; }
 
-    // If true, this note's popout page is pulled out of an open duty-notes popup the moment
-    // combat starts in its duty, and put back if the party wipes.
+    // Pulls this note's popout out of the duty-notes popup when combat starts in its duty; back on wipe
     [Column("hide_on_combat")]
     public bool HideOnCombat { get; set; }
 }

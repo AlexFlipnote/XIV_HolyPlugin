@@ -15,10 +15,8 @@ using InteropGenerator.Runtime;
 
 namespace HoliestFluffiness.Windows;
 
-// /hdebug Debug tab: our own health check. Sigs are rescanned live against the running game, hooks
-// and faults come from HookRegistry/FeatureFaults, ClientStructs is read straight off its resolver,
-// and the exe hash matches SigTracker's so a build can be looked up there. Nothing here calls out
-// to the network or invokes another plugin; the IPC check only asks whether a gate is registered.
+// /hdebug Debug tab: our own health check (sigs, hooks, faults, ClientStructs, exe hash matching SigTracker).
+// No network calls and no calls into other plugins; the IPC check only asks whether a gate is registered.
 public sealed partial class ProcessMonitorWindow
 {
     private sealed record SigResult(string Name, string Pattern, nint Address, long Rva);

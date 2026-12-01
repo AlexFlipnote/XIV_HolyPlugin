@@ -21,7 +21,6 @@ public sealed partial class ProcessMonitorWindow : Window
 
     private string pluginSearch = "";
     private string sourceSearch = "";
-    // View options, loaded from and saved to the config so they survive a restart
     private bool   hideIdlePlugins;
     private bool   hideSelf;
     private bool   hideIdleThreads;
@@ -169,7 +168,7 @@ public sealed partial class ProcessMonitorWindow : Window
               (double.IsNaN(net.GameDown) ? "" : $"   game down {Bytes((long)net.GameDown)}/s  up {Bytes((long)net.GameUp)}/s");
         InfoRow("Net", netText);
 
-        // Copy report, pinned to the right end of the Net row, in the accent colour so it is easy to find
+        // Copy report, pinned to the right end of the Net row
         const string copyLabel = "Copy report";
         var pad  = new Vector2(12f, 3f) * ImGuiHelpers.GlobalScale;
         var btnW = ImGui.CalcTextSize(copyLabel).X + pad.X * 2;
@@ -550,7 +549,6 @@ public sealed partial class ProcessMonitorWindow : Window
         ImGui.EndTooltip();
     }
 
-    // Sparkline of texture memory with the growth written over it
     private static void DrawTrend(PluginStatRow p)
     {
         var data = p.TexTrend;
@@ -625,10 +623,8 @@ public sealed partial class ProcessMonitorWindow : Window
 
     private const int SCName = 0, SCAuthor = 1, SCVersion = 2, SCStatus = 3, SCRepo = 4;
 
-    // Every installed plugin split by where it came from: the official repo, third-party repos and
-    // local dev plugins, A-Z with enabled before disabled on ties. Plugins installed from more than one
-    // repo get one entry above (the loaded copy) and all their copies in a collapsed Duplicates section.
-    // Custom repos that no installed plugin came from are listed last, as clean-up candidates.
+    // Installed plugins grouped by source (official, third-party, dev). Multi-repo installs list the loaded copy
+    // and put every copy under Duplicates. Unused custom repos go last as clean-up candidates.
     private void DrawSources()
     {
         handler.RefreshSources();
@@ -1183,7 +1179,6 @@ public sealed partial class ProcessMonitorWindow : Window
         Common.DimmedTextWrapped($"A spike is a frame over {handler.SpikeThresholdMs:F0} ms that is also at least twice the typical frame " +
                                  $"({typical:F1} ms right now). Hover a spike for the full breakdown.");
 
-        // Frame time chart with the threshold drawn across it
         var ft = handler.FrameTimes();
         if (ft.Length > 1)
         {

@@ -12,10 +12,8 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace HoliestFluffiness.Windows;
 
-// Docks to the right of the native "For Sale" placard (HousingSignBoard) while it shows a plot that
-// is selling via lottery: entry count, odds of winning, and a "Copy sale" button for sharing the
-// plot as a one-liner. Everything is read passively from the placard's own text, nothing is
-// requested from the server. Gated on the same "Show ward info panel" setting as WardInfoWindow.
+// Docks to the right of the native "For Sale" placard for lottery plots: entries, odds and a "Copy sale" button.
+// Read passively from the placard's text; nothing is requested from the server.
 public sealed class LotterySaleWindow : Window
 {
     private readonly Configuration config;
@@ -39,9 +37,8 @@ public sealed class LotterySaleWindow : Window
     private SaleInfo? sale;
     private string? world;
 
-    // The player's own tracked bid on this exact plot (if any), so the odds can account for the
-    // fact that an entered player is already counted in the participant total. Re-queried when the
-    // placard changes plots and at most once a second otherwise, not every frame.
+    // Own tracked bid on this plot, since an entered player is already in the participant count.
+    // Requeried on plot change, otherwise at most once a second.
     private HousingBidRecord? ownBid;
     private string ownBidKey = string.Empty;
     private DateTime ownBidCheckedAt = DateTime.MinValue;
@@ -70,9 +67,7 @@ public sealed class LotterySaleWindow : Window
         RespectCloseHotkey = false;
     }
 
-    // Reading every string off the placard and running the regexes is the expensive part, and the
-    // text only fills in over the first moments (price and size arrive late), so a new placard
-    // parses at once and an open one rechecks four times a second instead of every frame
+    // Parsing is expensive. A new placard parses at once; an open one rechecks 4x a second since price and size arrive late.
     private nint lastParsedAddon;
     private long nextParseMs;
     private const long ReparseMs = 250;

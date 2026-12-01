@@ -16,11 +16,8 @@ internal static class HousingDistricts
         ["Empyreum"]          = 979,
     };
 
-    // Each residential district is entered from one specific main-city aetheryte's own interaction
-    // menu ("Residential District Aethernet"), not from a district-specific aetheryte - these IDs
-    // are the same gateway-city Aetheryte IDs Lifestream itself uses for this exact purpose
-    // (Lifestream.Enums.ResidentialAetheryteKind: Limsa=8, Gridania=2, Uldah=9, Kugane=111,
-    // Foundation=70), cross-referenced against its ResidentialTerritoryForResidentialAetheryte map.
+    // Districts are entered from a main-city aetheryte's "Residential District Aethernet" menu.
+    // IDs match Lifestream's ResidentialAetheryteKind.
     internal static readonly Dictionary<string, uint> GatewayAetheryteIds = new()
     {
         ["Mist"]              = 8,   // Limsa Lominsa
@@ -78,8 +75,8 @@ internal static class HousingDistricts
         _   => null,
     };
 
-    // Fuzzy match from in-game location strings (e.g. "The Lavender Beds (Ward 3)"), and also used to
-    // normalize legacy stored districts (pre-fix "Lavender Beds" records lacked the "The" prefix).
+    // Fuzzy match from in-game location strings (e.g. "The Lavender Beds (Ward 3)"); also normalizes
+    // legacy records missing the "The" prefix.
     internal static string Normalize(string raw) => raw switch
     {
         var s when s.Contains("Mist",      StringComparison.OrdinalIgnoreCase) => "Mist",
@@ -90,8 +87,8 @@ internal static class HousingDistricts
         _                                                                       => raw,
     };
 
-    // Static per-plot size (S/M/L), keyed by district + 0-based plot index. Never changes and
-    // isn't part of the ward-info wire data, so it's looked up from the HousingLandSet sheet.
+    // Per-plot size (S/M/L) by district + 0-based plot index, from the HousingLandSet sheet since
+    // the ward-info wire data lacks it.
     private static uint ToLandSetId(short territoryTypeId) => (ushort)territoryTypeId switch
     {
         641 => 3, // Shirogane

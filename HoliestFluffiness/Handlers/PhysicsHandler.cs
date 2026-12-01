@@ -26,9 +26,8 @@ public sealed unsafe class PhysicsHandler : IDisposable
         this.framework = framework;
         try
         {
-            // ClientStructs resolves BoneSimulator::Update for us, so this needs no sig of our own.
-            // Unlike ScanText it returns a silent null on failure, which the catch below would never
-            // see, so check before handing it over.
+            // ClientStructs resolves BoneSimulator::Update, so no sig of our own. Unlike ScanText it returns a silent null
+            // on failure that the catch would never see, so check it first.
             var addr = (nint)BoneSimulator.MemberFunctionPointers.Update;
             if (addr == 0)
             {

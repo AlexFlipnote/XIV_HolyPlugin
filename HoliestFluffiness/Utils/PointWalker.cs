@@ -7,10 +7,9 @@ using FFXIVClientStructs.FFXIV.Client.Game.Control;
 
 namespace HoliestFluffiness;
 
-// Walks the local player toward a world position with no target to lock on to. While a
-// destination is set, the game's own ground movement input is filled in with the direction to it
-// whenever the player isn't pressing anything; a trimmed port of Lifestream's OverrideMovement
-// (ground only, no flying). Real input always wins, so the player can still steer out of trouble.
+// Walks the local player toward a world position by filling the game's ground movement input
+// while the player isn't pressing anything. Trimmed port of Lifestream's OverrideMovement
+// (ground only). Real input always wins.
 public sealed unsafe class PointWalker : IDisposable
 {
     private delegate bool RMIWalkIsInputEnabledDelegate(void* self);

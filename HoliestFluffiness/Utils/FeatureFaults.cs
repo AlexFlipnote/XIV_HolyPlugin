@@ -3,9 +3,8 @@ using System.Collections.Generic;
 
 namespace HoliestFluffiness;
 
-// Runtime failures that features caught and survived, for the /hdebug Debug tab. A feature that
-// trips a circuit breaker or loses part of itself reports here, so the failure is visible without
-// digging through the log. Disabled = the feature turned itself off until the next load.
+// Runtime failures features caught and survived, shown in the /hdebug Debug tab.
+// Disabled = the feature turned itself off until the next load.
 internal static class FeatureFaults
 {
     internal sealed class Entry(string key)

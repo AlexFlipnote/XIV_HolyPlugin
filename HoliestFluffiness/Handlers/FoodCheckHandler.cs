@@ -128,8 +128,7 @@ public class FoodCheckHandler : IDisposable
     private void RunCheck(bool ignoreDutyFilter, int clearDelayMs = 30_000)
     {
         if (!clientState.IsLoggedIn) return;
-        // Nothing would be shown or played, so skip the party scan and Excel lookups entirely
-        // (Automatic triggers only; a manual /foodcheck always runs.)
+        // Nothing to show or play, so skip the party scan (automatic triggers only; /foodcheck always runs)
         if (!ignoreDutyFilter && !config.FoodCheckEcho && !config.FoodCheckSound && !config.FoodCheckHighlight) return;
         if (!ignoreDutyFilter && !PassesDutyFilter()) return;
 

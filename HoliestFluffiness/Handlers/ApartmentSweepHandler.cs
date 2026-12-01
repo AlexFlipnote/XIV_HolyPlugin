@@ -19,27 +19,16 @@ using LifestreamAddress = (string Name, int World, int City, int Ward, int Prope
 
 namespace HoliestFluffiness.Handlers;
 
-// Walks every apartment building in one housing district (ward 1-30, main then subdivision) and
-// pauses at each one with a vacant room, offering to continue. Only ever started from the "Find
-// apartment" button on the docked ward menu panel (see WardInfoWindow), and cancellable at any
-// point from the progress popup (see ApartmentSweepWindow). It never buys or enters anything.
+// Walks every apartment building in one district (wards 1-30, main then subdivision), pausing at each
+// one with a vacant room. Started only from the "Find apartment" button, cancellable from the popup,
+// and never buys or enters anything.
 //
-// Route per ward:
-//   Lifestream trip to the main apartment (city aetheryte -> ward -> walk to the entrance)
-//   -> read room list -> shard hop to the subdivision apartment -> read room list
-// Ward 1 instead travels straight from the ward menu the button was clicked on, since it's
-// already open. The main -> subdivision hop goes through Lifestream's HousingAethernetTeleportById
-// IPC instead, avoiding a second full trip for a building a single shard away.
-//
-// Districts with a known ward exit (see WardExitRoutes) skip the city trip between wards too,
-// which costs a teleport each time: shard hop to the ward entrance aetheryte, walk to the NPC
-// there that offers "Go to specified ward", and travel to the next ward from its ward menu.
-//
-// If a ward-menu or shard step fails, the building is retried with that same Lifestream trip,
-// which can reach it from anywhere. Lifestream would finish every such trip by picking a room and offering to enter it, so the moment the room list
-// (MansionSelectRoom) is set up, Lifestream is aborted and the list is read here. Its room pick
-// waits for the list data to arrive from the server, which never happens within the setup frame,
-// so the abort always wins that race.
+// Per ward: Lifestream trip to the main building, read rooms, shard hop (HousingAethernetTeleportById)
+// to the subdivision, read rooms. Ward 1 travels from the already open ward menu. Districts with a
+// known ward exit (WardExitRoutes) skip the city trip: shard to the entrance, walk to the ward NPC.
+// A failed ward-menu or shard step retries the building via a Lifestream trip. Lifestream is aborted as
+// soon as MansionSelectRoom is set up; its room pick waits on server data that never arrives within
+// the setup frame, so the abort always wins that race.
 public sealed unsafe class ApartmentSweepHandler : IDisposable
 {
     public const string RoomListAddonName = "MansionSelectRoom";
@@ -50,28 +39,24 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     public const int BuildingCount = WardCount * 2;
     private const int MaxConsecutiveFailures = 3;
 
-    // MansionSelectRoom AtkValues layout, matching Lifestream's own ReaderMansionSelectRoom: a
-    // header (load state, shown section, section count, rooms in this section) followed by one
-    // 12-value block per room, 15 rooms per section (one floor per section).
+    // MansionSelectRoom AtkValues, as in Lifestream's ReaderMansionSelectRoom: header, then one 12-value
+    // block per room, 15 rooms per section (one floor each).
     private const int IdxLoadStatus = 0, IdxSection = 1, IdxSectionCount = 5, IdxSectionRoomCount = 41, IdxFirstRoom = 42;
     private const int RoomStride = 12, RoomsPerSection = 15;
     private const int RoomAccessState = 0, RoomOwner = 4;
     private const long RoomListLoaded = 4;
     private const long AccessStateVacant = 1;
 
-    // HousingAethernet rows per district (one entry each, matched to the district at runtime by
-    // the row's TerritoryType): the shards next to the main and subdivision apartment buildings.
-    // Same IDs as Lifestream's ResidentialAethernet.
+    // HousingAethernet shards next to the main and subdivision buildings, matched to the district by
+    // TerritoryType. Same IDs as Lifestream's ResidentialAethernet.
     private static readonly uint[] ApartmentAethernetIds    = [1966132, 1966088, 1966120, 1966104, 1966149];
     private static readonly uint[] ApartmentSubAethernetIds = [1966142, 1966096, 1966128, 1966112, 1966157];
     // The aetheryte next to where ward travel drops you (Lifestream's StartingAetherytes).
     private static readonly uint[] WardEntranceAethernetIds = [1966103, 1966081, 1966118, 1966145, 1966129];
 
-    // Walk from the ward entrance aetheryte to whatever offers "Go to specified ward". With TalkToNpc
-    // that's whichever event NPC stands nearest the last point; without, it's the district exit
-    // itself, whose menu pops up on walking into it, so the last point sits a few yalms past the
-    // exit line to make sure the walk actually crosses it. Points taken in-game. TargetDelay is how
-    // long into the last leg the NPC is reliably loaded and can be targeted.
+    // Path from the ward entrance aetheryte to whatever offers "Go to specified ward": the nearest event NPC
+    // (TalkToNpc), or the district exit itself, whose last point sits past the exit line so the walk crosses
+    // it. TargetDelay: how long into the last leg the NPC can reliably be targeted.
     private sealed record WardExitRoute(string Name, Vector3[] Path, bool TalkToNpc, double TargetDelay = 0);
     private static readonly Dictionary<string, WardExitRoute> WardExitRoutes = new()
     {
@@ -83,8 +68,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         ["Empyreum"]  = new("Odilie", [new(40.248085f, -15.400002f, 174.06548f), new(17.930742f, -15.200001f, 181.06882f)], TalkToNpc: true, TargetDelay: 1),
     };
     private const float WardExitNpcRange = 6f;
-    // Close enough to talk to the NPC; the walk hands over the moment it gets here instead of
-    // finishing the last leg.
+    // Close enough to talk; hands over without finishing the last leg
     private const float WardExitTalkRange = 4f;
 
     // EObjName rows whose name is one of the aethernet shard variants; every EObj sharing one of
@@ -111,19 +95,15 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     private const uint SprintActionId = 3;
     private static readonly uint[] SprintStatusIds = [50, 1199, 4209];
 
-    // Ward travel drops you at the district entrance, not at a shard. Shirogane and the Lavender
-    // Beds use Lifestream's TaskApproachHousingAetheryte steps for getting clear of it: Shirogane
-    // runs straight ahead until it's out of the entrance corridor (Z < 128), the Lavender Beds
-    // runs ahead until a shard is in sight. Empyreum walks to a point clear of the entrance (taken
-    // in-game; Lifestream's own waypoint there kept getting caught on the scenery), from where the
-    // shard step's straight lock-on run has a clear line to the shard.
+    // Ward travel drops you at the entrance, not a shard. Shirogane runs ahead until Z < 128 and the
+    // Lavender Beds until a shard is in sight (Lifestream's TaskApproachHousingAetheryte). Empyreum walks
+    // to an in-game point, since Lifestream's waypoint snags on scenery.
     private static readonly Vector3[] EmpyreumPlazaPath = [new(23.849737f, -15.200001f, 179.62442f)];
     private const float ShiroganePlazaExitZ  = 128f;
     private const float LavenderShardInSight = 9.35f;
 
-    // Shirogane's apartment shards drop you where a straight run at the entrance can wedge against
-    // the side of the staircase, so walk to the middle of the stairs first. Lifestream has no
-    // equivalent; this is the main-area point, mirrored from one taken in-game in the subdivision.
+    // A straight run from Shirogane's apartment shards can wedge on the staircase, so walk to its middle
+    // first. Main-area point, mirrored from one taken in the subdivision.
     private static readonly Vector3 ShiroganeStairsPoint = SubdivisionToMain(new(-690.1085f, 25.05f, -719.8623f));
 
     // Every district's subdivision is the main area turned 90 degrees and shifted by -704 on X and
@@ -146,10 +126,8 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     private static readonly TimeSpan TravelIdleGrace    = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan RoomListTimeout    = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan SectionSwitchDelay = TimeSpan.FromMilliseconds(100);
-    // The list can report its data loaded before the addon accepts input; a floor switch sent in
-    // that window is silently dropped. So reading only starts a moment after the addon itself is
-    // ready (same readiness check Lifestream makes before clicking it), and a switch that still
-    // doesn't take is re-sent.
+    // The list can report loaded before the addon accepts input, silently dropping a floor switch. So
+    // reading waits a moment after addon readiness, and a switch that doesn't take is re-sent.
     private static readonly TimeSpan RoomListSettleDelay = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan SectionRetryDelay   = TimeSpan.FromSeconds(2);
 
@@ -296,7 +274,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
             EnterLifestreamTravel();
     }
 
-    // Resumes from the building after the one just reported, keeping everything found so far.
+    // Resumes after the building just reported, keeping everything found so far.
     public void Continue()
     {
         if (!CanContinue) return;
@@ -389,7 +367,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
 
         if (lastActionAt == DateTime.MinValue)
         {
-            // Values are [1 = select ward, 0-based ward index], same as WardInfoHandler.SelectWard.
+            // [1 = select ward, 0-based ward index], same as WardInfoHandler.SelectWard.
             Common.FireIntCallback(addon, 1, CurrentWard - 1);
             lastActionAt = DateTime.UtcNow;
             return;
@@ -402,8 +380,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
 
     private void HandleClickTravel()
     {
-        // Something else (YesAlready, TextAdvance, Lifestream's own yes handling) may confirm the
-        // travel prompt before it's ever seen here, so the zone change starting counts as confirmed.
+        // YesAlready, TextAdvance or Lifestream may confirm the prompt first, so a zone change counts as confirmed.
         if (IsBetweenAreas())
         {
             AwaitArrival(Stage.ApproachShard, apartmentAethernetId, Stage.ApproachEntrance);
@@ -447,8 +424,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         EnterStage(Stage.ApproachShard, status);
     }
 
-    // Walks to the nearest shard (or aetheryte) until Lifestream reports one in range,
-    // since its aethernet teleport only works from there.
+    // Lifestream's aethernet teleport only works once it reports a shard in range.
     private void HandleApproachShard()
     {
         if (StageTimedOut(ApproachTimeout)) { FailRoute("could not reach an aethernet shard"); return; }
@@ -457,10 +433,8 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         var target = FindNearest(player.Position, IsShardOrAetheryte);
         var now    = DateTime.UtcNow;
 
-        // Lifestream counts a shard as in reach from 4.6y, but the game refuses the interaction
-        // ("Too far away") from the edge of that. So once Lifestream says it's in reach, keep
-        // running at the shard until up against it (barely moving any more) or right next to it,
-        // then hop straight away. Aetherytes are big enough that Lifestream's range is fine.
+        // Lifestream counts 4.6y as in reach, but the game says "Too far away" at that edge. So keep running
+        // until up against the shard or right next to it. Aetherytes are big enough for Lifestream's range.
         if (GetActiveResidentialAetheryte() != 0)
         {
             var snug = target == null || target.ObjectKind == ObjectKind.Aetheryte ||
@@ -553,8 +527,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
 
     // ── District lead-ins ───────────────────────────────────────────────────
 
-    // Either walk Path point by point until the last one is reached, or (Path null) run straight
-    // ahead with /automove until Done.
+    // Walk Path point by point, or (Path null) /automove straight ahead until Done.
     private sealed record LeadInStep(string Name, Vector3[]? Path, Func<Vector3, bool>? Done = null);
 
     // Ward travel arrival -> first shard.
@@ -566,8 +539,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         _                   => null,
     };
 
-    // Shard arrival -> apartment entrance. Only used when the point is actually nearby, so a drop
-    // somewhere unexpected still goes straight for the entrance.
+    // Shard arrival -> apartment entrance, only when the point is nearby.
     private LeadInStep? ApartmentLeadIn(Vector3 from) =>
         StairsPointNear(from) is { } stairs ? new("Shirogane stairs", [stairs]) : null;
 
@@ -583,8 +555,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     private static Vector3 MainToSubdivision(Vector3 p) => new(SubdivisionOffset - p.Z, p.Y, p.X + SubdivisionOffset);
     private static Vector3 SubdivisionToMain(Vector3 p) => new(p.Z - SubdivisionOffset, p.Y, SubdivisionOffset - p.X);
 
-    // A lead-in that times out hands over to the normal approach instead of failing the building;
-    // it only exists to give that approach a better starting spot.
+    // A timed-out lead-in hands over to the normal approach instead of failing the building.
     private void HandleLeadIn()
     {
         if (leadIn == null) { EnterStage(afterArrival); return; }
@@ -598,8 +569,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
             if (leadInPathIndex < path.Length) pointWalker.Destination = path[leadInPathIndex];
         }
 
-        // A shard on the way is already within Lifestream's reach: hand over to the shard step's
-        // straight lock-on and automove run.
+        // A shard is already in Lifestream's reach: hand over to the shard step.
         if (afterArrival == Stage.ApproachShard && GetActiveResidentialAetheryte() != 0)
         {
             if (path == null) Common.StopAutoMove();
@@ -758,8 +728,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         AdvanceBuilding();
     }
 
-    // Main -> subdivision stays in the same ward, so it's a single shard hop; subdivision -> next
-    // ward is a Lifestream trip via the city aetheryte.
+    // Main -> subdivision is one shard hop; subdivision -> next ward is a Lifestream trip.
     private void AdvanceBuilding()
     {
         CloseAddon(RoomListAddonName);
@@ -792,8 +761,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         // A walk-in exit has opened its menu: stop here and answer it.
         if (Common.TryGetOpenSelectMenu(gameGui, out _, out _)) { EnterStage(Stage.TalkWardExit); return; }
 
-        // On the last leg, lock on to the NPC so it's clear where the walk is headed (earlier legs
-        // can pass other NPCs standing near it), and start talking as soon as it's in reach.
+        // Lock on during the last leg (earlier legs can pass other NPCs) and talk as soon as it's in reach.
         var path = wardExitRoute!.Path;
         if (walkStarted && wardExitPathIndex == path.Length - 1 &&
             DateTime.UtcNow - wardExitLegStartedAt >= TimeSpan.FromSeconds(wardExitRoute.TargetDelay))
@@ -837,8 +805,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         pointWalker.Destination = path[wardExitPathIndex];
     }
 
-    // Interact with the NPC, click through its line of dialogue, pick "Go to specified ward", then
-    // carry on from its ward menu exactly as from the one the sweep was started on.
+    // Talk to the NPC, pick "Go to specified ward", then carry on from its ward menu.
     private void HandleTalkWardExit()
     {
         if (StageTimedOut(StepTimeout)) { FailRoute($"{wardExitRoute!.Name} never offered the ward menu"); return; }
@@ -874,8 +841,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         ? FindNearest(wardExitRoute.Path[^1], o => o.ObjectKind == ObjectKind.EventNpc, WardExitNpcRange)
         : null;
 
-    // Advances a Talk dialog the way a click on it does (the same mouse down, click, mouse up
-    // events ECommons' AddonMaster.Talk sends).
+    // Same mouse down, click, mouse up events as ECommons' AddonMaster.Talk.
     private static void ClickTalk(AtkUnitBase* talk)
     {
         var evt = stackalloc AtkEvent[1];
@@ -889,8 +855,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         talk->ReceiveEvent(AtkEventType.MouseUp, 0, evt, data);
     }
 
-    // Shared by every SelectString/SelectIconString step: waits for the open menu to contain the
-    // expected entry, then fires the same single-int callback a click on that entry does.
+    // Waits for the open menu to contain the entry, then fires the same callback a click does.
     private void HandleSelectEntry(string entryText, System.Action next)
     {
         if (StageTimedOut(StepTimeout)) { FailRoute($"the '{entryText}' menu entry never appeared"); return; }
@@ -966,9 +931,8 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         }
     }
 
-    // Lifestream's walk from the apartment shard to the entrance is a straight run, which is what
-    // wedges on Shirogane's stairs. So once its trip lands within reach of a building that has a
-    // lead-in, it's stopped there and the rest of the walk is done here instead.
+    // Lifestream's straight run from the shard to the entrance wedges on Shirogane's stairs, so once it
+    // lands near a building with a lead-in, stop it and walk the rest here.
     private bool TryTakeOverFromLifestream()
     {
         if (IsBetweenAreas()) { sawBetweenAreas = true; arrivedAt = DateTime.MinValue; return false; }
@@ -993,8 +957,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
 
     // ── Failure handling ────────────────────────────────────────────────────
 
-    // A step of the in-district route went wrong: retry this same building through Lifestream,
-    // which can reach it from wherever the character ended up.
+    // Retry this building through Lifestream, which can reach it from anywhere.
     private void FailRoute(string reason)
     {
         log.Warning("[HF] ApartmentSweep: {District:l} W{Ward} {Division:l}: {Reason} ({Stage}); retrying via Lifestream.",
@@ -1049,11 +1012,9 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     private IGameObject? FindNearest(Vector3 from, Func<IGameObject, bool> predicate, float range = ObjectSearchRange) =>
         Common.FindNearest(objectTable, from, range, predicate);
 
-    // Target, lock on and start the game's own automove, the same way Lifestream does. The game
-    // drops those commands while the character is still held by an event (the room list closing,
-    // say), so this waits until it's free, and starts over if the character still isn't moving a
-    // moment later. Never jumps: a jump on Shirogane's entrance bridge can land you in the river,
-    // and the paths and lead-ins are what get around scenery.
+    // Target, lock on and automove like Lifestream. The game drops these while an event holds the character,
+    // so wait until free and restart if not moving shortly after. Never jumps: Shirogane's entrance
+    // bridge can drop you in the river.
     private void WalkTowards(IGameObject target)
     {
         if (!Common.TryGetLocalPlayer(objectTable, out var player)) return;
@@ -1092,8 +1053,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         condition[ConditionFlag.OccupiedInQuestEvent] || condition[ConditionFlag.Occupied33] ||
         condition[ConditionFlag.OccupiedInCutSceneEvent];
 
-    // Same as Lifestream's UseSprint: free in residential districts, skipped while a sprint-like
-    // status is already up.
+    // As Lifestream's UseSprint: free in residential districts, skipped while a sprint-like status is up.
     private static void UseSprint(IPlayerCharacter player)
     {
         foreach (var status in player.StatusList)
@@ -1107,9 +1067,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     private bool IsShard(IGameObject obj) => obj.ObjectKind == ObjectKind.EventObj && ShardDataIds.Contains(obj.BaseId);
     private bool IsShardOrAetheryte(IGameObject obj) => obj.ObjectKind == ObjectKind.Aetheryte || IsShard(obj);
 
-    // Target and lock on once per stage, so the camera follows where the walk is headed.
-    // If the game drops the target anyway, it's re-taken at most once a second rather than
-    // re-sending /lockon every frame.
+    // Lock on once per stage so the camera follows. A dropped target is re-taken at most once a second.
     private void LockOnWhileWalking(IGameObject target)
     {
         if (IsOccupied()) return;

@@ -5,10 +5,8 @@ using NAudio.CoreAudioApi;
 
 namespace HoliestFluffiness.Handlers;
 
-// Per-app volume through Windows' audio sessions, the same slider as the Volume Mixer. Media sessions
-// name an app while audio sessions name a process, so they are matched by process name, and every
-// matching session on every output device moves together; browsers play from several child processes.
-// Only used from the media worker thread.
+// Per-app volume through Windows' audio sessions (the Volume Mixer slider). Matched by process name, and every matching
+// session on every device moves together, since browsers play from several child processes. Media worker thread only.
 internal sealed class AppVolume : IDisposable
 {
     private const int MaxCachedProcesses = 256;

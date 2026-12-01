@@ -10,16 +10,10 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace HoliestFluffiness.Handlers;
 
-// Borrows the game's own experience bar (_Exp) while something is playing on the PC. The gauge shows
-// song progress, and text nodes of our own (styled as a copy of the EXP text) put the song, the time,
-// the volume and previous, play/pause and next in the corners the settings pick: the top row takes the
-// chain EXP line's place, hiding it while it holds something of ours, and the bottom row shares the
-// job/level/EXP line's, which keeps showing on the left unless the settings hide it. The rested EXP
-// moon is hidden throughout. When nothing is
-// playing the addon is asked to redraw from the game's data, which restores everything.
-// _Exp ignores the mouse, so clicks go to a borderless ImGui window laid over the bar instead: the song
-// and time run the same action as the server info bar entry, the bar itself seeks, the buttons act, and
-// the volume track (drawn by that window) takes drags and the mouse wheel.
+// Borrows the game's experience bar (_Exp) while something plays on the PC: the gauge shows song progress and our own
+// text nodes (styled as copies of the EXP text) put song, time, volume and buttons in the configured corners. The top
+// row takes the chain EXP line's place; the rested EXP moon is hidden. When nothing plays, the addon redraws from game data.
+// _Exp ignores the mouse, so clicks go to a borderless ImGui window laid over the bar.
 public sealed unsafe class MediaExpBarHandler : IDisposable
 {
     private const string AddonName    = "_Exp";
@@ -62,8 +56,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
     private const float  VolumeGrabSlack   = 4f;
     private const float  VolumeWheelStep   = 0.05f;
 
-    // How long a released scrub keeps showing its target, so the bar does not snap back
-    // to the old position before the player reports the new one
+    // How long a released scrub keeps showing its target, so the bar does not snap back before the player reports it
     private static readonly TimeSpan SeekHold = TimeSpan.FromSeconds(1.5);
     // The same for volume, which the worker only reads back once a second
     private static readonly TimeSpan VolumeHold = TimeSpan.FromSeconds(1.5);
@@ -304,9 +297,8 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
             media.SetVolume(volumeTarget);
         }
 
-        // Like the game's own settings sliders: a thin line, light up to the handle and dim after it, with
-        // a white diamond handle. Outlined dark so it holds up over any scenery, and pixel-snapped so the
-        // line stays sharp; the handle turns gold while hovered or held.
+        // Like the game's settings sliders, with a gold handle while hovered or held. Outlined dark and pixel-snapped so it
+        // stays sharp over any scenery.
         var dl     = ImGui.GetWindowDrawList();
         var half   = VolumeTrackHeight * scale / 2f;
         var border = MathF.Round(Math.Max(1f, scale));
@@ -462,10 +454,8 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         return false;
     }
 
-    // Left-corner items run from the row's left edge and right-corner items from its right edge, both in
-    // the order song, time, volume, buttons as read left to right. The song gets whatever width the rest
-    // of the row leaves, cut with "..." to fit, and then only as much as its text needs. The left corner
-    // starts `reserved` in, past the game's own text that still shows there.
+    // Items run song, time, volume, buttons left to right from their corner's edge. The song gets what the rest of the row
+    // leaves, cut with "..." to fit. The left corner starts `reserved` in, past the game's own text still shown there.
     private void LayoutRow(string display, Span<bool> shown, Span<float> widths, Span<float> xs, float x, float width, bool top,
         float reserved)
     {
@@ -573,8 +563,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         lastVolumeText = text;
     }
 
-    // Play/pause is as wide as the wider of "II" and ">" with its text centred, so the group keeps its
-    // size and nothing beside it shifts when it flips
+    // Play/pause is as wide as the wider of "II" and ">", so nothing beside it shifts when it flips
     private void UpdateButtonTexts(MediaSnapshot song)
     {
         var playing = song.IsPlaying ? 1 : 0;
@@ -784,10 +773,8 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         hiddenCount = 0;
     }
 
-    // How far right of the bar's left edge the game's own job/level/EXP text reaches, going by where each
-    // node draws its text within its box; zero while none of it is drawn. The row also holds empty,
-    // bar-wide text boxes, so empty ones and any whose text starts past the bar's middle are skipped:
-    // the job line always sits on the left.
+    // How far right of the bar's left edge the game's job/level/EXP text reaches; zero when none is drawn. Empty bar-wide
+    // text boxes and text starting past the bar's middle are skipped, since the job line always sits on the left.
     private static float JobLineWidth(AtkUnitBase* addon, float gaugeMid, float x, float width)
     {
         var right = x;

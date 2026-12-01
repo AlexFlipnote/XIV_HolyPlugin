@@ -4,10 +4,8 @@ using Lumina.Excel.Sheets;
 
 namespace HoliestFluffiness;
 
-// The client's World sheet still carries the launch-era DC layout (one DC per region: Elemental,
-// Aether, Chaos, Materia), so World.DataCenter is wrong for roughly half the worlds. The lobby
-// server hands out the real layout at runtime; this table mirrors it so we can resolve offline.
-// Unknown worlds fall back to the sheet value.
+// The World sheet still has the launch-era DC layout, so World.DataCenter is wrong for about half
+// the worlds. This mirrors the lobby's real layout; unknown worlds fall back to the sheet.
 internal static class DataCenters
 {
     private static readonly (uint Id, string Name, string[] Worlds)[] Layout =

@@ -8,11 +8,9 @@ using GameFramework = FFXIVClientStructs.FFXIV.Client.System.Framework.Framework
 
 namespace HoliestFluffiness.Handlers;
 
-// Custom frame rate cap, since the game only offers 30, 60 or none. Holding the main thread on
-// Framework.Update paces the whole frame. Waits on a high resolution waitable timer for the bulk of
-// the gap and spins the last stretch, so the cap lands on target instead of drifting with the 1ms
-// scheduler tick. While the window is inactive or the player is /afk, separate background and AFK
-// caps apply (the lower wins when both do), or none, leaving the game's own limits in charge.
+// Custom frame rate cap (the game only offers 30, 60 or none), paced by holding Framework.Update.
+// Sleeps on a high resolution waitable timer and spins the last stretch so it doesn't drift with the
+// 1ms scheduler tick. Separate background and AFK caps apply when inactive or /afk; the lower wins.
 public sealed class FpsLimiterHandler : IDisposable
 {
     public const int MinFps = 30;

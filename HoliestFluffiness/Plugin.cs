@@ -524,8 +524,7 @@ public sealed class Plugin : IDalamudPlugin
             return;
         }
 
-        // The media worker sleeps while nothing shows media, so the snapshot can be stale or empty here.
-        // Controls go straight to the worker (it ignores them with no session); only "now" needs data.
+        // Worker may be asleep with a stale snapshot; controls go straight to it, only "now" needs data
         var song = mediaHandler.Current;
         if (song == null && sub is "now" or "np" or "song")
         {
@@ -631,8 +630,7 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
-    // Hands the raw destination to /li once logged in; Lifestream parses it itself, and retries plot
-    // addresses with the current world prepended, so no world token is needed here.
+    // Lifestream parses the destination and retries plot addresses with the current world prepended
     private void GoToDestination(CharacterRecord rec, string destination)
     {
         var currentKey = ObjectTable[0] is IPlayerCharacter player
@@ -650,7 +648,7 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
-    // Normalize bid.District first: legacy records predate the "The Lavender Beds" prefix fix.
+    // Legacy records lack the "The" prefix on The Lavender Beds
     private bool IsAlreadyInBidLocation(HousingBidRecord bid) =>
         HousingDistricts.TerritoryIds.TryGetValue(HousingDistricts.Normalize(bid.District), out var expected) &&
         ClientState.TerritoryType == expected;
@@ -901,8 +899,7 @@ public sealed class Plugin : IDalamudPlugin
 
         if (!configuration.ClientAppendNameOnLogin) return;
 
-        // The world only changes across a zone transition, so once a second is plenty; the object
-        // table hands out a wrapper per lookup and that is not worth paying every frame
+        // World only changes on zone transitions and object table lookups allocate, so poll once a second
         var now = Environment.TickCount64;
         if (now - lastTitleCheck < 1000) return;
         lastTitleCheck = now;

@@ -13,9 +13,8 @@ internal static class Theme
     internal static float Opacity => Math.Clamp(Config?.ThemeOpacity ?? 1f, 0.1f, 1f);
     internal static Vector4 Fade(Vector4 c) => c with { W = c.W * Opacity };
 
-    // False means push nothing and let Dalamud's own theme show through. Snapshotted per frame:
-    // the config checkbox writes mid-frame, and a flip between a PushStyleColor and its PopStyleColor
-    // would leak the ImGui colour stack. The change lands next frame instead.
+    // False pushes nothing so Dalamud's theme shows. Snapshotted per frame: a mid-frame flip between
+    // a Push and its Pop would leak the colour stack.
     private static bool cachedUseCustom = true;
     internal static bool UseCustom => cachedUseCustom;
 

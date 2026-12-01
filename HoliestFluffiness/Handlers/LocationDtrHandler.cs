@@ -144,10 +144,9 @@ public sealed class LocationDtrHandler : IDisposable
         Common.ShowToast("Location copied", text, 3f);
     }
 
-    // Fills the template. A token that comes out empty, or repeats one already shown (the area is often
-    // named after the zone), drops out along with the separator in front of it, so "<a>, <b>" never
-    // leaves a dangling comma. Text before the first token and after the last one is always kept.
-    // A typed \n becomes a line break, which only makes sense in the tooltip.
+    // Fills the template. A token that comes out empty, or repeats one already shown (the area is often named after the
+    // zone), drops out with the separator before it, so "<a>, <b>" never leaves a dangling comma.
+    // Text before the first token and after the last is always kept. A typed \n is a line break.
     internal static string Format(string template, LocationInfo info, string fallback)
     {
         if (string.IsNullOrWhiteSpace(template)) template = fallback;

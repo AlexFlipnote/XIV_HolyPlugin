@@ -201,10 +201,8 @@ public partial class ConfigWindow
     private static List<CharacterRecord> OrderForBulkUpdate(IEnumerable<CharacterRecord> chars) =>
         chars.OrderBy(r => r.World).ThenBy(r => r.Slot == 0 ? int.MaxValue : r.Slot).ToList();
 
-    // A character is stale if it was last seen more than N days ago, or if it has never been
-    // logged into (only seen on the character select screen, so Gil was never read).
-    // The stale list only changes with the table, the day setting, or the clock crossing someone's
-    // cutoff, so rebuild it on those instead of filtering and sorting the whole table every frame
+    // Stale: last seen over N days ago, or never logged into (Gil never read). Rebuilt only when the table,
+    // the day setting, or someone's cutoff changes, not filtered and sorted every frame.
     private IReadOnlyList<CharacterRecord>? staleSource;
     private int                             staleDays = -1;
     private long                            staleBuiltMs;

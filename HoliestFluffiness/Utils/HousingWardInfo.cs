@@ -4,8 +4,8 @@ using System.Text;
 
 namespace HoliestFluffiness;
 
-// Identifies which land plot table a HousingWardInfo blob is for. Field read order below matches
-// the wire layout (LandId, WardNumber, TerritoryTypeId, WorldId) - do not reorder.
+// Identifies which land plot table a HousingWardInfo blob is for. Field read order matches
+// the wire layout (LandId, WardNumber, TerritoryTypeId, WorldId); do not reorder.
 public sealed record LandIdent(short LandId, short WardNumber, short TerritoryTypeId, short WorldId);
 
 public sealed class HouseInfoEntry
@@ -31,9 +31,8 @@ public enum HousingFlags : byte
 public enum PurchaseType : byte { Unavailable = 0, FCFS = 1, Lottery = 2 }
 public enum TenantType : byte { FreeCompany = 1, Personal = 2 }
 
-// Binary layout confirmed against the open-source FFXIV_PaissaHouse plugin's HousingWardInfo
-// reader: LandIdent (8 bytes), then 60 fixed-size plot entries, then purchase/tenant type bytes.
-// Sent by the server whenever a ward is opened/selected in the "HousingSelectBlock" addon.
+// Layout per FFXIV_PaissaHouse: LandIdent (8 bytes), 60 fixed-size plot entries, then
+// purchase/tenant type bytes. Sent when a ward is selected in HousingSelectBlock.
 internal sealed class HousingWardInfo
 {
     public const int WireSize = 2664;

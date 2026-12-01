@@ -193,7 +193,6 @@ public sealed class ServerInfoHandler : IDisposable
         var gameFw  = GameFramework.Instance();
         var gameFps = (int)(gameFw->FrameRate + 0.5f);
 
-        // Sample the FPS chart history on a fixed interval, independent of the DTR text update below.
         var now = Environment.TickCount64;
         if (now - lastFpsSampleTick >= FpsSampleIntervalMs)
         {
@@ -277,9 +276,8 @@ public sealed class ServerInfoHandler : IDisposable
         SetTooltip(dtrPing, pingText);
     }
 
-    // Dalamud only pushes a DTR tooltip to the game on mouse over, so a tooltip that changes while
-    // hovered stays stale until the cursor leaves and comes back. When the cursor is over the entry,
-    // re-show the tooltip ourselves on the entry's text node so the open tooltip follows the text.
+    // Dalamud only pushes a DTR tooltip to the game on mouse over, so one that changes while hovered goes stale.
+    // While hovered, re-show it ourselves on the entry's text node so it follows the text.
     private unsafe void SetTooltip(IDtrBarEntry entry, string text)
     {
         if (entry.Tooltip?.TextValue == text) return;
@@ -359,10 +357,8 @@ public sealed class ServerInfoHandler : IDisposable
         }
     }
 
-    // Reads the process' own TCP connection table to find the actual FFXIV server we're talking
-    // to, rather than guessing from the DC's lobby IP. Falls back to null (and dcFallbackAddress)
-    // if the table can't be read, or no matching connection is found (e.g. at the character select
-    // screen, or briefly during a zone change).
+    // The real FFXIV server from the process' own TCP table, rather than guessing from the DC's lobby IP. Null (so
+    // dcFallbackAddress is used) when the table can't be read or nothing matches, e.g. at character select or mid zone change.
     private const int AfInet = 2;
     private const int TcpTableOwnerPidConnections = 4;
     private const int TcpStateListen = 2;

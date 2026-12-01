@@ -80,7 +80,6 @@ public sealed unsafe class RepairHandler : IDisposable
             var prev = addon->UldManager.NodeList[lastSlotUsed];
             if (prev != null && prev->IsVisible() && SlotIsOurs(prev))
                 prev->NodeFlags ^= NodeFlags.Visible;
-            // If sentinel is gone the game took this slot; leave it visible and count it.
         }
         lastSlotUsed = -1;
         ourCompAddr  = 0;

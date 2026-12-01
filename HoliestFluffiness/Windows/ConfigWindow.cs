@@ -499,11 +499,8 @@ public partial class ConfigWindow : Window
         var p2 = corner with { X = corner.X - gripSize };
         var p3 = corner with { Y = corner.Y - gripSize };
 
-        // Drawing straight onto this window's own draw list would render *underneath* the
-        // sidebar/main child panes (children always paint after, i.e. on top of, their parent's
-        // draw list, regardless of call order here). A tiny overlay child added after they close
-        // is the last thing this frame, so it paints on top of both while staying scoped to this
-        // window, unlike the foreground draw list this used to leak onto every other window.
+        // Children always paint on top of the parent's draw list, so an overlay child added after them is
+        // needed to draw above the panes while staying scoped to this window (not the foreground list).
         ImGui.SetCursorScreenPos(corner - new Vector2(gripSize, gripSize));
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
         ImGui.BeginChild("##resizegrip", new Vector2(gripSize, gripSize), false,
@@ -517,9 +514,8 @@ public partial class ConfigWindow : Window
 
     private void BeginSection(string title, string? desc = null, Action? afterTitle = null, string? id = null)
     {
-        // This child exists only to give each section its own scroll position; ##main already
-        // paints the single faded ChildBg layer, so this one must stay transparent or the two
-        // stack into a visibly more opaque background.
+        // Only for a per-section scroll position. ##main already paints the faded ChildBg, so this stays
+        // transparent or the two layers stack more opaque.
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
         ImGui.BeginChild((id ?? title) + "##sec",new Vector2(0, 0), false);
 

@@ -112,8 +112,7 @@ internal static class Common
     }
 
     // Null while the world sheet row is unresolvable, which happens briefly during zone/login
-    // World names never change at runtime; scans of every nearby player call this, so the Excel lookup
-    // and text extraction happen once per world instead of once per player per scan
+    // Cached per world: nearby scans call this per player and world names never change
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<uint, string> worldNames = new();
 
     internal static string? WorldName(IPlayerCharacter player)
@@ -163,9 +162,8 @@ internal static class Common
         cts = null;
     }
 
-    // Runs action on the framework thread after delayMs; calling again with the same slot cancels
-    // the pending run. The token is taken up front: a later call can dispose the source before the
-    // task first runs, and reading .Token from a disposed source throws instead of cancelling.
+    // Runs action on the framework thread after delayMs; a new call with the same slot cancels the
+    // pending one. Token is captured up front since .Token throws on a disposed source.
     internal static void RunAfter(IFramework framework, ref CancellationTokenSource? slot, int delayMs, Action action)
     {
         CancelAndDispose(ref slot);
@@ -182,8 +180,7 @@ internal static class Common
 
     // ── Native hook helpers ───────────────────────────────────────────────────
 
-    // Returns null instead of throwing: a patch that moves one signature should disable that
-    // one feature, not take down the whole plugin from Plugin's constructor.
+    // Null instead of throwing, so one moved signature disables one feature, not the plugin
     internal static Hook<T>? TryCreateHook<T>(nint address, T detour, IGameInteropProvider gameInterop,
         IPluginLog log, string failureMessage, bool enable = true,
         [CallerFilePath] string callerFile = "") where T : Delegate
@@ -226,10 +223,8 @@ internal static class Common
     }
 
     // ── ImGui style helpers ───────────────────────────────────────────────────
-    //
-    // Each Push*/Pop* pair ALWAYS moves the same fixed colour count, so callers can pop with a raw
-    // ImGui.PopStyleColor(N) and never desync the stack. With the custom theme off we push the
-    // ambient Dalamud colour, a visual no-op.
+    // Each Push*/Pop* pair always moves a fixed colour count, so callers can PopStyleColor(N) safely.
+    // With the custom theme off the ambient Dalamud colour is pushed, a visual no-op.
 
     private static Vector4 Amb(ImGuiCol slot) => ImGui.GetStyle().Colors[(int)slot];
 
@@ -383,8 +378,7 @@ internal static class Common
         ImGui.PopStyleColor();
     }
 
-    // Combo box (and its dropdown popup) with a gold accent border and gold-highlighted rows when
-    // hovered/selected, but plain white text - an all-gold combo reads as overdone.
+    // Gold border and gold-highlighted rows but white text; an all-gold combo reads as overdone
     internal static void PushGoldCombo()
     {
         ImGui.PushStyleColor(ImGuiCol.Text,          T(Theme.ColWhite,   ImGuiCol.Text));
@@ -400,8 +394,7 @@ internal static class Common
         ImGui.PopStyleVar();
     }
 
-    // Same gold checkmark/border convention ConfigWindow's private PushCheckbox uses, shared here
-    // since NotesWindow isn't part of that partial class.
+    // Same gold checkbox as ConfigWindow's private PushCheckbox, for NotesWindow
     internal static void PushGoldCheckbox()
     {
         ImGui.PushStyleColor(ImGuiCol.CheckMark, T(Theme.ColGold, ImGuiCol.CheckMark));
@@ -514,8 +507,7 @@ internal static class Common
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
             if (!ImGui.Begin("##hf_toasts", Flags)) { ImGui.PopStyleVar(); ImGui.End(); return; }
             ImGui.PopStyleVar();
-            // Always on top: clicking any other window (ours or another plugin's) would otherwise raise it over
-            // the toasts. Re-raising every frame keeps them visible without ever taking focus.
+            // Re-raised every frame so other windows never cover the toasts, without taking focus
             ImGuiP.BringWindowToDisplayFront(ImGuiP.GetCurrentWindow());
 
             float curY = (vp.WorkSize.Y - totalH) * 0.5f;
@@ -710,9 +702,8 @@ internal static class Common
         }
     }
 
-    // Thickness above 1 gives a rounded outline: a solid core ring plus a half-faded outer ring, so the
-    // edge looks smooth instead of blocky. The position is pixel-snapped, since text centred on a
-    // half pixel blurs and makes the outline look jagged
+    // Thickness > 1 draws a solid core ring plus a half-faded outer ring for a smooth edge.
+    // Position is pixel-snapped; text on a half pixel blurs.
     internal static void DrawTextShadowed(ImDrawListPtr dl, string text, Vector2 pos, int thickness = 1)
     {
         pos = Vector2.Round(pos);
@@ -831,9 +822,8 @@ internal static class Common
         str->Dtor(true);
     }
 
-    // For game commands that only accept placeholders (/blacklist add, /partycmd add): briefly
-    // targets obj, runs the command with <t>, then restores the previous target. The placeholder
-    // resolves synchronously inside ExecuteCommand, so the swap never reaches the screen.
+    // For commands that only accept placeholders (/blacklist add, /partycmd add): targets obj, runs
+    // with <t>, restores the target. <t> resolves synchronously, so the swap never shows.
     internal static void ExecuteCommandOnTarget(ITargetManager targetManager, IGameObject obj, string commandWithT)
     {
         var previous = targetManager.Target;
@@ -842,13 +832,9 @@ internal static class Common
         targetManager.Target = previous;
     }
 
-    // The game renders these choice popups as either of two addons depending on whether any entry
-    // carries an icon (e.g. a star marking a registered Favored Destination) - a city aetheryte's
-    // "Welcome to <City>." menu is "SelectIconString", while plainer NPC dialogue choices use
-    // "SelectString". Both expose the same PopupMenu shape, just at different field offsets, so
-    // both are checked and whichever is actually open (has entries) wins. EntryCount > 0 is used
-    // as the "genuinely open" signal instead of Common.IsAddonVisible, which is tuned for
-    // HousingSelectBlock and isn't a reliable indicator for these two.
+    // Choice popups are SelectIconString when any entry has an icon (e.g. a city aetheryte menu),
+    // else SelectString; same PopupMenu at different offsets. EntryCount > 0 marks the open one,
+    // since IsAddonVisible is unreliable for these.
     internal static unsafe bool TryGetOpenSelectMenu(IGameGui gameGui, out AtkUnitBase* addon, out List<string> entries)
     {
         var selectString = (AddonSelectString*)gameGui.GetAddonByName("SelectString").Address;
@@ -884,8 +870,7 @@ internal static class Common
         return list;
     }
 
-    // Same synthetic click ECommons' ClickAddonButton performs: replays the button's own
-    // registered event through the owning addon, as if the player clicked it.
+    // Same synthetic click as ECommons' ClickAddonButton: replays the button's registered event
     internal static unsafe void ClickButton(AtkUnitBase* addon, AtkComponentButton* button)
     {
         var res = &button->AtkComponentBase.OwnerNode->AtkResNode;

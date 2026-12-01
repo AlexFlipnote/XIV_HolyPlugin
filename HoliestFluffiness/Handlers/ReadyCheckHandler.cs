@@ -57,7 +57,7 @@ public class ReadyCheckHandler : IDisposable
         Common.CancelAndDispose(ref clearCts);
     }
 
-    // Called by Plugin.cs from its existing InitiateReadyCheck hook
+    // Called from Plugin.cs's InitiateReadyCheck hook
     public void OnBegin()
     {
         if (!clientState.IsLoggedIn) return;

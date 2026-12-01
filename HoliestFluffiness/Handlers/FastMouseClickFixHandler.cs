@@ -4,9 +4,8 @@ using Dalamud.Plugin.Services;
 
 namespace HoliestFluffiness.Handlers;
 
-// Patches out a jump in the client's mouse click handler that otherwise imposes an
-// artificial delay between clicks. First two bytes of the sig are fixed (EB 3F = "jmp
-// short +0x3F"), so we can restore them directly on disable without reading back memory.
+// Patches out a jump in the client's mouse click handler that imposes an artificial delay between clicks. The sig's
+// first two bytes are fixed (EB 3F = "jmp short +0x3F"), so disable restores them without reading memory back.
 public sealed class FastMouseClickFixHandler : IDisposable
 {
     private static readonly byte[] OriginalBytes = [0xEB, 0x3F];

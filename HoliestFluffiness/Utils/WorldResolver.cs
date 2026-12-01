@@ -8,8 +8,7 @@ namespace HoliestFluffiness;
 
 public static class WorldResolver
 {
-    // Returns the canonical world name if input uniquely matches one public world via StartsWith.
-    // Returns null if input is ambiguous (0 or 2+ matches) so the caller can fall back.
+    // Canonical world name when input StartsWith-matches exactly one public world, else null
     public static string? Resolve(string input, IDataManager dataManager)
     {
         var matches = dataManager.GetExcelSheet<World>()

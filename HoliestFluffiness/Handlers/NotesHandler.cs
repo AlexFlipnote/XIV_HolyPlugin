@@ -20,9 +20,8 @@ public class NotesHandler : IDisposable
 
     private bool wasInDuty;
     private bool wasInCombat;
-    // Delays the duty-entered check a couple seconds past the BoundByDuty edge: right on that
-    // frame the local player object / TerritoryType / ContentFinderCondition lookup can still be
-    // mid-transition, so checking immediately can silently miss the popup.
+    // Delays the duty check past the BoundByDuty edge; on that frame the player, TerritoryType and CFC
+    // lookups can still be mid-transition and miss the popup.
     private int dutyCheckFramesLeft;
     private const int DutyCheckDelayFrames = 120;
 
@@ -46,9 +45,8 @@ public class NotesHandler : IDisposable
     // Fires with the notes that should be shown in the preview popup
     public event Action<List<NoteRecord>>? RequestShowPreview;
 
-    // Fires to add/remove notes from an already-open duty-notes popout as combat starts/ends -
-    // dutyId is the duty these notes belong to, so the popout can ignore this if it's showing
-    // something unrelated (or not open at all). See NotePreviewWindow.UpdateDutyPreview.
+    // Adds/removes notes in an open duty popout as combat starts/ends; dutyId lets the popout ignore
+    // another duty's updates. See NotePreviewWindow.UpdateDutyPreview.
     public event Action<List<NoteRecord>, int?>? RequestUpdateDutyPreview;
 
     public bool IsInDuty =>
@@ -66,8 +64,7 @@ public class NotesHandler : IDisposable
 
     public string? CurrentCharacterKey => Common.GetCurrentPlayerKey(objectTable);
 
-    // Notes visible right now: enabled, applicable to this character, and duty-bound notes only
-    // count while actually in that duty (they're hidden otherwise, not just deprioritized).
+    // Enabled, applicable to this character, and duty-bound notes only while in that duty
     public List<NoteRecord> GetApplicableNotes()
     {
         var key = CurrentCharacterKey;
@@ -83,8 +80,7 @@ public class NotesHandler : IDisposable
 
     private List<NoteRecord> GetCurrentDutyNotes() => GetApplicableNotes().Where(n => n.DutyId != null).ToList();
 
-    // "Popout automatically" is a per-note setting (NoteRecord.Enabled), already filtered into
-    // GetApplicableNotes() - no separate global gate needed here.
+    // Popout is per-note (NoteRecord.Enabled), already filtered by GetApplicableNotes()
     private void OnLogin()
     {
         var notes = GetApplicableNotes();
@@ -117,8 +113,7 @@ public class NotesHandler : IDisposable
         if (notes.Count > 0) RequestShowPreview?.Invoke(notes);
     }
 
-    // Pulls any note marked "hide on combat" out of the current duty's notes; harmless no-op if
-    // none are marked that way, or if no duty-notes popout is even open right now.
+    // Pulls "hide on combat" notes out of an open duty popout
     private void OnCombatStartedInDuty()
     {
         var dutyId = CurrentDutyId;
@@ -127,8 +122,7 @@ public class NotesHandler : IDisposable
         RequestUpdateDutyPreview?.Invoke(remaining, dutyId);
     }
 
-    // The party wiped and the screen faded to black - bring every duty note back (including any
-    // "hide on combat" ones pulled out at combat start) as a reminder before the next pull.
+    // Wipe fade-out: bring every duty note back, including "hide on combat" ones, before the next pull
     private void OnDutyWiped(IDutyStateEventArgs args)
     {
         var dutyId = CurrentDutyId;

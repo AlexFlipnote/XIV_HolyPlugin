@@ -43,8 +43,7 @@ internal sealed class PluginStatRow
     public double Peak     => Math.Max(Z(DrawMax), Z(UpdMax));
 }
 
-// One installed copy of a plugin, loaded or not. The same InternalName can show up more than once
-// when it is installed from several repos; only one of those copies can be loaded.
+// One installed copy of a plugin, loaded or not. The same InternalName appears once per repo it was installed from.
 internal sealed class PluginSourceRow
 {
     public required string Name;
@@ -109,9 +108,8 @@ internal sealed class SpikeRecord
     public double   OtherMs => Math.Max(0, FrameMs - PluginsMs);
 }
 
-// hdebug: an htop-style monitor for the game process. Per-plugin frame cost comes from Dalamud's own /xlstats counters
-// (internal, read via reflection); threads and memory are sampled from the OS on a background task.
-// Everything only runs while the window is open.
+// hdebug: htop-style monitor. Per-plugin frame cost comes from Dalamud's internal /xlstats counters (reflection);
+// threads and memory are sampled from the OS on a background task. Runs only while the window is open.
 internal sealed class ProcessMonitorHandler : IDisposable
 {
     private readonly IDalamudPluginInterface pi;
@@ -257,8 +255,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
 
     public void ClearSpikes() => Spikes.Clear();
 
-    // FPS over the whole frame history: average, and the average of the slowest 1% / 0.1% of frames
-    // converted back to FPS. Recomputed twice a second; sorting a few thousand floats is cheap at that rate.
+    // FPS average and the 1% / 0.1% lows over the whole frame history. Recomputed at 2 Hz.
     public (float Avg, float Low1, float Low01, int Frames) FpsStats { get; private set; }
     private long lastFpsStats;
 
@@ -270,8 +267,8 @@ internal sealed class ProcessMonitorHandler : IDisposable
 
         var n = frameRingCount;
         if (n < 10) { FpsStats = default; return; }
-        // Order does not matter here, and the ring fills from index 0, so the first n slots are the live ones.
-        // One buffer for the life of the handler: this runs twice a second while hdebug is open.
+        // Order does not matter and the ring fills from index 0, so the first n slots are the live ones.
+        // One buffer for the handler's lifetime; this runs at 2 Hz.
         var buf = fpsSortBuf;
         Array.Copy(frameRing, buf, n);
         Array.Sort(buf, 0, n);
@@ -300,8 +297,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
         return arr;
     }
 
-    // Median of the last ~60 frames; spikes are judged against this so a low background
-    // framerate is not one long stream of "spikes"
+    // Median of the last ~60 frames; spikes are judged against this so a low framerate is not all spikes
     public float TypicalFrameMs()
     {
         var n = Math.Min(frameRingCount, 60);
@@ -312,9 +308,8 @@ internal sealed class ProcessMonitorHandler : IDisposable
         return buf[n / 2];
     }
 
-    // Runs inside our own UiBuilder.Draw, so it fires once per frame at the same point. The gap between
-    // two calls covers exactly the work the "last" counters hold right now: the plugins that drew after
-    // us last frame, this frame's game and Framework.Update work, and the plugins that drew before us.
+    // Runs inside our own UiBuilder.Draw, so the gap between two calls covers exactly what the "last" counters
+    // hold: plugins that drew after us last frame, this frame's game and Framework.Update work, and plugins drawing before us.
     private void OnDraw()
     {
         RefreshPlugins();
@@ -500,8 +495,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
 
     private static double Nz(double v) => double.IsNaN(v) ? 0 : v;
 
-    // Where every installed plugin came from. Public API only, so it works even when the stats reflection does not.
-    // Throttled to 1 Hz; install state changes rarely and the list is rebuilt from scratch each time.
+    // Where every installed plugin came from. Public API only, so it works even when the stats reflection does not. 1 Hz.
     public void RefreshSources()
     {
         var now = Environment.TickCount64;
@@ -545,7 +539,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
         }
     }
 
-    // What each repo offers, from the plugin lists Dalamud already downloaded for its installer (no network here).
+    // What each repo offers, from the lists Dalamud's installer already downloaded (no network).
     // PluginManager and PluginRepository are internal, so this is reflection. Null when unavailable.
     public List<RepoListing>? Listings { get; private set; }
     private long lastListingRefresh = long.MinValue / 2;
@@ -593,8 +587,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
         }
     }
 
-    // The custom repo list from Dalamud's settings. DalamudConfiguration is internal, so this is reflection;
-    // it only reads the local config (no network). Null when it cannot be read on this Dalamud version.
+    // The custom repo list from Dalamud's local config. DalamudConfiguration is internal, so reflection; null if unreadable.
     public List<(string Url, bool Enabled)>? Repos { get; private set; }
     private PropertyInfo? thirdRepoListProp;
     private object?       dalamudConfig;

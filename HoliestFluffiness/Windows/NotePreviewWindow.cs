@@ -12,12 +12,10 @@ public class NotePreviewWindow : Window
 
     private List<NoteRecord> notes = [];
     private int pageIndex;
-    // The DutyId all current pages share (set from the first note in Show()); lets NotifyCreated
-    // decide, without any lookup back into NotesWindow, whether a brand-new note belongs here.
+    // DutyId shared by all current pages; lets NotifyCreated tell whether a new note belongs here.
     private int? groupDutyId;
-    // True only when UpdateDutyPreview itself emptied the list and closed the window (all its
-    // notes got hidden for combat) - lets a later wipe reopen it, without reopening a popout the
-    // user closed manually themselves for unrelated reasons.
+    // Set when UpdateDutyPreview closed the window (all notes hidden for combat), so a wipe can reopen it
+    // without reopening one the user closed.
     private bool autoClosedForCombat;
 
     public NotePreviewWindow() : base("Notes" + IdSuffix)
@@ -27,9 +25,7 @@ public class NotePreviewWindow : Window
         RespectCloseHotkey = true;
     }
 
-    // Manually invoked (right-click > Popout): always opens/refocuses. startId picks which page
-    // to land on within the set; popping out a note a 2nd time (even a different one) just
-    // refocuses the window onto that page instead of stacking another popup.
+    // Right-click > Popout. startId picks the page; popping out again refocuses instead of stacking another popup.
     public void Show(List<NoteRecord> notesToShow, int? startId = null)
     {
         if (notesToShow.Count == 0) return;
@@ -41,10 +37,8 @@ public class NotePreviewWindow : Window
         IsOpen = true;
     }
 
-    // Reactive: adds/removes notes from an in-progress duty-notes popout as combat starts/a wipe
-    // happens. Only acts if this popout is either already open on that same duty, or was closed by
-    // this very method earlier (everything got hidden) - never touches a popout showing something
-    // else, and never reopens one the user dismissed manually.
+    // Updates an open duty popout as combat starts or a wipe happens. Never touches a popout showing
+    // something else, and never reopens one the user closed.
     public void UpdateDutyPreview(List<NoteRecord> notesToShow, int? dutyId)
     {
         if (groupDutyId != dutyId || !(IsOpen || autoClosedForCombat)) return;
@@ -69,9 +63,7 @@ public class NotePreviewWindow : Window
     private void UpdateTitle() =>
         WindowName = (pageIndex < notes.Count ? notes[pageIndex].Title : "Notes") + IdSuffix;
 
-    // The three reactive hooks below are not user-invoked: they keep an already-open popout's page
-    // set current as notes are created/edited/deleted elsewhere (NotesWindow). None of them ever
-    // open the window - only Show() (a deliberate user action) does that.
+    // Not user-invoked: these keep an open popout current as notes change in NotesWindow. Only Show() opens it.
 
     // Only appends if the new note actually belongs to the group currently being paged through.
     public void NotifyCreated(NoteRecord created)
@@ -115,9 +107,7 @@ public class NotePreviewWindow : Window
 
         if (hasMultiple)
         {
-            // Separator + spacing above the paging row (mirrors NotesWindow's edit-panel header),
-            // plus a bit of breathing room below it so the buttons aren't flush against the window
-            // edge.
+            // Separator above the paging row (like NotesWindow's edit panel), with room below so buttons aren't flush with the edge.
             var footerH = ImGui.GetStyle().ItemSpacing.Y * 2 + 1f + ImGui.GetFrameHeightWithSpacing() + 6f;
             ImGui.BeginChild("##notepreviewcontent", new Vector2(0, ImGui.GetContentRegionAvail().Y - footerH));
             DrawContent(note);

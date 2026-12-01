@@ -443,8 +443,7 @@ public partial class ConfigWindow
         EndSection(10);
     }
 
-    // Dims the label when unticked, so it's obvious at a glance which districts auto-sweep-all
-    // will actually visit without needing to read every checkbox state individually.
+    // Dims unticked districts so it's clear which ones auto-sweep-all will visit.
     private void DrawWardInfoAutoSweepCheckbox(string label, bool current, Action<bool> setter)
     {
         if (!current) ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColWhiteDim);

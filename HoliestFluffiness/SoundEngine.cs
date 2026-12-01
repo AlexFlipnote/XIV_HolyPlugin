@@ -9,10 +9,8 @@ using NAudio.Wave.SampleProviders;
 
 namespace HoliestFluffiness;
 
-// One output device and one mixer for every sound the plugin plays. Files are decoded once into the
-// mixer's format and cached, so a sound costs a buffer copy instead of a thread, a decoder and a
-// device each. The device only runs while something is playing: with no inputs left the mixer
-// reports end of stream, playback stops, and nothing wakes until the next sound.
+// One output device and mixer for every sound. Files are decoded once and cached; the device
+// only runs while something plays and stops when the mixer runs out of inputs.
 internal static class SoundEngine
 {
     private static IPluginLog? log;
@@ -34,8 +32,7 @@ internal static class SoundEngine
     private static long cachedFloats;
     private const long MaxCachedFloats = 8 * 1024 * 1024; // 32 MB of float samples
 
-    // A multi-hit crit can trigger the same sound many times in one frame; stacking identical copies
-    // only makes it louder, so repeats inside this window are dropped
+    // Multi-hit crits can fire one sound many times per frame; repeats inside this window are dropped
     private const long RepeatWindowMs = 50;
     private static readonly Dictionary<string, long> lastPlayed = new(StringComparer.OrdinalIgnoreCase);
 

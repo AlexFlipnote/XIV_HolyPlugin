@@ -44,8 +44,7 @@ public sealed record MediaSnapshot(
 
     public float Progress => HasTimeline ? (float)Math.Clamp(LivePosition / Duration, 0d, 1d) : 0f;
 
-    // Built on first use and kept: the exp bar and DTR read it every frame. A `with` copy keeps the
-    // cached value, which is fine because nothing changes Title or Artist that way.
+    // Built on first use and kept, since the exp bar and DTR read it every frame. `with` copies keep it; nothing changes Title or Artist that way.
     private string? display;
     public string Display => display ??= Artist.Length > 0 ? $"{Title} - {Artist}" : Title;
 
@@ -102,8 +101,7 @@ public sealed class MediaHandler : IDisposable
     private static readonly TimeSpan CachedTimelineGrace = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan SeekMarkerWindow    = TimeSpan.FromMilliseconds(500);
     private const int AfterCommandMs    = 150;
-    // Nothing has read Current for this long: no window, bar or server entry is showing media, so
-    // the worker parks until something asks again instead of polling Windows for nobody
+    // Nothing has read Current for this long, so the worker parks instead of polling Windows for nobody
     private const int DemandWindowMs    = 3000;
     private const int RequestTimeoutMs  = 5000;
     private const int PropsTimeoutMs    = 2000;
@@ -230,8 +228,7 @@ public sealed class MediaHandler : IDisposable
             return Timeout.Infinite;
         }
 
-        // Enabled but nothing on screen wants it and no command is waiting: keep the last snapshot
-        // (a /media command reads it, which wakes us for a fresh one) and sleep until asked
+        // Nothing on screen wants it and no command is waiting: keep the last snapshot and sleep until asked
         if (!Demanded && commands.IsEmpty) return Timeout.Infinite;
 
         if (manager == 0 && !TryCreateManager())
@@ -436,8 +433,7 @@ public sealed class MediaHandler : IDisposable
         return new MediaSnapshot(AppName(appId), shownTitle, shownArtist, status, position, duration, updatedUtc, canSeek, shownArtwork, volume);
     }
 
-    // The process behind a media session: "Spotify.exe" and Spotify's store id both give "Spotify",
-    // Firefox's install hash gives "Firefox", and process names compare without case
+    // The process behind a media session, compared without case
     private string ProcessName(string appId)
     {
         var name = BaseName(appId);
@@ -545,11 +541,9 @@ public sealed class MediaHandler : IDisposable
         }
     }
 
-    // Firefox clears the timeline to 0/0 30-100ms after every real one (track start, pause/play, seek), so
-    // keep extrapolating the last good one. Keyed on the app, not the title: YouTube's hover previews
-    // rewrite Firefox's title/artist without touching the playing video. A play/pause flip while on the
-    // cached copy re-anchors it at its live position so the bar freezes or resumes in place, and it is
-    // dropped once it runs past the end without a fresh report.
+    // Firefox clears the timeline to 0/0 30-100ms after every real one, so keep extrapolating the last good one. Keyed on
+    // the app, not the title: YouTube hover previews rewrite Firefox's title/artist. A play/pause flip re-anchors the
+    // cached copy at its live position; it is dropped once it runs past the end without a fresh report.
     private (TimeSpan Position, TimeSpan Duration, DateTime UpdatedUtc) StableTimeline(
         (TimeSpan Position, TimeSpan Duration, DateTime UpdatedUtc) read, MediaStatus status, string appId)
     {
@@ -607,8 +601,7 @@ public sealed class MediaHandler : IDisposable
             var relative = TimeSpan.FromTicks(Math.Max(0, position - start));
             var duration = TimeSpan.FromTicks(Math.Max(0, end - start));
 
-            // Windows.Foundation.DateTime is a FILETIME; some apps leave it at zero, so stamp the
-            // moment we first saw this position instead
+            // Windows.Foundation.DateTime is a FILETIME; some apps leave it at zero, so stamp when we first saw this position
             DateTime updatedUtc;
             if (updated > 0)
             {

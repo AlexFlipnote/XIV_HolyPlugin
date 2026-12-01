@@ -14,25 +14,10 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace HoliestFluffiness.Handlers;
 
-// Captures per-plot ownership/price/availability data for housing wards. Purely in-memory for the
-// life of the game process by design (per project convention, see
-// feedback-dalamud-plugin-constraints): nothing here is ever written to config or the database.
-// The cache is cleared on Dispose (plugin unload / game close) and also on every logout/login
-// (character switch, relog, or return to title) - each fresh character session starts with an
-// empty cache rather than letting it grow across an entire play session with no upper bound.
-//
-// Data arrives passively whenever the game sends a HousingWardInfo blob (i.e. whenever the user
-// manually opens a ward in the "HousingSelectBlock" addon - normal gameplay, not something this
-// handler triggers on its own). StartSweep() (walks the ward buttons currently shown) and
-// StartAutoSweepAll() (teleports through every housing district on this world, then sweeps each
-// one) are both automation, but both only ever run after an explicit button press, and both can be
-// cancelled mid-run - neither one chains into anything beyond what's described here on its own
-// initiative. Auto-sweep-all is entirely self-contained (no third-party plugin): it calls the
-// game's own Telepo::Teleport to reach each district's gateway city aetheryte, then drives the
-// same "Residential District Aethernet" -> "Go to specified ward" native menu chain a player would
-// click through by hand, stopping the instant HousingSelectBlock opens - it never confirms travel
-// into a ward. Clicking a row in the standalone viewer (see WardInfoWindow) is unrelated automation
-// that separately hands the plot's address to Lifestream's own /li command for actual travel.
+// Captures per-plot ownership/price/availability for housing wards. In-memory only by design: never
+// written to config or the database, and cleared on Dispose and on every login.
+// Data arrives passively when the user opens a ward in HousingSelectBlock. Sweep and auto-sweep-all
+// only run on an explicit button press and can be cancelled; auto-sweep never confirms travel into a ward.
 public sealed unsafe class WardInfoHandler : IDisposable
 {
     public const string AddonName = "HousingSelectBlock";
@@ -40,18 +25,14 @@ public sealed unsafe class WardInfoHandler : IDisposable
     private const int MaxWardsPerSweep = 30;
     private const int ConsecutiveMissLimit = 2;
 
-    // Fixed order the "Sweep all districts" automation walks through - the same five keys
-    // HousingDistricts.TerritoryIds tracks, spelled out here so the order is stable and explicit
-    // rather than depending on dictionary enumeration order.
+    // Fixed walk order, so it doesn't depend on dictionary enumeration order
     private static readonly string[] AutoSweepDistricts =
         ["Mist", "The Lavender Beds", "The Goblet", "Shirogane", "Empyreum"];
 
     private const string ResidentialDistrictEntryText = "Residential District Aethernet";
     private const string GoToSpecifiedWardEntryText    = "Go to specified ward. (Review Tabs)";
 
-    // A city Aetheryte Plaza is a lot bigger than a housing ward's platform - teleporting in
-    // usually lands well outside actual interact range, so the aetheryte first needs to be found
-    // (search range) and then approached (interact range) rather than interacted with immediately.
+    // Teleports land well outside interact range on a big Aetheryte Plaza, so find, then approach
     private const float AetheryteSearchRange   = 30f;
     private const float AetheryteInteractRange = 10f;
 
@@ -60,8 +41,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
     private static readonly TimeSpan AutoSweepStepTimeout     = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan AutoSweepMenuTimeout     = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan AutoSweepRetryInterval   = TimeSpan.FromSeconds(1);
-    // Settle time after arriving in interact range (residual movement from /automove) and again
-    // after closing a district's leftover menus (close animation/state) before the next teleport.
+    // Settle time after reaching interact range (/automove drift) and after closing menus, before the next teleport
     private static readonly TimeSpan AutoSweepSettleDelay     = TimeSpan.FromSeconds(2);
 
     private enum AutoSweepStage { None, WaitForZoneChange, ApproachAetheryte, InteractWithAetheryte, SelectResidentialDistrict, SelectGoToWard, WaitForHousingMenu, SettleBeforeTeleport }
@@ -90,15 +70,13 @@ public sealed unsafe class WardInfoHandler : IDisposable
     public int SweepTotal { get; private set; }
 
     // ── Auto-sweep-all state ────────────────────────────────────────────────
-    // Enabled districts in the order this run visits them (see StartAutoSweepAll).
     private readonly List<string> autoSweepOrder = new();
     private int autoSweepDistrictIndex = -1;
     private AutoSweepStage autoSweepStage = AutoSweepStage.None;
     private DateTime autoSweepStageStartedAt;
     private DateTime autoSweepLastActionAt;
     private bool autoSweepSawBetweenAreas;
-    // Set while the current district is being driven from an aetheryte the player was already
-    // standing near (no teleport) - a failure then falls back to teleporting instead of skipping.
+    // Started from an aetheryte the player was already near; a failure falls back to teleporting
     private bool autoSweepLocalStart;
 
     public bool IsAutoSweeping { get; private set; }
@@ -107,14 +85,11 @@ public sealed unsafe class WardInfoHandler : IDisposable
             ? autoSweepOrder[autoSweepDistrictIndex]
             : null;
 
-    // The most recently received ward's identity - used by the UI to know which district/world
-    // is "currently being browsed" without needing its own addon-reading logic.
+    // Lets the UI know which district/world is being browsed
     public LandIdent? LastLandIdent { get; private set; }
     private DateTime lastLandIdentAt = DateTime.MinValue;
 
-    // Bumped whenever new ward data is captured, so a UI rebuilding its row list from GetPlots()
-    // can tell "nothing changed" from "data changed" and avoid discarding its current sort order
-    // every frame for no reason.
+    // Bumped on new ward data so the UI can keep its sort order when nothing changed
     public int Version { get; private set; }
 
     public WardInfoHandler(Configuration config, IGameInteropProvider gameInterop, IGameGui gameGui,
@@ -140,16 +115,12 @@ public sealed unsafe class WardInfoHandler : IDisposable
         clientState.Logout += OnLogout;
     }
 
-    // Each fresh character session (a genuine relog/character switch, not just this handler's own
-    // travel automation) starts clean - keeping data across a switch would need per-character
-    // freshness tracking this handler doesn't have, and letting it grow across an entire play
-    // session with characters on many worlds has no natural upper bound otherwise.
+    // Each real relog/character switch starts clean; there is no per-character freshness tracking
     private void OnLogin() => ClearCache();
 
     private void OnLogout(int type, int code)
     {
-        // Nothing should still be running once the character leaves the game, but stop cleanly
-        // rather than leaving stale automation state around into the next login.
+        // Stop any automation rather than carry its state into the next login
         if (IsAutoSweeping) CancelAutoSweepAll();
         if (IsSweeping) CancelSweep();
         ClearCache();
@@ -183,17 +154,14 @@ public sealed unsafe class WardInfoHandler : IDisposable
         }
     }
 
-    // Every distinct (world, district) captured so far this login session - lets a standalone
-    // viewer (see /wardinfo) pick which one to look at instead of only ever showing the last-browsed.
+    // Every (world, district) captured this session, for the /wardinfo picker
     public IEnumerable<(short WorldId, short TerritoryTypeId)> GetCachedDistricts() =>
         cache.Values.Select(i => (i.LandIdent.WorldId, i.LandIdent.TerritoryTypeId)).Distinct();
 
-    // Returns one row per plot for every ward captured so far for this district/world.
     public IEnumerable<(LandIdent Ward, PurchaseType Purchase, TenantType Tenant, HouseInfoEntry Plot, int PlotIndex)> GetPlots(short worldId, short territoryTypeId) =>
         EnumeratePlots(i => i.LandIdent.WorldId == worldId && i.LandIdent.TerritoryTypeId == territoryTypeId);
 
-    // Returns one row per plot across every district/world captured so far this session - backs
-    // the standalone viewer's "All indexes" option.
+    // Backs the standalone viewer's "All indexes" option
     public IEnumerable<(LandIdent Ward, PurchaseType Purchase, TenantType Tenant, HouseInfoEntry Plot, int PlotIndex)> GetAllPlots() =>
         EnumeratePlots(null);
 
@@ -211,8 +179,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
         cache.Values.Count(i => i.LandIdent.WorldId == worldId && i.LandIdent.TerritoryTypeId == territoryTypeId);
 
     // ── Manual-trigger sweep ────────────────────────────────────────────────
-    // Simulates clicking through the ward list currently shown by HousingSelectBlock. Only ever
-    // runs when explicitly started (e.g. a button press) - never on its own.
+    // Clicks through the ward list currently shown by HousingSelectBlock. Button press only.
 
     public bool CanSweep => !IsSweeping && !IsAutoSweeping && GetAddon() != null;
 
@@ -251,9 +218,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
         {
             log.Debug("[HF] WardInfo: sweep aborted, addon closed.");
             IsSweeping = false;
-            // The menu we were sweeping just disappeared out from under us - something other than
-            // the automation itself closed it, so stop the whole chain rather than guess at
-            // whether it's safe to keep going.
+            // The menu closed under us from outside the automation; stop rather than guess
             if (IsAutoSweeping)
             {
                 log.Debug("[HF] WardInfo: auto-sweep-all aborted, menu closed unexpectedly.");
@@ -262,8 +227,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
             return;
         }
 
-        // Hit: the ward we just asked for came back fresh (captured after we fired). Reset the
-        // miss streak and move on immediately instead of burning the full timeout every step.
+        // Fresh data for the ward we asked for: reset the miss streak and move on without waiting out the timeout
         if (LastLandIdent?.WardNumber == sweepExpectedWard && lastLandIdentAt >= sweepStepSentAt)
         {
             sweepMissStreak = 0;
@@ -274,7 +238,6 @@ public sealed unsafe class WardInfoHandler : IDisposable
 
         if (DateTime.UtcNow - sweepStepSentAt < SweepStepTimeout) return;
 
-        // Timed out waiting for this ward's data - count a miss, advance anyway.
         sweepMissStreak++;
         SweptCount++;
         AdvanceSweep(addon);
@@ -296,20 +259,13 @@ public sealed unsafe class WardInfoHandler : IDisposable
     }
 
     // ── Auto-sweep-all (standalone only) ────────────────────────────────────
-    // Chains the same manual Sweep above across every housing district on this world. Entirely
-    // self-contained - no third-party plugin involved - by replicating, in order, exactly the steps
-    // a player takes by hand: Telepo::Teleport to the district's gateway city aetheryte, target and
-    // interact with the aetheryte there, pick "Residential District Aethernet" then "Go to
-    // specified ward" from the native SelectString menus that appear, then stop the moment
-    // HousingSelectBlock opens - it never clicks "Select" or confirms "Travel to Ward X?", so it
-    // never actually enters a ward. Only ever runs after StartAutoSweepAll() is called from an
-    // explicit button press, and CancelAutoSweepAll() stops it at any point - it does not restart
-    // itself or run outside of this one explicit invocation.
+    // Runs the manual sweep across every district, the way a player would: Telepo::Teleport to the gateway
+    // aetheryte, interact, "Residential District Aethernet", "Go to specified ward", then stop when
+    // HousingSelectBlock opens. Never confirms travel into a ward, and never restarts itself.
 
     public bool CanAutoSweepAll => !IsSweeping && !IsAutoSweeping && AutoSweepDistricts.Any(IsAutoSweepDistrictEnabled);
 
-    // Config toggles under Settings > Ward Info > "Sweep all districts" - unticked districts are
-    // skipped entirely rather than merely deprioritized.
+    // Unticked districts are skipped entirely
     private bool IsAutoSweepDistrictEnabled(string district) => district switch
     {
         "Mist"              => config.WardInfoAutoSweepMist,
@@ -330,8 +286,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
         IsAutoSweeping         = true;
         autoSweepDistrictIndex = -1;
 
-        // Already standing near an aetheryte in an enabled district's gateway city (or in the
-        // district itself)? Do that district first from right here and save one teleport's gil.
+        // Already near an aetheryte for an enabled district? Do that one first and save a teleport.
         var local = FindLocalStartDistrict();
         if (local != null)
         {
@@ -371,9 +326,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
     {
         if (!IsAutoSweeping) return;
 
-        // A prior step may have left a native menu open (a timeout mid-selection) or automove
-        // running (a timeout mid-approach) - both would interfere with the next teleport, so clear
-        // them defensively before firing it. Harmless no-ops when there's nothing to clear.
+        // A timed-out step may leave a menu open or automove running; both break the next teleport
         Common.StopAutoMove();
         CloseLingeringAutoSweepMenus();
         autoSweepLocalStart = false;
@@ -387,9 +340,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
             return;
         }
 
-        // Give the close (and, on the very first district, nothing) a moment to actually settle
-        // before teleporting - firing Telepo::Teleport in the same tick a menu was told to close
-        // is unreliable, since the close hasn't necessarily taken effect client-side yet.
+        // Teleporting in the same tick a menu was told to close is unreliable; let the close settle first
         EnterAutoSweepStage(AutoSweepStage.SettleBeforeTeleport);
     }
 
@@ -444,9 +395,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
         }
     }
 
-    // Teleport is a channelled cast, so BetweenAreas won't go true immediately - wait until we've
-    // actually seen it turn on (the cast completed and the zone change started) before treating a
-    // false reading as "arrived", or a slow cast start would look like an instant, wrong arrival.
+    // Teleport is a cast, so wait to see BetweenAreas turn on before treating false as "arrived"
     private void HandleAutoSweepWaitForZoneChange()
     {
         if (DateTime.UtcNow - autoSweepStageStartedAt > AutoSweepTeleportTimeout)
@@ -463,10 +412,8 @@ public sealed unsafe class WardInfoHandler : IDisposable
         EnterAutoSweepStage(AutoSweepStage.ApproachAetheryte);
     }
 
-    // A city Aetheryte Plaza is a lot bigger than the tight range InteractWithObject needs, so a
-    // fresh teleport usually lands out of interact range - target the nearest aetheryte, lock onto
-    // it and use the game's own "move automatically" toggle to walk over, exactly the mechanism
-    // Lifestream itself uses for this same approach step (WorldChange.LockOn/EnableAutomove).
+    // Fresh teleports land out of interact range: target, lock on and /automove over, as Lifestream
+    // does (WorldChange.LockOn/EnableAutomove)
     private void HandleAutoSweepApproachAetheryte()
     {
         if (DateTime.UtcNow - autoSweepStageStartedAt > AutoSweepApproachTimeout)
@@ -492,17 +439,13 @@ public sealed unsafe class WardInfoHandler : IDisposable
         Common.ExecuteCommand("/lockon");
         Common.ExecuteCommand("/automove on");
 
-        // Once we've been walking a moment, throw in a jump each retry too - geometry (pillars,
-        // railings, stairs) can block the straight-line path /automove takes, and a small hop is
-        // usually enough to clear it rather than getting stuck walking in place.
+        // After a moment, jump on each retry too; a small hop clears pillars, railings and stairs blocking /automove
         if (DateTime.UtcNow - autoSweepStageStartedAt > TimeSpan.FromSeconds(1))
             ActionManager.Instance()->UseAction(ActionType.GeneralAction, 2);
     }
 
 
-    // Mirrors targeting+interacting with a nearby aetheryte without needing to walk any closer -
-    // TargetSystem::InteractWithObject works at range, same as it does for Lifestream's own
-    // residential-district automation.
+    // InteractWithObject works at range, as in Lifestream's residential-district automation
     private void HandleAutoSweepInteractWithAetheryte()
     {
         if (DateTime.UtcNow - autoSweepStageStartedAt > AutoSweepStepTimeout)
@@ -511,7 +454,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
             return;
         }
 
-        // Let residual movement from /automove actually stop before the first interact attempt.
+        // Let /automove drift stop before the first interact attempt
         if (DateTime.UtcNow - autoSweepStageStartedAt < AutoSweepSettleDelay) return;
 
         if (Common.TryGetOpenSelectMenu(gameGui, out _, out _))
@@ -536,9 +479,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
         return aetheryte != null;
     }
 
-    // Closes whatever native menu might still be open from a timed-out or skipped step - firing a
-    // teleport while a SelectString or HousingSelectBlock addon is still open is unreliable, so
-    // this always runs before AdvanceAutoSweepDistrict actually teleports anywhere.
+    // Teleporting with a SelectString or HousingSelectBlock still open is unreliable; always runs before teleporting
     private void CloseLingeringAutoSweepMenus()
     {
         if (Common.TryGetOpenSelectMenu(gameGui, out var selectMenu, out _))
@@ -549,10 +490,8 @@ public sealed unsafe class WardInfoHandler : IDisposable
             housing->Close(true);
     }
 
-    // Shared by both native SelectString menus in the chain ("Welcome to <City>." then "What would
-    // you like to do?") - waits for whichever SelectString is currently open to contain the
-    // expected entry text, then fires the same single-int callback the game uses when a player
-    // clicks that entry, and advances to whatever comes next.
+    // Shared by both SelectString menus in the chain: waits for the entry text, fires the same callback a
+    // click would, then advances.
     private void HandleAutoSweepSelectEntry(string entryText, AutoSweepStage nextStage)
     {
         if (DateTime.UtcNow - autoSweepStageStartedAt > AutoSweepStepTimeout)
@@ -570,10 +509,8 @@ public sealed unsafe class WardInfoHandler : IDisposable
             return;
         }
 
-        // Contains, not StartsWith/Equals - each raw entry carries a leading icon-payload glyph
-        // before the label (plain UTF8 decoding doesn't strip SeString payload bytes, so it shows
-        // up as a few mojibake characters, e.g. "◆◆F♦ Residential District Aethernet."),
-        // and every entry also ends with a trailing period neither is worth hardcoding around.
+        // Contains, not Equals: entries carry a leading icon-payload glyph (mojibake under plain UTF8) and a
+        // trailing period
         var index = entries.FindIndex(e => e.Contains(entryText, StringComparison.OrdinalIgnoreCase));
 
         // A housing ward's own aetheryte (local start from inside the district) may list
@@ -592,7 +529,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
         {
             log.Debug("[HF] WardInfo: auto-sweep-all - menu open but '{Entry}' not among: {Entries}",
                 entryText, string.Join(" | ", entries));
-            return; // stale popup mid-transition, or not open yet - keep waiting
+            return; // stale popup mid-transition, or not open yet; keep waiting
         }
 
         Common.FireIntCallback(addon, index);
@@ -626,9 +563,8 @@ public sealed unsafe class WardInfoHandler : IDisposable
         if (!SelectWard(addon, index)) IsSweeping = false;
     }
 
-    // Selects a ward tab within an already-open HousingSelectBlock, the same synthetic addon
-    // interaction Lifestream's own TaskGoToResidentialDistrict.SelectWard uses. Values are
-    // [action type 1 = select ward, 0-based ward index], confirmed against that prior art.
+    // Same synthetic addon interaction as Lifestream's TaskGoToResidentialDistrict.SelectWard:
+    // [action type 1 = select ward, 0-based ward index]
     private bool SelectWard(AtkUnitBase* addon, int wardNumber)
     {
         try

@@ -28,9 +28,8 @@ internal static class ConfigTable
         | ImGuiTableFlags.RowBg
         | ImGuiTableFlags.SizingStretchProp;
 
-    // Tracks, per table, the exact list reference last sorted - so a caller swapping `rows` for a
-    // freshly rebuilt list (e.g. WardInfoWindow reloading plots after a teleport) is detected as
-    // needing a re-sort even though ImGui's own SpecsDirty only fires on a user-driven sort change.
+    // Last-sorted list reference per table, so a caller swapping in a rebuilt list gets re-sorted;
+    // ImGui's SpecsDirty only fires on user sort changes.
     private static readonly Dictionary<string, object?> lastSortedRows = new();
 
     // The leftmost visible column has no left divider for margin, so it needs a nudge.

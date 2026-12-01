@@ -106,7 +106,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
 
         if (needFc)
         {
-            var fcRead  = await CollectFcAsync(token, instant); // self-contained retry until definitive
+            var fcRead  = await CollectFcAsync(token, instant); // retries until definitive
             fc          = fcRead.Fc;
             fcConfirmed = fcRead.Confirmed;
         }
@@ -136,7 +136,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
 
                         if (!string.IsNullOrEmpty(liveText))
                         {
-                            if (liveText == cachedPlate) return; // unchanged, nothing to do
+                            if (liveText == cachedPlate) return; // unchanged
                             var rec = await Task.Run(() => characterDb.GetByKey(charInfo!.DbKey), token);
                             if (rec != null) { rec.SearchInfo = liveText; await Task.Run(() => characterDb.Upsert(rec), token); }
                             return;
@@ -188,8 +188,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
                 World      = charInfo.World,
                 DataCenter = charInfo.Dc,
             };
-            // Fc points are not collected here; the -1 sentinel keeps the existing value (refreshed
-            // by the background task below). Gil falls back to 0, not -1, when there is no record yet.
+            // FC points come from the background task below; -1 keeps the existing value. Gil falls back to 0, not -1.
             var snapshot = new CharacterSnapshot(fc, fcConfirmed, privateHouse, fcHouse, gil, mgp, -1, plate, inventory);
             var fallback = existing ?? new CharacterRecord { Gil = 0, Mgp = -1, FcPoints = -1 };
             // An instant run is a manual mid-session test, so housing data has long since loaded
@@ -335,8 +334,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
     // its own way (display toggles, cached-plate verification) and only reuses Merge.
     private async Task<CharacterSnapshot> CollectSnapshotAsync(CancellationToken token)
     {
-        // FC is read from InfoProxyFreeCompany, which is known to misbehave in some game states (e.g.
-        // mid-duty); isolated so a bad FC read can never take Gil/MGP/etc down with it for this tick.
+        // InfoProxyFreeCompany misbehaves in some states (e.g. mid-duty); isolated so a bad FC read can't drop Gil/MGP
         FcRead fcRead;
         try
         {
@@ -358,17 +356,13 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
         return new CharacterSnapshot(fcRead.Fc, fcRead.Confirmed, privateHouse, fcHouse, gil, mgp, fcPoints, plate, inventory);
     }
 
-    // True if cachedDisplay is a "«Tag» Name" for the same tag: a tag-only read is the name proxy
-    // lagging behind, not a genuine FC change. Trimmed and case-insensitive to tolerate incidental
-    // formatting differences between reads.
+    // A tag-only read for the same tag is the name proxy lagging, not an FC change
     private static bool SameFcTag(string? cachedDisplay, string tag) =>
         !string.IsNullOrEmpty(cachedDisplay) &&
         cachedDisplay.TrimStart().StartsWith($"«{tag.Trim()}»", StringComparison.OrdinalIgnoreCase);
 
-    // Resolves the FC display/leader flag to use, falling back to the cached value when the read is
-    // inconclusive or only got the tag (name proxy lagging). A confirmed read with a genuinely
-    // different tag always wins, since that means the FC actually changed. Shared by Merge (what gets
-    // persisted) and RunAsync (what gets shown), so a stale live read never regresses either one.
+    // Falls back to the cache when the read is inconclusive or tag-only; a confirmed different tag wins.
+    // Shared by Merge and RunAsync so a stale live read never regresses either.
     private static (string? Display, bool Leader) ResolveFc(FcData? fc, bool confirmed, string? cachedDisplay, bool cachedLeader)
     {
         bool tagOnly    = confirmed && fc is { Name.Length: 0 };
@@ -376,12 +370,9 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
         return keepCached ? (cachedDisplay, cachedLeader) : (fc?.Display, fc?.IsLeader ?? false);
     }
 
-    // Applies the "only accept confident values" rules field by field, writing into target and using
-    // fallback for anything the snapshot did not load confidently. target and fallback are the same
-    // record for in-place updates; RunAsync passes a fresh target with a separate fallback source.
-    // Returns whether any merged field differs from target's prior value (used to skip no-op writes).
-    // trustEmptyHouse: housing data may not be loaded yet right after login, so an empty house read
-    // only means "no house" once the session has settled (periodic ticks); otherwise the cache wins.
+    // Field-by-field "only accept confident values" merge; fallback fills anything not loaded confidently.
+    // Returns whether anything changed. trustEmptyHouse: right after login housing may not be loaded, so an
+    // empty house only means "no house" once settled; otherwise the cache wins.
     private static bool Merge(CharacterRecord target, CharacterRecord fallback, CharacterSnapshot snap, bool trustEmptyHouse = false)
     {
         var (freeCompany, fcLeader) = ResolveFc(snap.Fc, snap.FcConfirmed, fallback.FreeCompany, fallback.FcLeader);
@@ -516,24 +507,15 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
         return result;
     }
 
-    // Blocks until FC state is known and complete, or still incomplete after retries. instant=true does
-    // a single read, for when the data is guaranteed loaded.
-    //
-    // Tag and name come from two independent sources that load on different schedules: the tag is read
-    // straight off the local player's own game object (populated as soon as that object exists), while
-    // the name comes from InfoProxyFreeCompany, a separate module the client fills in only after it gets
-    // a server round trip for the local player's FC. Right after login/character-switch the tag can be
-    // valid for several hundred ms while the name is still empty, so both must be present before
-    // treating an FC read as definitive. Tag empty is only a confirmed "not in FC" once the player
-    // object itself has resolved; before that (or while the proxy has not initialized) there is no
-    // signal yet, so it keeps retrying rather than concluding "no FC" from an absence of data.
+    // Waits until FC state is known and complete, or retries run out. instant=true does a single read.
+    // The tag comes off the player object right away; the name comes from InfoProxyFreeCompany after a
+    // server round trip, often hundreds of ms later. Both must be present to be definitive, and an empty
+    // tag only means "no FC" once the player object has resolved.
     private async Task<FcRead> CollectFcAsync(CancellationToken token, bool instant = false)
     {
         token.ThrowIfCancellationRequested();
 
-        // Both the tag and the name go blank while bound by a duty (confirmed: the tag alone is not a
-        // reliable "left the FC" signal in this state, unlike everywhere else). Reading is pointless
-        // here, so report unconfirmed straight away and let the caller keep whatever is cached.
+        // Tag and name both go blank while bound by a duty, so report unconfirmed and keep the cache
         bool boundByDuty = false;
         await framework.RunOnFrameworkThread(() =>
             boundByDuty = Common.IsBoundByDuty(condition));
@@ -582,8 +564,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
                 return new FcRead(new FcData(tag, name, isLeader), Confirmed: true);
             }
 
-            // Either the player object has not resolved yet, or the tag is confirmed but the name
-            // proxy has not caught up yet; keep waiting either way
+            // Player object not resolved yet, or name proxy not caught up; keep waiting
             if (i < attempts - 1) await Task.Delay(500, token);
         }
 
@@ -608,8 +589,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
                 {
                     var detail = InfoProxyDetail.Instance();
                     if (detail == null) return;
-                    // Fixed-size buffer: Length is constant, and it is all zeroes until the server
-                    // sends the comment, so measure up to the null terminator instead.
+                    // Fixed-size buffer, zeroed until the server sends the comment; measure to the null terminator
                     ReadOnlySpan<byte> span = detail->UpdateData.SearchComment;
                     var len = span.IndexOf((byte)0);
                     if (len < 0) len = span.Length;
@@ -722,9 +702,8 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
         return result;
     }
 
-    // Opens the FC window (if not already open) to trigger the server round trip that fills in both
-    // the credit shop data and InfoProxyFreeCompany's name, waits for it to be ready, then closes it
-    // again if we were the one who opened it. A window the player already had open is left alone.
+    // Opening the FC window triggers the round trip that fills the credit shop and the FC name. Only closes it
+    // if we opened it.
     private async Task OpenFcWindowBrieflyAsync(CancellationToken token)
     {
         bool alreadyOpen = false;
@@ -771,9 +750,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
         }
     }
 
-    // Opens the FC window to trigger the server request, closes it, then polls until the value
-    // changes. The round trip can land after the window closes, so waiting on a real change beats a
-    // fixed delay.
+    // The round trip can land after the window closes, so poll for a real change instead of a fixed delay
     private async Task<long> ForceRefreshFcWindowAsync(CancellationToken token)
     {
         var before = await ReadFcPointsRawAsync(token);

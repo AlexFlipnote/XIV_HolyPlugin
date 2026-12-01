@@ -292,9 +292,7 @@ public partial class ConfigWindow
         Anchor(id, title, "Sound file and volume settings");
     }
 
-    // One doorbell event (enter / already-here / leave). Section-text label with a Test button, an
-    // optional chat line (with a "<player>" token and reset button) and an optional sound. Mirrors
-    // DrawCombatBlock so both share the same clean layout.
+    // One doorbell event: Test button, optional chat line ("<player>" token) and optional sound. Mirrors DrawCombatBlock.
     private void DrawDoorbellBlock(
         string id, string label, string defaultSoundPath, Action onTest,
         bool chat,        Action<bool>   setChat,

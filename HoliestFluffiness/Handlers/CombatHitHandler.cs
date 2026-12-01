@@ -117,8 +117,7 @@ public sealed unsafe class CombatHitHandler : IDisposable
         SoundEngine.PlayConfigured(soundPath, defaultRelative, volume);
     }
 
-    // Config UI Test button. Each half previews only when its own toggle is on, so the test matches
-    // exactly what the current settings would produce.
+    // Config UI Test button; each half previews only when its own toggle is on
     public void TestHit(FlyTextKind kind, bool showText, string text, bool soundEnabled,
                         string soundPath, string defaultAbsolute, float volume)
     {

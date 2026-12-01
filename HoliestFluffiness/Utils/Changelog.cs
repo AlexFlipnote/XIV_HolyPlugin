@@ -13,8 +13,8 @@ internal enum ChangelogLineKind { Paragraph, Bullet, Heading, Gap }
 // Notes are pre-split into display lines once at load, so drawing an open entry does no parsing per frame
 internal sealed record ChangelogEntry(string Tag, DateTime? Date, IReadOnlyList<(ChangelogLineKind Kind, string Text)> Lines);
 
-// Release notes baked into the DLL at build time (`python build.py changelog`). Read from the embedded
-// resource only, so the About page never makes a network request. Empty on local builds that skipped it.
+// Release notes embedded at build time (`python build.py changelog`), never fetched, so the About
+// page makes no network request. Empty on local builds.
 internal static class Changelog
 {
     private const string ResourceName = "HoliestFluffiness.changelog.json";
@@ -53,8 +53,7 @@ internal static class Changelog
     private static readonly Regex MdLink     = new(@"\[([^\]]+)\]\([^)]*\)", RegexOptions.Compiled);
     private static readonly Regex MdEmphasis = new(@"(\*\*|__|`)", RegexOptions.Compiled);
 
-    // Just enough markdown for release notes: bullets, headings and paragraphs, with links and
-    // emphasis reduced to their plain text since ImGui has nowhere to render them
+    // Minimal markdown: bullets, headings, paragraphs; links and emphasis become plain text
     private static List<(ChangelogLineKind, string)> ParseLines(string notes)
     {
         var lines = new List<(ChangelogLineKind, string)>();

@@ -17,10 +17,8 @@ public sealed unsafe class RenderingHandler : IDisposable
 {
     private const string ECommonsRenderDataTag = "ECommons.RenderDisableProcessingFramecount";
 
-    // Flipping Is3DRenderingDisabled while the render thread is loading a zone or cutscene crashes the
-    // game (SetPixelShader on the render thread), and rapid alt-tabbing makes hitting that window likely.
-    // So: only disable after the window has stayed unfocused for a moment, and never flip the flag during
-    // a transition or shortly after one ends.
+    // Flipping Is3DRenderingDisabled while a zone or cutscene loads crashes the game (SetPixelShader on
+    // the render thread). So only disable after a short unfocused delay, and never during or right after a transition.
     private const long UnfocusedDelayMs     = 1000;
     private const long TransitionSettleMs   = 3000;
 

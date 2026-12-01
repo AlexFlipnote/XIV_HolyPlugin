@@ -28,8 +28,8 @@ public sealed class CharacterDb : IDisposable
 {
     private readonly SQLiteConnection db;
 
-    // SQLiteConnection is not thread-safe and this DB is touched from the draw thread, the framework
-    // thread and the thread pool, so every db.* access is serialized behind this lock.
+    // SQLiteConnection is not thread-safe and draw, framework and pool threads all use it,
+    // so every db.* access goes through this lock.
     private readonly object dbLock = new();
 
     public CharacterDb(string path)
@@ -282,9 +282,8 @@ public sealed class CharacterDb : IDisposable
         lock (dbLock) return [.. db.Table<NoteRecord>().Where(n => n.IsGlobal || n.Author == characterKey)];
     }
 
-    // InsertOrReplace would include the (unset, defaulted-to-0) autoincrement Id in the insert
-    // column list and collide every new note against whichever row already has id 0, so creation
-    // and update are split: Insert lets sqlite-net autogenerate the id, Update matches on it.
+    // InsertOrReplace includes the autoincrement Id (0) and collides new rows,
+    // so Insert creates and Update edits.
     public void AddNote(NoteRecord note)
     {
         lock (dbLock) db.Insert(note);

@@ -4,9 +4,8 @@ using System.Threading;
 
 namespace HoliestFluffiness;
 
-// Bare-bones WinRT access through raw vtable slots. The Dalamud SDK targets plain net10.0-windows,
-// so the Windows.* projections are not available without shipping the CsWinRT runtime alongside us.
-// Slot numbers are the method order in each interface's IDL, offset by the 6 IInspectable slots.
+// Raw-vtable WinRT access; the SDK targets plain net10.0-windows, so no Windows.* projections
+// without shipping CsWinRT. Slots are IDL method order offset by the 6 IInspectable slots.
 internal static unsafe class WinRt
 {
     private static readonly Guid AsyncInfoId = new("00000036-0000-0000-c000-000000000046");

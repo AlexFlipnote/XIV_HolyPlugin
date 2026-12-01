@@ -7,8 +7,7 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace HoliestFluffiness.Handlers;
 
-// Fades the loot roll notification window (_NotificationLoot) once you have rolled on everything
-// available, so a finished loot list stops pulling your eye. Ported from VanillaPlus (MidoriKami).
+// Fades the loot roll window (_NotificationLoot) once you have rolled on everything. Ported from VanillaPlus (MidoriKami).
 public sealed unsafe class LootFadeHandler : IDisposable
 {
     private readonly Configuration   config;
