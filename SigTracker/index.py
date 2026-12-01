@@ -6,11 +6,14 @@ import pefile
 import argparse
 
 from datetime import datetime, UTC
+from dotenvplus import DotEnv
 from pathlib import Path
 
 SIGS_DIR = Path("sigs")
 ANCHOR_N = 32
 DEFAULT_PATH = Path("C:/Program Files (x86)/SquareEnix/FINAL FANTASY XIV - A Realm Reborn/game/ffxiv_dx11.exe")
+ENV_FILE = Path(".env")
+EXE_NAME = "ffxiv_dx11.exe"
 
 PLUGIN_DIR = Path("../HoliestFluffiness")
 SIGS_CS = PLUGIN_DIR / "Utils/Sigs.cs"
@@ -76,11 +79,31 @@ def short_hash(path: Path) -> str:
     return hashlib.md5(path.read_bytes()[:4096]).hexdigest()[:8]
 
 
+def resolve_exe(cli_exe: Path | None) -> Path:
+    """
+    Pick the exe to scan: --exe, then GAME_PATH from .env, then the default install path.
+
+    GAME_PATH may point at ffxiv_dx11.exe itself or at the folder holding it.
+    """
+    if cli_exe is not None:
+        return cli_exe
+
+    if not ENV_FILE.exists():
+        return DEFAULT_PATH
+
+    raw = DotEnv(ENV_FILE, handle_key_not_found=True)["GAME_PATH"]
+    if not raw:
+        return DEFAULT_PATH
+
+    path = Path(str(raw)).expanduser()
+    return path / EXE_NAME if path.is_dir() else path
+
+
 def scan(exe_path: Path) -> None:
     """Scan the given exe against every sig in Sigs.cs, recording new RVAs and anchor bytes."""
     if not exe_path.exists():
         print(f"exe not found: {exe_path}")
-        print("Use 'scan --exe <path>' to specify a different location.")
+        print("Set GAME_PATH in SigTracker/.env (see .env.example) or pass 'scan --exe <path>'.")
         return
 
     table = load_table()
@@ -176,7 +199,7 @@ if __name__ == "__main__":
     sub = p.add_subparsers(dest="cmd")
 
     s = sub.add_parser("scan", help="scan exe against every sig in Sigs.cs")
-    s.add_argument("--exe", type=Path, default=DEFAULT_PATH, help="path to ffxiv_dx11.exe")
+    s.add_argument("--exe", type=Path, default=None, help="path to ffxiv_dx11.exe (overrides GAME_PATH)")
 
     sub.add_parser("check", help="fail if any sig literal lives outside Sigs.cs")
     sub.add_parser("list", help="list all tracked sigs")
@@ -185,7 +208,7 @@ if __name__ == "__main__":
 
     match args.cmd:
         case "scan":
-            scan(args.exe)
+            scan(resolve_exe(args.exe))
         case "check":
             check()
         case "list":

@@ -42,10 +42,10 @@ clean:
 	dotnet clean $(PROJ)
 	rm -rf dist/$(PLUGIN)
 
-# Uses SigTracker's own default install path. For a non-default install:
-#   cd SigTracker && make scan-custom EXE="path/to/ffxiv_dx11.exe"
+# Exe path comes from GAME_PATH in SigTracker/.env (see .env.example), else the default install path.
+# One-off override: make scan EXE="path/to/ffxiv_dx11.exe"
 scan:
-	cd SigTracker && make scan
+	cd SigTracker && $(MAKE) scan $(if $(EXE),EXE="$(EXE)")
 
 check:
-	cd SigTracker && make check
+	cd SigTracker && $(MAKE) check

@@ -23,15 +23,22 @@ Three outcomes when scanning after a patch:
 uv sync
 ```
 
-Default exe path is `C:/Program Files (x86)/SquareEnix/FINAL FANTASY XIV - A Realm Reborn/game/ffxiv_dx11.exe`. Override with `--exe` if your install is elsewhere.
+## Game path
+The exe to scan is picked in this order:
+
+1. `--exe <path>` (what `make scan EXE=...` passes)
+2. `GAME_PATH` in `SigTracker/.env`
+3. Default: `C:/Program Files (x86)/SquareEnix/FINAL FANTASY XIV - A Realm Reborn/game/ffxiv_dx11.exe`
+
+`GAME_PATH` can point at `ffxiv_dx11.exe` itself or at the `game` folder holding it. For a non-default install, copy `.env.example` to `.env` and set it once; `.env` is gitignored.
 
 ## Usage
 ```bash
-# Scan against default path
+# Scan against GAME_PATH, or the default path if unset
 make scan
 
-# Scan against a custom path
-make scan-custom EXE="D:/SquareEnix/.../ffxiv_dx11.exe"
+# Scan against a one-off path
+make scan EXE="D:/SquareEnix/.../ffxiv_dx11.exe"
 
 # Verify Sigs.cs is still the only place sigs live
 make check

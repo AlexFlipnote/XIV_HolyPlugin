@@ -13,14 +13,8 @@ format:  ## Run ruff formatter
 	@uv run ruff format --config pyproject.toml
 
 ##@ Sigs
-scan:  ## Scan exe against all known sigs
-	@uv run index.py scan
-
-scan-custom:  ## Scan a custom exe path (make scan-custom EXE=path)
-	@uv run index.py scan --exe "$(EXE)"
-
-scan-alex:  ## I am lazy, I added my own path...
-	@uv run index.py scan --exe "D:\SquareEnix\FINAL FANTASY XIV - A Realm Reborn\game\ffxiv_dx11.exe"
+scan:  ## Scan exe against all known sigs (EXE=path, else GAME_PATH in .env, else default install)
+	@uv run index.py scan $(if $(EXE),--exe "$(EXE)")
 
 check:  ## Fail if any sig literal lives outside Sigs.cs
 	@uv run index.py check
