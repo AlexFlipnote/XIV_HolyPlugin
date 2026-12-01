@@ -92,18 +92,18 @@ public sealed class CharaSelectHandler : IDisposable
         // Retry dialogues (lobby 2002 etc) need a longer backoff before re-invoking Lifestream
         var delay = isRetry ? 5000 : 3000;
 
-        autoLoginCts?.Cancel();
-        autoLoginCts?.Dispose();
+        Common.CancelAndDispose(ref autoLoginCts);
         var cts = new CancellationTokenSource();
         autoLoginCts = cts;
+        var token = cts.Token; // a later call can dispose cts before this task first runs
 
         Task.Run(async () =>
         {
             try
             {
-                await Task.Delay(500, cts.Token);
+                await Task.Delay(500, token);
                 await framework.RunOnFrameworkThread(() => DismissDialogueUnsafe(addr));
-                await Task.Delay(delay, cts.Token);
+                await Task.Delay(delay, token);
             }
             catch (OperationCanceledException) { return; }
             catch (Exception ex)
@@ -124,13 +124,8 @@ public sealed class CharaSelectHandler : IDisposable
         var btn = addon->GetComponentButtonById(4);
         if (btn == null) return;
 
-        var owner = btn->AtkComponentBase.OwnerNode;
-        if (owner == null) return;
-
-        var btnRes = owner->AtkResNode;
-        var evt    = (AtkEvent*)btnRes.AtkEventManager.Event;
-        if (evt == null) return;
-        addon->ReceiveEvent(evt->State.EventType, (int)evt->Param, btnRes.AtkEventManager.Event);
+        if (btn->AtkComponentBase.OwnerNode == null) return;
+        Common.ClickButton(addon, btn);
     }
 
     public void Dispose()
@@ -138,7 +133,6 @@ public sealed class CharaSelectHandler : IDisposable
         addonLifecycle.UnregisterListener(AddonEvent.PostSetup,   "_CharaSelectListMenu", OnCharaSelectList);
         addonLifecycle.UnregisterListener(AddonEvent.PostRefresh, "_CharaSelectListMenu", OnCharaSelectList);
         addonLifecycle.UnregisterListener(AddonEvent.PostSetup,   "Dialogue",             OnDialogueSetup);
-        autoLoginCts?.Cancel();
-        autoLoginCts?.Dispose();
+        Common.CancelAndDispose(ref autoLoginCts);
     }
 }

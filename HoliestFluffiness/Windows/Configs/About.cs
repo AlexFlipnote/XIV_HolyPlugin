@@ -26,9 +26,7 @@ public partial class ConfigWindow
         SubsectionLabel("Optional 3rd party plugins");
         bool lifestreamOn = Common.IsPluginLoaded(pluginInterface, "Lifestream");
         SectionRow();
-        ImGui.PushStyleColor(ImGuiCol.Text, lifestreamOn ? Theme.ColGreen : Theme.ColRed);
-        ImGui.TextUnformatted("Lifestream");
-        ImGui.PopStyleColor();
+        Common.ColoredText(lifestreamOn ? Theme.ColGreen : Theme.ColRed, "Lifestream");
         ImGui.SameLine();
         Common.DimmedTextWrapped(lifestreamOn ? "Enables switching to characters and travelling to housing plots directly from this plugin." : "Install Lifestream to enable character switching and housing plot travel.");
 

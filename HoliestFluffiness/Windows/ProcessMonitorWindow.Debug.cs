@@ -351,7 +351,7 @@ public sealed partial class ProcessMonitorWindow
         ImGui.TableSetupColumn("Setting", ImGuiTableColumnFlags.WidthStretch, 0.6f);
         ImGui.TableSetupColumn("Health",  ImGuiTableColumnFlags.WidthStretch, 0.6f);
         ImGui.TableSetupColumn("Detail",  ImGuiTableColumnFlags.WidthStretch, 2.6f);
-        ImGui.TableHeadersRow();
+        Common.TableHeadersRow();
 
         foreach (var (def, health, detail) in states.OrderBy(s => s.Health is Health.Ok or Health.Off).ThenBy(s => s.Def.Name))
         {
@@ -377,7 +377,7 @@ public sealed partial class ProcessMonitorWindow
         ImGui.TableSetupColumn("Count",   ImGuiTableColumnFlags.WidthStretch, 0.4f);
         ImGui.TableSetupColumn("Last",    ImGuiTableColumnFlags.WidthStretch, 0.6f);
         ImGui.TableSetupColumn("Reason",  ImGuiTableColumnFlags.WidthStretch, 3.0f);
-        ImGui.TableHeadersRow();
+        Common.TableHeadersRow();
 
         foreach (var f in faults.OrderBy(f => f.Key, StringComparer.Ordinal))
         {
@@ -401,7 +401,7 @@ public sealed partial class ProcessMonitorWindow
         ImGui.TableSetupColumn("Status",  ImGuiTableColumnFlags.WidthStretch, 0.7f);
         ImGui.TableSetupColumn("RVA",     ImGuiTableColumnFlags.WidthStretch, 0.9f);
         ImGui.TableSetupColumn("Pattern", ImGuiTableColumnFlags.WidthStretch, 3.0f);
-        ImGui.TableHeadersRow();
+        Common.TableHeadersRow();
 
         foreach (var s in sigResults!)
         {
@@ -429,7 +429,7 @@ public sealed partial class ProcessMonitorWindow
         ImGui.TableSetupColumn("Hook",    ImGuiTableColumnFlags.WidthStretch, 1.6f);
         ImGui.TableSetupColumn("Status",  ImGuiTableColumnFlags.WidthStretch, 0.7f);
         ImGui.TableSetupColumn("Address", ImGuiTableColumnFlags.WidthStretch, 1.2f);
-        ImGui.TableHeadersRow();
+        Common.TableHeadersRow();
 
         foreach (var h in hooks.OrderBy(h => h.Owner, StringComparer.Ordinal).ThenBy(h => h.Name, StringComparer.Ordinal))
         {
@@ -467,7 +467,7 @@ public sealed partial class ProcessMonitorWindow
         ImGui.TableSetupColumn("Used",     ImGuiTableColumnFlags.WidthStretch, 0.4f);
         ImGui.TableSetupColumn("Status",   ImGuiTableColumnFlags.WidthStretch, 0.7f);
         ImGui.TableSetupColumn("Sig",      ImGuiTableColumnFlags.WidthStretch, 2.4f);
-        ImGui.TableHeadersRow();
+        Common.TableHeadersRow();
 
         foreach (var r in csResults!)
         {
@@ -488,7 +488,7 @@ public sealed partial class ProcessMonitorWindow
         if (!ImGui.BeginTable("##hdbgIpc", 2, DebugTableFlags)) return;
         ImGui.TableSetupColumn("IPC",    ImGuiTableColumnFlags.WidthStretch, 2.0f);
         ImGui.TableSetupColumn("Status", ImGuiTableColumnFlags.WidthStretch, 0.7f);
-        ImGui.TableHeadersRow();
+        Common.TableHeadersRow();
         foreach (var r in ipcResults!)
         {
             ImGui.TableNextRow();

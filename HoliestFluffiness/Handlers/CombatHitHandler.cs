@@ -4,7 +4,6 @@ using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.Gui.FlyText;
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Hooking;
-using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using BattleChara = FFXIVClientStructs.FFXIV.Client.Game.Character.BattleChara;
 using BattleLog = FFXIVClientStructs.FFXIV.Client.Game.BattleLog;
@@ -16,7 +15,6 @@ public sealed unsafe class CombatHitHandler : IDisposable
 {
     private readonly Configuration           config;
     private readonly IFlyTextGui             flyTextGui;
-    private readonly IDalamudPluginInterface pluginInterface;
     private readonly IObjectTable            objectTable;
     private readonly IPluginLog              log;
 
@@ -54,12 +52,11 @@ public sealed unsafe class CombatHitHandler : IDisposable
     private readonly Hook<AddToScreenLogDelegate>? screenLogHook;
 
     public CombatHitHandler(Configuration config, IFlyTextGui flyTextGui,
-                            IDalamudPluginInterface pluginInterface, IObjectTable objectTable,
+                            IObjectTable objectTable,
                             IGameInteropProvider gameInterop, IPluginLog log)
     {
         this.config          = config;
         this.flyTextGui      = flyTextGui;
-        this.pluginInterface = pluginInterface;
         this.objectTable     = objectTable;
         this.log             = log;
 
@@ -117,7 +114,7 @@ public sealed unsafe class CombatHitHandler : IDisposable
     {
         if (showText && !string.IsNullOrEmpty(text))
             text2 = new SeStringBuilder().AddText(text).Build();
-        SoundEngine.Play(Resolve(soundPath, defaultRelative), volume);
+        SoundEngine.PlayConfigured(soundPath, defaultRelative, volume);
     }
 
     // Config UI Test button. Each half previews only when its own toggle is on, so the test matches
@@ -143,8 +140,6 @@ public sealed unsafe class CombatHitHandler : IDisposable
         }
     }
 
-    private string Resolve(string configPath, string defaultRelative) =>
-        SoundEngine.Resolve(configPath, defaultRelative, pluginInterface.AssemblyLocation.DirectoryName!);
 
     public void Dispose()
     {

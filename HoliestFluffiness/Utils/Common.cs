@@ -4,7 +4,10 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Threading;
+using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Hooking;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
@@ -19,12 +22,15 @@ namespace HoliestFluffiness;
 
 internal static class Common
 {
-    internal static void DimmedText(string text)
+    // TextUnformatted, so player and FC names are never read as format strings
+    internal static void ColoredText(Vector4 color, string text)
     {
-        ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColWhiteDim);
+        ImGui.PushStyleColor(ImGuiCol.Text, color);
         ImGui.TextUnformatted(text);
         ImGui.PopStyleColor();
     }
+
+    internal static void DimmedText(string text) => ColoredText(Theme.ColWhiteDim, text);
 
     internal static void DimmedTextWrapped(string text)
     {
@@ -126,11 +132,52 @@ internal static class Common
     internal static string? GetCurrentPlayerKey(IObjectTable objectTable) =>
         TryGetLocalPlayer(objectTable, out var player) ? CharacterKey(player) : null;
 
+    // OnlineStatus row for the AFK marker, set by /afk or by idling
+    internal const uint AfkOnlineStatus = 17;
+
+    internal static bool IsAfk(IPlayerCharacter player) => player.OnlineStatus.RowId == AfkOnlineStatus;
+
     // Local player is always slot 0; false means not logged in or mid-transition
     internal static bool TryGetLocalPlayer(IObjectTable objectTable, [NotNullWhen(true)] out IPlayerCharacter? player)
     {
         player = objectTable[0] as IPlayerCharacter;
         return player != null;
+    }
+
+    // ── Conditions ────────────────────────────────────────────────────────────
+
+    // Loading screen or zone transition
+    internal static bool IsBetweenAreas(ICondition condition) =>
+        condition[ConditionFlag.BetweenAreas] || condition[ConditionFlag.BetweenAreas51];
+
+    // Inside any instanced duty
+    internal static bool IsBoundByDuty(ICondition condition) =>
+        condition[ConditionFlag.BoundByDuty] || condition[ConditionFlag.BoundByDuty56] || condition[ConditionFlag.BoundByDuty95];
+
+    // ── Cancellation ──────────────────────────────────────────────────────────
+
+    internal static void CancelAndDispose(ref CancellationTokenSource? cts)
+    {
+        cts?.Cancel();
+        cts?.Dispose();
+        cts = null;
+    }
+
+    // Runs action on the framework thread after delayMs; calling again with the same slot cancels
+    // the pending run. The token is taken up front: a later call can dispose the source before the
+    // task first runs, and reading .Token from a disposed source throws instead of cancelling.
+    internal static void RunAfter(IFramework framework, ref CancellationTokenSource? slot, int delayMs, Action action)
+    {
+        CancelAndDispose(ref slot);
+        var cts = new CancellationTokenSource();
+        slot = cts;
+        var token = cts.Token;
+        Task.Run(async () =>
+        {
+            try { await Task.Delay(delayMs, token); }
+            catch (OperationCanceledException) { return; }
+            await framework.RunOnFrameworkThread(action);
+        });
     }
 
     // ── Native hook helpers ───────────────────────────────────────────────────
@@ -187,6 +234,9 @@ internal static class Common
     private static Vector4 Amb(ImGuiCol slot) => ImGui.GetStyle().Colors[(int)slot];
 
     private static Vector4 T(Vector4 custom, ImGuiCol slot) => Theme.UseCustom ? custom : Amb(slot);
+
+    // The custom colour when the custom theme is on, else whatever Dalamud's style has in that slot
+    internal static Vector4 Themed(Vector4 custom, ImGuiCol slot) => T(custom, slot);
 
     // T plus the opacity knob, so backgrounds fade with the window body instead of sitting on top
     private static Vector4 FadeT(Vector4 custom, ImGuiCol slot) => Theme.Fade(Theme.UseCustom ? custom : Amb(slot));
@@ -284,19 +334,9 @@ internal static class Common
     }
 
     // Green and red stay coloured in both modes; with the custom theme off they follow Dalamud's style editor
-    internal static void GreenText(string text)
-    {
-        ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColGreen);
-        ImGui.TextUnformatted(text);
-        ImGui.PopStyleColor();
-    }
+    internal static void GreenText(string text) => ColoredText(Theme.ColGreen, text);
 
-    internal static void RedText(string text)
-    {
-        ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColRed);
-        ImGui.TextUnformatted(text);
-        ImGui.PopStyleColor();
-    }
+    internal static void RedText(string text) => ColoredText(Theme.ColRed, text);
 
     // Puts the next item on the current line, pushed to the right edge so `text` ends flush with it
     internal static void SameLineRight(string text)
@@ -323,6 +363,14 @@ internal static class Common
         ImGui.PushStyleColor(ImGuiCol.Text,          Theme.ColGold);
     }
     internal static void PopTableHeader() => ImGui.PopStyleColor(2);
+
+    // The gold header row every themed table uses
+    internal static void TableHeadersRow()
+    {
+        PushTableHeader();
+        ImGui.TableHeadersRow();
+        PopTableHeader();
+    }
 
     internal static void PushSearchInput()
     {
@@ -707,6 +755,62 @@ internal static class Common
             par  = par->ParentNode;
         }
         return pos;
+    }
+
+    // An addon callback carrying one or two ints, the shape most menus and lists answer to
+    internal static unsafe void FireIntCallback(AtkUnitBase* addon, int a)
+    {
+        var value = new AtkValue { Type = AtkValueType.Int, Int = a };
+        addon->FireCallback(1, &value, true);
+    }
+
+    internal static unsafe void FireIntCallback(AtkUnitBase* addon, int a, int b)
+    {
+        Span<AtkValue> values = stackalloc AtkValue[2];
+        values[0] = new AtkValue { Type = AtkValueType.Int, Int = a };
+        values[1] = new AtkValue { Type = AtkValueType.Int, Int = b };
+        fixed (AtkValue* ptr = values)
+            addon->FireCallback(2, ptr, true);
+    }
+
+    // Nearest targetable object within range that matches, or null
+    internal static IGameObject? FindNearest(IObjectTable objectTable, Vector3 from, float range, Func<IGameObject, bool> predicate)
+    {
+        IGameObject? best = null;
+        var bestDistSq = range * range;
+        foreach (var obj in objectTable)
+        {
+            if (!obj.IsTargetable || !predicate(obj)) continue;
+            var distSq = Vector3.DistanceSquared(from, obj.Position);
+            if (distSq >= bestDistSq) continue;
+            bestDistSq = distSq;
+            best = obj;
+        }
+        return best;
+    }
+
+    internal static void StopAutoMove() => ExecuteCommand("/automove off");
+
+    // Screen rect of one party list row, inset to sit inside the game's own row highlight.
+    // Rounding is already scaled. False when that row has no glow node to measure.
+    internal static unsafe bool TryGetPartyRowRect(AddonPartyList* party, int index,
+        out Vector2 min, out Vector2 max, out float rounding, out float scale)
+    {
+        min = max = default;
+        scale    = party->Scale;
+        rounding = 10f * scale;
+        var glow = (AtkResNode*)party->PartyMembers[index].TargetGlow;
+        if (glow == null) return false;
+        min = GetNodePosition(glow) + new Vector2(5f, 5f) * scale + ImGui.GetMainViewport().Pos;
+        max = min + (new Vector2(glow->Width, glow->Height) - new Vector2(8f, 10f)) * scale;
+        return true;
+    }
+
+    // The named addon, or null when it is missing or not actually on screen
+    internal static unsafe AtkUnitBase* GetVisibleAddon(IGameGui gameGui, string name)
+    {
+        var addon = (AtkUnitBase*)gameGui.GetAddonByName(name).Address;
+        return addon != null && IsAddonVisible(addon) ? addon : null;
     }
 
     internal static unsafe bool IsAddonVisible(AtkUnitBase* addon)

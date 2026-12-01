@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Hooking;
@@ -118,7 +117,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
     // every frame for no reason.
     public int Version { get; private set; }
 
-    public WardInfoHandler(Configuration config, ISigScanner sigScanner, IGameInteropProvider gameInterop, IGameGui gameGui,
+    public WardInfoHandler(Configuration config, IGameInteropProvider gameInterop, IGameGui gameGui,
         IFramework framework, IPluginLog log, IObjectTable objectTable, ITargetManager targetManager,
         ICondition condition, IClientState clientState)
     {
@@ -364,7 +363,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
 
         IsAutoSweeping  = false;
         autoSweepStage  = AutoSweepStage.None;
-        StopAutoMove();
+        Common.StopAutoMove();
         if (IsSweeping) CancelSweep();
     }
 
@@ -375,7 +374,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
         // A prior step may have left a native menu open (a timeout mid-selection) or automove
         // running (a timeout mid-approach) - both would interfere with the next teleport, so clear
         // them defensively before firing it. Harmless no-ops when there's nothing to clear.
-        StopAutoMove();
+        Common.StopAutoMove();
         CloseLingeringAutoSweepMenus();
         autoSweepLocalStart = false;
 
@@ -421,7 +420,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
             log.Warning("[HF] WardInfo: auto-sweep-all - {District}: {Reason} at the nearby aetheryte; teleporting instead.",
                 district, reason);
             autoSweepLocalStart = false;
-            StopAutoMove();
+            Common.StopAutoMove();
             CloseLingeringAutoSweepMenus();
             EnterAutoSweepStage(AutoSweepStage.SettleBeforeTeleport);
             return;
@@ -456,7 +455,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
             return;
         }
 
-        var betweenAreas = condition[ConditionFlag.BetweenAreas] || condition[ConditionFlag.BetweenAreas51];
+        var betweenAreas = Common.IsBetweenAreas(condition);
         if (betweenAreas) { autoSweepSawBetweenAreas = true; return; }
         if (!autoSweepSawBetweenAreas) return;
         if (!Common.TryGetLocalPlayer(objectTable, out _)) return;
@@ -481,7 +480,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
 
         if (Vector3.Distance(player.Position, aetheryte!.Position) < AetheryteInteractRange)
         {
-            StopAutoMove();
+            Common.StopAutoMove();
             EnterAutoSweepStage(AutoSweepStage.InteractWithAetheryte);
             return;
         }
@@ -500,7 +499,6 @@ public sealed unsafe class WardInfoHandler : IDisposable
             ActionManager.Instance()->UseAction(ActionType.GeneralAction, 2);
     }
 
-    private void StopAutoMove() => Common.ExecuteCommand("/automove off");
 
     // Mirrors targeting+interacting with a nearby aetheryte without needing to walk any closer -
     // TargetSystem::InteractWithObject works at range, same as it does for Lifestream's own
@@ -534,16 +532,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
 
     private bool TryFindNearbyAetheryte(Vector3 playerPos, float maxDistance, out IGameObject? aetheryte)
     {
-        aetheryte = null;
-        var nearestDistSq = maxDistance * maxDistance;
-        foreach (var obj in objectTable)
-        {
-            if (obj.ObjectKind != ObjectKind.Aetheryte || !obj.IsTargetable) continue;
-            var distSq = Vector3.DistanceSquared(playerPos, obj.Position);
-            if (distSq >= nearestDistSq) continue;
-            nearestDistSq = distSq;
-            aetheryte = obj;
-        }
+        aetheryte = Common.FindNearest(objectTable, playerPos, maxDistance, o => o.ObjectKind == ObjectKind.Aetheryte);
         return aetheryte != null;
     }
 
@@ -606,8 +595,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
             return; // stale popup mid-transition, or not open yet - keep waiting
         }
 
-        var value = new AtkValue { Type = AtkValueType.Int, Int = index };
-        addon->FireCallback(1, &value, true);
+        Common.FireIntCallback(addon, index);
         log.Debug("[HF] WardInfo: auto-sweep-all - clicked '{Entry}' (index {Index}).", entryText, index);
 
         EnterAutoSweepStage(nextStage);
@@ -643,29 +631,21 @@ public sealed unsafe class WardInfoHandler : IDisposable
     // [action type 1 = select ward, 0-based ward index], confirmed against that prior art.
     private bool SelectWard(AtkUnitBase* addon, int wardNumber)
     {
-        Span<AtkValue> values = stackalloc AtkValue[2];
-        values[0] = new AtkValue { Type = AtkValueType.Int, Int = 1 };
-        values[1] = new AtkValue { Type = AtkValueType.Int, Int = wardNumber };
-
-        fixed (AtkValue* ptr = values)
+        try
         {
-            try
-            {
-                addon->FireCallback(2, ptr, true);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                log.Warning(ex, "[HF] WardInfo: FireCallback failed for ward index {Index}.", wardNumber);
-                return false;
-            }
+            Common.FireIntCallback(addon, 1, wardNumber);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            log.Warning(ex, "[HF] WardInfo: FireCallback failed for ward index {Index}.", wardNumber);
+            return false;
         }
     }
 
     private AtkUnitBase* GetAddon()
     {
-        var addon = (AtkUnitBase*)gameGui.GetAddonByName(AddonName).Address;
-        return addon != null && Common.IsAddonVisible(addon) ? addon : null;
+        return Common.GetVisibleAddon(gameGui, AddonName);
     }
 
     public void Dispose()

@@ -17,7 +17,7 @@ using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
-public sealed class NearbyWindow : Window, IDisposable
+public sealed class NearbyWindow : Window
 {
     private readonly Configuration   config;
     private readonly NearbyHandler   handler;
@@ -66,7 +66,6 @@ public sealed class NearbyWindow : Window, IDisposable
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
-    public void Dispose() { }
 
     // Runs every frame even while closed; shuts the window if it was left open going into PvP
     public override void PreOpenCheck()
@@ -77,10 +76,7 @@ public sealed class NearbyWindow : Window, IDisposable
     public override bool DrawConditions()
     {
         if (config.NearbyHideInCombat && condition[ConditionFlag.InCombat]) return false;
-        if (config.NearbyHideInDuty && (
-            condition[ConditionFlag.BoundByDuty] ||
-            condition[ConditionFlag.BoundByDuty56] ||
-            condition[ConditionFlag.BoundByDuty95])) return false;
+        if (config.NearbyHideInDuty && Common.IsBoundByDuty(condition)) return false;
         return true;
     }
 
@@ -265,9 +261,7 @@ public sealed class NearbyWindow : Window, IDisposable
             if (leftmostIdx == 1) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
             if (config.NearbyColorJobs)
             {
-                ImGui.PushStyleColor(ImGuiCol.Text, Common.JobRoleColor(p.JobAbbr));
-                ImGui.TextUnformatted(p.JobAbbr);
-                ImGui.PopStyleColor();
+                Common.ColoredText(Common.JobRoleColor(p.JobAbbr), p.JobAbbr);
             }
             else
                 Common.DimmedText(p.JobAbbr);
@@ -284,9 +278,7 @@ public sealed class NearbyWindow : Window, IDisposable
             if (leftmostIdx == 4) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
             if (p.IsLocalFc)
             {
-                ImGui.PushStyleColor(ImGuiCol.Text, config.NearbyColLocalFc);
-                ImGui.TextUnformatted(p.CompanyTag);
-                ImGui.PopStyleColor();
+                Common.ColoredText(config.NearbyColLocalFc, p.CompanyTag);
             }
             else
                 Common.DimmedText(p.CompanyTag);
@@ -523,9 +515,7 @@ public sealed class NearbyWindow : Window, IDisposable
                     : elapsed.TotalMinutes < 60 ? $"{(int)elapsed.TotalMinutes}m ago"
                     : $"{(int)elapsed.TotalHours}h ago";
 
-        ImGui.PushStyleColor(ImGuiCol.Text, isHistory ? ColHistory : ColTargeter);
-        ImGui.TextUnformatted($"{t.Name} @ {t.HomeWorld}");
-        ImGui.PopStyleColor();
+        Common.ColoredText(isHistory ? ColHistory : ColTargeter, $"{t.Name} @ {t.HomeWorld}");
         if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
             ImGui.OpenPopup($"##ctx{t.GameObjectId}");
 

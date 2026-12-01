@@ -36,7 +36,6 @@ public sealed class NearbyHandler : IDisposable
 
     private DateTime lastUpdate = DateTime.MinValue;
 
-    public event Action<Targeter>? NewTargeter;
 
     public Func<bool>? ShouldRun { get; set; }
 
@@ -91,7 +90,7 @@ public sealed class NearbyHandler : IDisposable
     private bool Counts(IPlayerCharacter pc, IPlayerCharacter local) =>
         pc.GameObjectId != local.GameObjectId && pc.ObjectIndex < 240 && pc.Level != 0 &&
         !(config.NearbyFilterLowLevel && pc.Level <= 3) &&
-        !(config.NearbyFilterAfk && pc.OnlineStatus.RowId == 17);
+        !(config.NearbyFilterAfk && Common.IsAfk(pc));
 
     private void CountNearby(IPlayerCharacter local)
     {
@@ -204,8 +203,10 @@ public sealed class NearbyHandler : IDisposable
             ));
         }
 
-        foreach (var t in newCurrent.Where(n => CurrentTargeters.All(c => c.GameObjectId != n.GameObjectId)))
-            NewTargeter?.Invoke(t);
+        // One sound per new targeter; ShouldRun already keeps this out of PvP
+        if (config.NearbyTargeterSound)
+            foreach (var _ in newCurrent.Where(n => CurrentTargeters.All(c => c.GameObjectId != n.GameObjectId)))
+                SoundEngine.PlayConfigured(config.NearbyTargeterSoundPath, "Sounds/Targeting/looking.mp3", config.NearbyTargeterSoundVolume);
 
         foreach (var stopped in CurrentTargeters.Where(c => newCurrent.All(n => n.GameObjectId != c.GameObjectId)))
         {

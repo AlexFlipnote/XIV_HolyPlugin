@@ -1,22 +1,17 @@
-using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.UI;
-using FFXIVClientStructs.FFXIV.Component.GUI;
 using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
-public class FoodCheckOverlay : HfOverlayWindow, IDisposable
+public class FoodCheckOverlay : HfOverlayWindow
 {
     private readonly Configuration config;
     private readonly FoodCheckHandler handler;
     private readonly IGameGui gameGui;
 
-    private static readonly Vector2 RowInset   = new(5f, 5f);
-    private static readonly Vector2 RowDeflate = new(8f, 10f);
-    private const           float   RowRounding = 10f;
 
     public FoodCheckOverlay(Configuration config, FoodCheckHandler handler, IGameGui gameGui)
         : base("##HFFoodCheckOverlay")
@@ -26,7 +21,6 @@ public class FoodCheckOverlay : HfOverlayWindow, IDisposable
         this.gameGui = gameGui;
     }
 
-    public void Dispose() { }
 
     public override void PreOpenCheck()
     {
@@ -52,15 +46,7 @@ public class FoodCheckOverlay : HfOverlayWindow, IDisposable
     {
         if ((nint)pList == nint.Zero || !Common.IsAddonVisible(&pList->AtkUnitBase)) return;
 
-        var colNode = (AtkResNode*)pList->PartyMembers[entry.HudSlot].TargetGlow;
-        if ((nint)colNode == nint.Zero) return;
-
-        var viewport = ImGui.GetMainViewport().Pos;
-        var scale    = pList->Scale;
-        var rectMin  = Common.GetNodePosition(colNode) + RowInset   * scale + viewport;
-        var rectSize = (new Vector2(colNode->Width, colNode->Height) - RowDeflate) * scale;
-        var rectMax  = rectMin + rectSize;
-
-        Common.DrawHighlightRect(drawList, rectMin, rectMax, RowRounding * scale, color, label, pulse: true, scale);
+        if (!Common.TryGetPartyRowRect(pList, entry.HudSlot, out var min, out var max, out var rounding, out var scale)) return;
+        Common.DrawHighlightRect(drawList, min, max, rounding, color, label, pulse: true, scale);
     }
 }

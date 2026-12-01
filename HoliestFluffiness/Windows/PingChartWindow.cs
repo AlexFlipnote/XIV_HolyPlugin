@@ -1,4 +1,3 @@
-using System;
 using System.Net;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
@@ -7,7 +6,7 @@ using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
-public sealed class PingChartWindow : Window, IDisposable
+public sealed class PingChartWindow : Window
 {
     private readonly ServerInfoHandler handler;
 
@@ -25,7 +24,6 @@ public sealed class PingChartWindow : Window, IDisposable
         Flags         = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
     }
 
-    public void Dispose() { }
 
     public override void PreDraw() => Common.PushChartWindowTheme();
 

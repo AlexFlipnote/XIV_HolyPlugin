@@ -673,9 +673,7 @@ public sealed class WardInfoWindow : Window
             color = open ? Theme.ColGreen : Theme.ColRed;
         }
 
-        ImGui.PushStyleColor(ImGuiCol.Text, color);
-        ImGui.TextUnformatted(label);
-        ImGui.PopStyleColor();
+        Common.ColoredText(color, label);
     }
 
     private static string TenantTag(TenantType tenant) => tenant switch
@@ -703,7 +701,6 @@ public sealed class WardInfoWindow : Window
 
     private unsafe AtkUnitBase* GetAddon()
     {
-        var addon = (AtkUnitBase*)gameGui.GetAddonByName(WardInfoHandler.AddonName).Address;
-        return addon != null && Common.IsAddonVisible(addon) ? addon : null;
+        return Common.GetVisibleAddon(gameGui, WardInfoHandler.AddonName);
     }
 }

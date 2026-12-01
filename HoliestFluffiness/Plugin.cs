@@ -13,8 +13,6 @@ using Dalamud.Hooking;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.Command;
 using Dalamud.Game.Text;
-using Dalamud.Game.Text.SeStringHandling;
-using Dalamud.Game.Text.SeStringHandling.Payloads;
 using Dalamud.Interface;
 using Dalamud.Interface.GameFonts;
 using Dalamud.Interface.ManagedFontAtlas;
@@ -28,7 +26,6 @@ using Dalamud.Game.ClientState.Objects.SubKinds;
 using HoliestFluffiness.Windows;
 using System.Reflection;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
-using Rx = System.Text.RegularExpressions.Regex;
 
 namespace HoliestFluffiness;
 
@@ -188,7 +185,7 @@ public sealed class Plugin : IDalamudPlugin
         configuration.Initialize(PluginInterface);
         Theme.Config = configuration;
         Theme.Sync();
-        SoundEngine.Initialize(Log);
+        SoundEngine.Initialize(Log, PluginInterface.AssemblyLocation.DirectoryName!);
 
         using var proc = Process.GetCurrentProcess();
         windowHandle  = proc.MainWindowHandle;
@@ -225,19 +222,17 @@ public sealed class Plugin : IDalamudPlugin
         fpsLimiterHandler      = new FpsLimiterHandler(configuration, Framework, ObjectTable);
         serverInfoHandler.SetFpsLimiter(fpsLimiterHandler);
         repairHandler          = new RepairHandler(configuration, SigScanner, GameInterop, AddonLifecycle, ClientState, Log);
-        wardInfoHandler        = new WardInfoHandler(configuration, SigScanner, GameInterop, GameGui, Framework, Log, ObjectTable, TargetManager, Condition, ClientState);
+        wardInfoHandler        = new WardInfoHandler(configuration, GameInterop, GameGui, Framework, Log, ObjectTable, TargetManager, Condition, ClientState);
         pointWalker            = new PointWalker(ObjectTable, GameConfig, SigScanner, GameInterop, Log);
         apartmentSweepHandler  = new ApartmentSweepHandler(configuration, PluginInterface, GameGui, Framework, AddonLifecycle, ClientState, ObjectTable, TargetManager, Condition, DataManager, pointWalker, Log);
         apartmentSweepWindow   = new ApartmentSweepWindow(apartmentSweepHandler);
         wardInfoWindow         = new WardInfoWindow(configuration, wardInfoHandler, apartmentSweepHandler, GameGui, DataManager, InvokeLifestreamTeleport, IsLifestreamBusy);
         lotterySaleWindow      = new LotterySaleWindow(configuration, characterDb, GameGui, ObjectTable);
         nearbyHandler          = new NearbyHandler(configuration, ObjectTable, Framework, PartyList, TargetManager);
-        nearbyHandler.NewTargeter += OnNewTargeter;
         serverInfoHandler.SetNearbyHandler(nearbyHandler);
         commendationHandler    = new CommendationHandler(configuration, ClientState, Framework, PartyList);
-        commendationHandler.OnCommendation += OnCommendationReceived;
-        doorbellHandler        = new DoorbellHandler(configuration, ClientState, ObjectTable, Framework);
-        combatHitHandler       = new CombatHitHandler(configuration, FlyTextGui, PluginInterface, ObjectTable, GameInterop, Log);
+        doorbellHandler        = new DoorbellHandler(configuration, ClientState, ObjectTable, Framework, ChatGui);
+        combatHitHandler       = new CombatHitHandler(configuration, FlyTextGui, ObjectTable, GameInterop, Log);
         dynamicTravelerHandler  = new DynamicTravelerHandler(configuration, NamePlateGui, DataManager, Log);
         clientTweaksHandler     = new ClientTweaksHandler(configuration, AddonLifecycle, Framework, windowHandle, ClientState);
         renderingHandler        = new RenderingHandler(configuration, Framework, Condition, GameInterop, PluginInterface, Log);
@@ -250,7 +245,7 @@ public sealed class Plugin : IDalamudPlugin
         queueTimerHandler      = new QueueTimerHandler(configuration, AddonLifecycle, Log);
         castBarHandler         = new CastBarHandler(configuration, GameInterop, AddonLifecycle, DataManager, ClientState, Log);
         loginEnhancementHandler = new LoginEnhancementHandler(configuration, GameInterop, AddonLifecycle, DataManager, Log);
-        foodCheckHandler       = new FoodCheckHandler(configuration, PartyList, ObjectTable, ClientState, ChatGui, DataManager, Framework, GameInterop, Log, PluginInterface.AssemblyLocation.DirectoryName!);
+        foodCheckHandler       = new FoodCheckHandler(configuration, PartyList, ObjectTable, ClientState, ChatGui, DataManager, Framework, GameInterop, Log);
         foodCheckOverlay       = new FoodCheckOverlay(configuration, foodCheckHandler, GameGui);
         mediaHandler           = new MediaHandler(configuration, Log);
         mediaWindow            = new MediaWindow(mediaHandler, TextureProvider);
@@ -260,9 +255,6 @@ public sealed class Plugin : IDalamudPlugin
         mediaDtrHandler.SetClickAction(() => CommandManager.ProcessCommand(MediaCommand));
         locationDtrHandler     = new LocationDtrHandler(configuration, DtrBar, Framework, ClientState, DataManager);
         titleFont              = PluginInterface.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.Axis, 32f));
-        doorbellHandler.OnEntered     += OnDoorbellEntered;
-        doorbellHandler.OnLeft        += OnDoorbellLeft;
-        doorbellHandler.OnAlreadyHere += OnDoorbellAlreadyHere;
         readyCheckHandler.ReadyCheckEnded += foodCheckHandler.Invalidate;
         foodCheckHandler.CountdownStarted += OnCountdownStartedFlash;
         nearbyWindow           = new NearbyWindow(configuration, nearbyHandler, ObjectTable, TargetManager, Condition, CommandManager, GameGui, ClientState);
@@ -287,7 +279,7 @@ public sealed class Plugin : IDalamudPlugin
         configWindow.SetTitleFont(titleFont);
         configWindow.SetFoodCheckHandler(foodCheckHandler);
         configWindow.SetCombatHitHandler(combatHitHandler);
-        configWindow.SetDoorbellTest(TestDoorbell);
+        configWindow.SetDoorbellTest(doorbellHandler.Test);
         configWindow.SetClientTweaksHandler(clientTweaksHandler);
         configWindow.SetRenderingHandler(renderingHandler);
         configWindow.SetHideMpBarsHandler(hideMpBarsHandler);
@@ -589,110 +581,6 @@ public sealed class Plugin : IDalamudPlugin
             noKillHandler.SetAutoLoginTarget(lastKnownName, lastKnownWorld);
     }
 
-    private void OnNewTargeter(Handlers.Targeter t)
-    {
-        if (!configuration.NearbyTargeterSound) return;
-        if (ClientState.IsPvP) return;
-        SoundEngine.Play(ResolveSound(configuration.NearbyTargeterSoundPath, "Sounds/Targeting/looking.mp3"), configuration.NearbyTargeterSoundVolume);
-    }
-
-    private void OnCommendationReceived(int count, int matchmadePlayers)
-    {
-        string configPath, defaultFile;
-        float volume;
-        var norm = count / (float)matchmadePlayers;
-        if (count == 7)
-        {
-            configPath = configuration.CommendationAllSevenPath;
-            defaultFile = "Sounds/Congratulations/all-seven.mp3";
-            volume = configuration.CommendationAllSevenVolume;
-        }
-        else if (norm > 2f / 3f)
-        {
-            configPath = configuration.CommendationThreeThirdsPath;
-            defaultFile = "Sounds/Congratulations/three-thirds.mp3";
-            volume = configuration.CommendationThreeThirdsVolume;
-        }
-        else if (norm > 1f / 3f)
-        {
-            configPath = configuration.CommendationTwoThirdsPath;
-            defaultFile = "Sounds/Congratulations/two-thirds.mp3";
-            volume = configuration.CommendationTwoThirdsVolume;
-        }
-        else
-        {
-            configPath = configuration.CommendationOneThirdPath;
-            defaultFile = "Sounds/Congratulations/one-third.mp3";
-            volume = configuration.CommendationOneThirdVolume;
-        }
-        SoundEngine.Play(ResolveSound(configPath, defaultFile), volume);
-    }
-
-    private void OnDoorbellEntered(string name, string _, uint worldId)
-    {
-        if (configuration.DoorbellEnterSound)
-            SoundEngine.Play(ResolveSound(configuration.DoorbellEnterSoundPath, "Sounds/Doorbell/doorbell.mp3"), configuration.DoorbellEnterSoundVolume);
-        if (configuration.DoorbellEnterChat)
-            PrintDoorbellChat(name, worldId, configuration.DoorbellEnterText);
-    }
-
-    private void OnDoorbellLeft(string name, string _, uint worldId)
-    {
-        if (configuration.DoorbellLeaveSound)
-            SoundEngine.Play(ResolveSound(configuration.DoorbellLeaveSoundPath, "Sounds/Doorbell/leave.mp3"), configuration.DoorbellLeaveSoundVolume);
-        if (configuration.DoorbellLeaveChat)
-            PrintDoorbellChat(name, worldId, configuration.DoorbellLeaveText);
-    }
-
-    private void OnDoorbellAlreadyHere(List<(string Name, string World, uint WorldId)> players)
-    {
-        if (configuration.DoorbellAlreadyHereSound)
-            SoundEngine.Play(ResolveSound(configuration.DoorbellAlreadyHereSoundPath, "Sounds/Doorbell/doorbell.mp3"), configuration.DoorbellAlreadyHereSoundVolume);
-        if (configuration.DoorbellAlreadyHereChat)
-            foreach (var p in players)
-                PrintDoorbellChat(p.Name, p.WorldId, configuration.DoorbellAlreadyHereText);
-    }
-
-    // Config UI Test button; which: 0=enter, 1=already-here, 2=leave
-    private void TestDoorbell(int which)
-    {
-        var (chat, sound, text, soundPath, defaultRel, vol) = which switch
-        {
-            1 => (configuration.DoorbellAlreadyHereChat, configuration.DoorbellAlreadyHereSound, configuration.DoorbellAlreadyHereText,
-                  configuration.DoorbellAlreadyHereSoundPath, "Sounds/Doorbell/doorbell.mp3", configuration.DoorbellAlreadyHereSoundVolume),
-            2 => (configuration.DoorbellLeaveChat, configuration.DoorbellLeaveSound, configuration.DoorbellLeaveText,
-                  configuration.DoorbellLeaveSoundPath, "Sounds/Doorbell/leave.mp3", configuration.DoorbellLeaveSoundVolume),
-            _ => (configuration.DoorbellEnterChat, configuration.DoorbellEnterSound, configuration.DoorbellEnterText,
-                  configuration.DoorbellEnterSoundPath, "Sounds/Doorbell/doorbell.mp3", configuration.DoorbellEnterSoundVolume),
-        };
-
-        if (sound)
-            SoundEngine.Play(ResolveSound(soundPath, defaultRel), vol);
-        if (chat)
-        {
-            var player  = ObjectTable[0] as IPlayerCharacter;
-            var name    = player?.Name.TextValue ?? "Firstname Lastname";
-            var worldId = player?.HomeWorld.RowId ?? 0;
-            PrintDoorbellChat(name, worldId, text);
-        }
-    }
-
-    // Every "<player>" token in the user template becomes a clickable player link
-    private void PrintDoorbellChat(string name, uint worldId, string template)
-    {
-        var builder = new SeStringBuilder().AddText("[Doorbell] ");
-        var parts = Rx.Split(template, "<player>", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        for (int i = 0; i < parts.Length; i++)
-        {
-            if (i > 0) builder.Add(new PlayerPayload(name, worldId));
-            if (parts[i].Length > 0) builder.AddText(parts[i]);
-        }
-        ChatGui.Print(new XivChatEntry { Message = builder.Build() });
-    }
-
-    private string ResolveSound(string configPath, string defaultRelative) =>
-        SoundEngine.Resolve(configPath, defaultRelative, PluginInterface.AssemblyLocation.DirectoryName!);
-
     private void CycleCharacter(int direction, string args = "")
     {
         if (ObjectTable[0] is not IPlayerCharacter player) { ChatGui.PrintError("[HF] Not logged in."); return; }
@@ -703,7 +591,7 @@ public sealed class Plugin : IDalamudPlugin
         var slotted = characterDb.GetByWorld(world).Where(r => r.Slot > 0).ToList();
         if (slotted.Count == 0) { ChatGui.PrintError($"[HF] No characters with known slots found for {world}."); return; }
 
-        var currentKey = $"{player.Name.TextValue}@{world}";
+        var currentKey = Common.CharacterKey(player);
         int idx = slotted.FindIndex(r => r.Key == currentKey);
         if (idx < 0) idx = 0;
 
@@ -762,95 +650,6 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
-    // Friendly label for the swap toast, or null when there is no follow-up destination
-    private static string? DescribeLifestreamDestination(string? raw)
-    {
-        var d = raw?.Trim();
-        if (string.IsNullOrEmpty(d)) return null;
-
-        var lower = d.ToLowerInvariant();
-        var head  = lower.Split(' ', 2)[0];
-        return lower switch
-        {
-            "fc" or "free" or "company" or "free company" => "Free Company estate",
-            "home" or "house" or "private"                => "Private estate",
-            "apt" or "apartment"                          => "Apartment",
-            "ws" or "workshop"                            => "FC workshop",
-            "shared"                                      => "Shared estate",
-            "auto"                                        => "Estate",
-            "mb" or "market"                              => "Market board",
-            _ when head is "gc" or "gcc" or "hc" or "hcc" or "fcgc" or "gcfc" => "Grand Company",
-            _ when head is "inn" or "hinn"                => "Inn",
-            _ when head is "island" or "is" or "sanctuary" => "Island Sanctuary",
-            _                                             => FormatHousingAddress(d) ?? d,
-        };
-    }
-
-    private static readonly (string Alias, string Name)[] DistrictAliases =
-    {
-        ("the lavender beds", "The Lavender Beds"),
-        ("lavender beds",     "The Lavender Beds"),
-        ("lavender",          "The Lavender Beds"),
-        ("lb",                "The Lavender Beds"),
-        ("the goblet",        "The Goblet"),
-        ("goblet",            "The Goblet"),
-        ("empyreum",          "Empyreum"),
-        ("empy",              "Empyreum"),
-        ("shirogane",         "Shirogane"),
-        ("shiro",             "Shirogane"),
-        ("mist",              "Mist"),
-    };
-
-    // "mist 5 30" or "Ragnarok, Shirogane, ward 7, plot 30" become "Shirogane, Ward 7, Plot 30".
-    // Null when the string is not a recognisable housing address.
-    private static string? FormatHousingAddress(string raw)
-    {
-        var s = Rx.Replace(raw.ToLowerInvariant(), @"[,\.\(\)\t]", " ");
-        s = " " + Rx.Replace(s, @"\s+", " ").Trim() + " ";
-
-        string? district = null;
-        foreach (var (alias, name) in DistrictAliases)
-        {
-            if (s.Contains($" {alias} "))
-            {
-                district = name;
-                s = s.Replace($" {alias} ", " ");
-                break;
-            }
-        }
-        if (district == null) return null;
-
-        bool isApartment = Rx.IsMatch(s, @"\b(?:apartment|apt)\b") || Rx.IsMatch(s, @"\ba\s*\d");
-        bool isSub       = Rx.IsMatch(s, @"\b(?:subdivision|sub)\b");
-
-        int? ward = MatchNum(s, @"\b(?:ward|w)\s*(\d{1,2})\b");
-        int? unit = isApartment
-            ? MatchNum(s, @"\b(?:apartment|apt|a)\s*(\d{1,3})\b")
-            : MatchNum(s, @"\b(?:plot|p)\s*(\d{1,2})\b");
-
-        // Keyword-less form ("mist 5 30"): fall back to bare numbers in order.
-        if (ward == null || unit == null)
-        {
-            var nums = Rx.Matches(s, @"\d{1,3}");
-            if (ward == null && nums.Count >= 1) ward = int.Parse(nums[0].Value);
-            if (unit == null && nums.Count >= 2) unit = int.Parse(nums[1].Value);
-        }
-
-        if (ward == null) return district;
-
-        var sub  = isSub ? ", Subdivision" : "";
-        var kind = isApartment ? "Apartment" : "Plot";
-        return unit == null
-            ? $"{district}, Ward {ward}{sub}"
-            : $"{district}, Ward {ward}, {kind} {unit}{sub}";
-    }
-
-    private static int? MatchNum(string s, string pattern)
-    {
-        var m = Rx.Match(s, pattern);
-        return m.Success ? int.Parse(m.Groups[1].Value) : null;
-    }
-
     // Normalize bid.District first: legacy records predate the "The Lavender Beds" prefix fix.
     private bool IsAlreadyInBidLocation(HousingBidRecord bid) =>
         HousingDistricts.TerritoryIds.TryGetValue(HousingDistricts.Normalize(bid.District), out var expected) &&
@@ -873,7 +672,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         switchingCharacter = true;
         // Set by GoToDestination/GoToBid before switching, so the toast shows the full journey
-        var destLabel = DescribeLifestreamDestination(pendingLifestreamArgs);
+        var destLabel = LifestreamDestination.Describe(pendingLifestreamArgs);
         try
         {
             await loginInfoHandler.QuickSaveAsync();
@@ -981,7 +780,7 @@ public sealed class Plugin : IDalamudPlugin
             while (!token.IsCancellationRequested)
             {
                 bool loading = true;
-                await Framework.RunOnFrameworkThread(() => { loading = Condition[ConditionFlag.BetweenAreas] || Condition[ConditionFlag.BetweenAreas51]; });
+                await Framework.RunOnFrameworkThread(() => { loading = Common.IsBetweenAreas(Condition); });
                 if (!loading) break;
                 await Task.Delay(500, token);
             }
@@ -1165,13 +964,8 @@ public sealed class Plugin : IDalamudPlugin
         notesHandler.RequestShowPreview -= OnRequestShowNotePreview;
         notesHandler.RequestUpdateDutyPreview -= OnRequestUpdateDutyPreview;
         notesHandler.Dispose();
-        notesWindow.Dispose();
-        fateListWindow.Dispose();
-        nearbyWindow.Dispose();
-        pingChartWindow.Dispose();
-        fpsChartWindow.Dispose();
-        processMonitorWindow.Dispose();
         processMonitorHandler.Dispose();
+        configWindow.CancelTasks();
         HookRegistry.Clear();
         FeatureFaults.Clear();
         charaSelectHandler.Dispose();
@@ -1189,17 +983,11 @@ public sealed class Plugin : IDalamudPlugin
         fastMouseClickFixHandler.Dispose();
         readyCheckHandler.Dispose();
         readyCheckOverlay.Dispose();
-        nearbyHandler.NewTargeter -= OnNewTargeter;
         nearbyHandler.Dispose();
-        commendationHandler.OnCommendation -= OnCommendationReceived;
         commendationHandler.Dispose();
-        doorbellHandler.OnEntered     -= OnDoorbellEntered;
-        doorbellHandler.OnLeft        -= OnDoorbellLeft;
-        doorbellHandler.OnAlreadyHere -= OnDoorbellAlreadyHere;
         doorbellHandler.Dispose();
         combatHitHandler.Dispose();
         dynamicTravelerHandler.Dispose();
-        SoundEngine.Shutdown();
         clientTweaksHandler.Dispose();
         renderingHandler.Dispose();
         drawSheatheHandler.Dispose();
@@ -1213,7 +1001,6 @@ public sealed class Plugin : IDalamudPlugin
         loginEnhancementHandler.Dispose();
         foodCheckHandler.CountdownStarted -= OnCountdownStartedFlash;
         foodCheckHandler.Dispose();
-        foodCheckOverlay.Dispose();
         mediaDtrHandler.Dispose();
         locationDtrHandler.Dispose();
         mediaWindow.Dispose();
@@ -1221,5 +1008,6 @@ public sealed class Plugin : IDalamudPlugin
         mediaHandler.Dispose();
         titleFont.Dispose();
         characterDb.Dispose();
+        SoundEngine.Shutdown(); // last: handlers above can still queue a sound while disposing
     }
 }

@@ -90,7 +90,7 @@ public class CharacterPickerWindow : Window
                 r => Common.GoldText(r.Name)),
             new("World/Slot", 2, ImGuiTableColumnFlags.None, col2Width,
                 r => r.World,
-                r => Common.DimmedText(r.Slot > 0 ? $"{r.World}/{r.Slot}" : r.World)),
+                r => Common.DimmedText(r.WorldSlot)),
         ];
     }
 
@@ -152,7 +152,7 @@ public class CharacterPickerWindow : Window
         col1Width = Math.Max(ImGui.CalcTextSize("Name").X, maxNameW) + cellPad;
 
         float maxWorldW = records.Count > 0
-            ? records.Max(r => ImGui.CalcTextSize(r.Slot > 0 ? $"{r.World}/{r.Slot}" : r.World).X)
+            ? records.Max(r => ImGui.CalcTextSize(r.WorldSlot).X)
             : 0f;
         col2Width = Math.Max(ImGui.CalcTextSize("World/Slot").X, maxWorldW) + cellPad;
 

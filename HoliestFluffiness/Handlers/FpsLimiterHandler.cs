@@ -34,7 +34,6 @@ public sealed class FpsLimiterHandler : IDisposable
     private long lastWaitAt;
     private int lastTarget;
 
-    private const uint AfkOnlineStatus = 17;
 
     // True while a cap is the thing deciding the frame rate: enabled and actually waiting
     public bool IsLimiting { get; private set; }
@@ -67,7 +66,7 @@ public sealed class FpsLimiterHandler : IDisposable
         {
             var inactive = gameFw->WindowInactive;
             // The object table hands out a wrapper per lookup; only pay for it when the AFK cap needs it
-            var afk      = config.FpsLimitAfkEnabled && objectTable[0] is IPlayerCharacter pc && pc.OnlineStatus.RowId == AfkOnlineStatus;
+            var afk      = config.FpsLimitAfkEnabled && objectTable[0] is IPlayerCharacter pc && Common.IsAfk(pc);
 
             if (inactive && config.FpsLimitBackgroundEnabled)
                 target = Math.Clamp(config.FpsLimitBackgroundTarget, MinBackgroundFps, MaxBackgroundFps);

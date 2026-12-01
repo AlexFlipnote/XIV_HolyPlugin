@@ -10,7 +10,7 @@ using Lumina.Excel.Sheets;
 
 namespace HoliestFluffiness.Windows;
 
-public sealed class NotesWindow : Window, IDisposable
+public sealed class NotesWindow : Window
 {
     private enum Filter { All, Global, Character, Duty }
 
@@ -59,7 +59,6 @@ public sealed class NotesWindow : Window, IDisposable
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
-    public void Dispose() { }
 
     public override void PreDraw()
     {
@@ -203,9 +202,7 @@ public sealed class NotesWindow : Window, IDisposable
 
         // Gold = will auto-show in popouts ("Popout" setting on), plain white = won't
         ImGui.SetCursorPos(new Vector2(rowStart.X + indent, rowStart.Y + topPad));
-        ImGui.PushStyleColor(ImGuiCol.Text, n.Enabled ? Theme.ColGold : Theme.ColWhite);
-        ImGui.TextUnformatted(n.Pinned ? $"* {n.Title}" : n.Title);
-        ImGui.PopStyleColor();
+        Common.ColoredText(n.Enabled ? Theme.ColGold : Theme.ColWhite, n.Pinned ? $"* {n.Title}" : n.Title);
 
         var scopeY = rowStart.Y + topPad + lineH + lineGap;
         ImGui.SetCursorPos(new Vector2(rowStart.X + indent, scopeY));
@@ -216,9 +213,7 @@ public sealed class NotesWindow : Window, IDisposable
             // Muted gold instead of the plain dimmed white the scope line uses, so it reads as a
             // distinct "duty" tag rather than more of the same line above it.
             ImGui.SetCursorPos(new Vector2(rowStart.X + indent, scopeY + lineH + lineGap));
-            ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColWhiteDim);
-            ImGui.TextUnformatted($"- {DutyName(n.DutyId!.Value)}");
-            ImGui.PopStyleColor();
+            Common.ColoredText(Theme.ColWhiteDim, $"- {DutyName(n.DutyId!.Value)}");
         }
 
         ImGui.SetCursorPos(rowEnd);

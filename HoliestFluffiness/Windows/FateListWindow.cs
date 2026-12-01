@@ -11,7 +11,7 @@ namespace HoliestFluffiness.Windows;
 
 // Active FATEs in the current zone, opened with /fates. Clicking a row flags the FATE on the map.
 // Inspired by VanillaPlus' Fate List Window (MidoriKami).
-public sealed class FateListWindow : Window, IDisposable
+public sealed class FateListWindow : Window
 {
     private readonly IFateTable       fateTable;
     private readonly ITextureProvider textureProvider;
@@ -42,7 +42,6 @@ public sealed class FateListWindow : Window, IDisposable
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
-    public void Dispose() { }
 
     public override void PreDraw()
     {
@@ -92,9 +91,7 @@ public sealed class FateListWindow : Window, IDisposable
         ImGui.TableSetupColumn("Prog%", ImGuiTableColumnFlags.WidthStretch, 0.9f);
         ImGui.TableSetupColumn("Time",     ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.DefaultSort, 0.75f);
 
-        Common.PushTableHeader();
-        ImGui.TableHeadersRow();
-        Common.PopTableHeader();
+        Common.TableHeadersRow();
 
         SortFates(fates);
 
@@ -137,9 +134,7 @@ public sealed class FateListWindow : Window, IDisposable
             labelLeftX  = Math.Min(labelLeftX, start.X - padX);
             labelRightX = Math.Max(labelRightX, start.X + ImGui.GetContentRegionAvail().X + padX);
             CenterCursorY(lineH);
-            ImGui.PushStyleColor(ImGuiCol.Text, fate.HasBonus ? Theme.ColGold : Theme.ColWhite);
-            ImGui.TextUnformatted(fate.Name.TextValue);
-            ImGui.PopStyleColor();
+            Common.ColoredText(fate.HasBonus ? Theme.ColGold : Theme.ColWhite, fate.Name.TextValue);
         }
 
         if (ImGui.TableSetColumnIndex(ColLevel))
@@ -212,9 +207,7 @@ public sealed class FateListWindow : Window, IDisposable
         var color = fate.TimeRemaining <= RedSeconds    ? Theme.ColRed
                   : fate.TimeRemaining <= YellowSeconds ? Theme.ColWarning
                   : Theme.ColWhite;
-        ImGui.PushStyleColor(ImGuiCol.Text, color);
-        ImGui.TextUnformatted(text);
-        ImGui.PopStyleColor();
+        Common.ColoredText(color, text);
     }
 
     // Sorts by the table's active sort column, falling back to time remaining.

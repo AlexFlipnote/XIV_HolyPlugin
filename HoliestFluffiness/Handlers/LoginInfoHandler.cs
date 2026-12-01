@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.Text;
 using Dalamud.Game.Text.SeStringHandling;
@@ -537,7 +536,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
         // here, so report unconfirmed straight away and let the caller keep whatever is cached.
         bool boundByDuty = false;
         await framework.RunOnFrameworkThread(() =>
-            boundByDuty = condition[ConditionFlag.BoundByDuty] || condition[ConditionFlag.BoundByDuty56] || condition[ConditionFlag.BoundByDuty95]);
+            boundByDuty = Common.IsBoundByDuty(condition));
         if (boundByDuty) return new FcRead(null, Confirmed: false);
 
         var attempts = instant ? 1 : 10;

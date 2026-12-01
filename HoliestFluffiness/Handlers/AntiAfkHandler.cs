@@ -19,7 +19,6 @@ public sealed class AntiAfkHandler : IDisposable
     private const uint WM_KEYDOWN = 0x100;
     private const uint WM_KEYUP   = 0x101;
     private const int  LControl   = 162;
-    private const uint AfkOnlineStatus = 17;
     private readonly Random rng = new Random();
 
     [DllImport("user32.dll")]
@@ -76,7 +75,7 @@ public sealed class AntiAfkHandler : IDisposable
                     var m = UIModule.Instance()->GetInputTimerModule();
                     maxTimer = Math.Max(m->AfkTimer, Math.Max(m->ContentInputTimer, m->InputTimer));
                     if (config.AntiAfkRespectManualAfk)
-                        manualAfk = objectTable[0] is IPlayerCharacter pc && pc.OnlineStatus.RowId == AfkOnlineStatus;
+                        manualAfk = objectTable[0] is IPlayerCharacter pc && Common.IsAfk(pc);
                 }).GetAwaiter().GetResult();
 
                 if (manualAfk)

@@ -53,8 +53,7 @@ public sealed unsafe class LoginEnhancementHandler : IDisposable
         {
             var addon = (AtkUnitBase*)args.Addon.Address;
             if (addon == null) return;
-            var val = new AtkValue { Type = AtkValueType.Int, Int = 0 };
-            addon->FireCallback(1, &val, true);
+            Common.FireIntCallback(addon, 0);
             addon->Hide(false, false, 1);
         }
         catch (Exception ex) { log.Warning(ex, "[HF] LoginEnhancement: skip logo failed."); }

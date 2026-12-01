@@ -68,7 +68,7 @@ public sealed unsafe class RenderingHandler : IDisposable
     private static void FadeDetour(nint addon) { }
 
     private bool IsInTransition() =>
-        condition[ConditionFlag.BetweenAreas] || condition[ConditionFlag.BetweenAreas51] ||
+        Common.IsBetweenAreas(condition) ||
         condition[ConditionFlag.OccupiedInCutSceneEvent] || condition[ConditionFlag.WatchingCutscene] ||
         condition[ConditionFlag.WatchingCutscene78];
 

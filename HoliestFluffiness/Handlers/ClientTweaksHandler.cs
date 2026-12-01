@@ -180,26 +180,22 @@ public sealed unsafe class ClientTweaksHandler : IDisposable
     private void OnActionBarUpdate(AddonEvent type, AddonArgs args)
     {
         if (!config.HotbarLockHidden) return;
-        var addon = (AtkUnitBase*)args.Addon.Address;
-        if (addon == null || !addon->IsReady) return;
-        var node = addon->GetNodeById(21);
-        if (node != null) node->ToggleVisibility(false);
+        SetHotbarLockVisible((AtkUnitBase*)args.Addon.Address, false);
     }
 
-    private void ApplyHotbarLockHide()
-    {
-        var addon = (AtkUnitBase*)AtkStage.Instance()->RaptureAtkUnitManager->GetAddonByName("_ActionBar");
-        if (addon == null || !addon->IsReady) return;
-        var node = addon->GetNodeById(21);
-        if (node != null) node->ToggleVisibility(false);
-    }
+    private void ApplyHotbarLockHide() => SetHotbarLockVisible(ActionBar(), false);
 
-    public void RestoreHotbarLock()
+    public void RestoreHotbarLock() => SetHotbarLockVisible(ActionBar(), true);
+
+    private static AtkUnitBase* ActionBar() =>
+        (AtkUnitBase*)AtkStage.Instance()->RaptureAtkUnitManager->GetAddonByName("_ActionBar");
+
+    // Node 21 on the main hotbar is the lock toggle
+    private static void SetHotbarLockVisible(AtkUnitBase* addon, bool visible)
     {
-        var addon = (AtkUnitBase*)AtkStage.Instance()->RaptureAtkUnitManager->GetAddonByName("_ActionBar");
         if (addon == null || !addon->IsReady) return;
         var node = addon->GetNodeById(21);
-        if (node != null) node->ToggleVisibility(true);
+        if (node != null) node->ToggleVisibility(visible);
     }
 
     public void Dispose()

@@ -24,6 +24,7 @@ internal static class SoundEngine
     private static readonly WaveFormat MixFormat = WaveFormat.CreateIeeeFloatWaveFormat(44100, 2);
 
     private static readonly object gate = new();
+    private static bool shutDown;
     private static MixingSampleProvider? mixer;
     private static DirectSoundOut? output;
 
@@ -38,10 +39,21 @@ internal static class SoundEngine
     private const long RepeatWindowMs = 50;
     private static readonly Dictionary<string, long> lastPlayed = new(StringComparer.OrdinalIgnoreCase);
 
-    internal static void Initialize(IPluginLog pluginLog) => log = pluginLog;
+    // Bundled sounds live next to the plugin dll; set once at load so callers only name the file
+    private static string baseDir = "";
 
-    internal static string Resolve(string configPath, string defaultRelative, string baseDir) =>
+    internal static void Initialize(IPluginLog pluginLog, string pluginDir)
+    {
+        log     = pluginLog;
+        baseDir = pluginDir;
+    }
+
+    // A user-picked file wins; otherwise the bundled default, relative to the plugin folder
+    internal static string Resolve(string configPath, string defaultRelative) =>
         string.IsNullOrEmpty(configPath) ? Path.Combine(baseDir, defaultRelative) : configPath;
+
+    internal static void PlayConfigured(string configPath, string defaultRelative, float volume) =>
+        Play(Resolve(configPath, defaultRelative), volume);
 
     internal static void Play(string path, float volume)
     {
@@ -78,6 +90,7 @@ internal static class SoundEngine
         DirectSoundOut? old;
         lock (gate)
         {
+            shutDown = true;
             old    = output;
             output = null;
             mixer  = null;
@@ -93,6 +106,8 @@ internal static class SoundEngine
     {
         lock (gate)
         {
+            // A sound queued just before unload must not open a device nobody will close
+            if (shutDown) return;
             if (mixer == null || output == null)
             {
                 mixer  = new MixingSampleProvider(MixFormat) { ReadFully = false };

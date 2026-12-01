@@ -7,7 +7,6 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Hooking;
 using Dalamud.Interface.Textures;
 using Dalamud.Plugin;
@@ -321,7 +320,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
         RefreshPlugins();
 
         var now = Stopwatch.GetTimestamp();
-        if (condition[ConditionFlag.BetweenAreas] || condition[ConditionFlag.BetweenAreas51])
+        if (Common.IsBetweenAreas(condition))
             lastLoadingTs = now;
 
         if (lastDrawTs != 0)

@@ -19,7 +19,6 @@ public sealed class CommendationHandler : IDisposable
 
     private const long PartyPollIntervalMs = 1000;
 
-    public event Action<int, int>? OnCommendation; // commendCount, matchmadePlayers
 
     public CommendationHandler(Configuration configuration, IClientState clientState, IFramework framework, IPartyList partyList)
     {
@@ -61,12 +60,24 @@ public sealed class CommendationHandler : IDisposable
         if (currentPartySize > largestPartySize) largestPartySize = currentPartySize;
     }
 
+    // Bigger fanfare the larger the share of the matchmade party that commended you
+    private void PlayCommendationSound(int count, int matchmadePlayers)
+    {
+        var norm = count / (float)matchmadePlayers;
+        var (path, file, volume) =
+            count == 7     ? (configuration.CommendationAllSevenPath,    "all-seven.mp3",    configuration.CommendationAllSevenVolume) :
+            norm > 2f / 3f ? (configuration.CommendationThreeThirdsPath, "three-thirds.mp3", configuration.CommendationThreeThirdsVolume) :
+            norm > 1f / 3f ? (configuration.CommendationTwoThirdsPath,   "two-thirds.mp3",   configuration.CommendationTwoThirdsVolume) :
+                             (configuration.CommendationOneThirdPath,    "one-third.mp3",    configuration.CommendationOneThirdVolume);
+        SoundEngine.PlayConfigured(path, "Sounds/Congratulations/" + file, volume);
+    }
+
     private void OnTerritoryChanged(uint territory)
     {
         if (!clientState.IsLoggedIn) return;
         var current = GetCommendations();
         if (lastCommendationCount >= 0 && current > lastCommendationCount && configuration.CommendationEnabled)
-            OnCommendation?.Invoke(current - lastCommendationCount, Math.Max(largestPartySize - lastAreaPartySize, 1));
+            PlayCommendationSound(current - lastCommendationCount, Math.Max(largestPartySize - lastAreaPartySize, 1));
         lastCommendationCount = current;
         lastAreaPartySize     = currentPartySize;
         currentPartySize      = Math.Max(partyList.Length, 1);

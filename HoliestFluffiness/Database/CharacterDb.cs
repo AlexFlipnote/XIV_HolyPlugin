@@ -29,8 +29,7 @@ public sealed class CharacterDb : IDisposable
     private readonly SQLiteConnection db;
 
     // SQLiteConnection is not thread-safe and this DB is touched from the draw thread, the framework
-    // thread and the thread pool, so every db.* access is serialized behind this lock. The Changed
-    // event is always raised outside it so subscribers cannot re-enter and deadlock.
+    // thread and the thread pool, so every db.* access is serialized behind this lock.
     private readonly object dbLock = new();
 
     public CharacterDb(string path)
@@ -144,14 +143,11 @@ public sealed class CharacterDb : IDisposable
             fcPointsByFc.Values.Sum(v => v.Points));
     }
 
-    public event Action? Changed;
-
     // Every character-table write goes through here so the cached stats drop in lockstep
     private void RaiseChanged()
     {
         statsCache = null;
         allCache   = null;
-        Changed?.Invoke();
     }
 
     public void Upsert(CharacterRecord record)

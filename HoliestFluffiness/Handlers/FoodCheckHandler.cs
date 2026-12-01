@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using System.Threading.Tasks;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Statuses;
 using Dalamud.Game.Text.SeStringHandling;
@@ -25,7 +24,6 @@ public class FoodCheckHandler : IDisposable
     private readonly IDataManager dataManager;
     private readonly IFramework framework;
     private readonly IPluginLog log;
-    private readonly string assemblyDir;
 
     private delegate nint CountdownTimerDelegate(ulong a1);
     private readonly Hook<CountdownTimerDelegate>? countdownHook;
@@ -43,7 +41,7 @@ public class FoodCheckHandler : IDisposable
     public FoodCheckHandler(
         Configuration config, IPartyList partyList, IObjectTable objectTable,
         IClientState clientState, IChatGui chatGui, IDataManager dataManager,
-        IFramework framework, IGameInteropProvider gameInterop, IPluginLog log, string assemblyDir)
+        IFramework framework, IGameInteropProvider gameInterop, IPluginLog log)
     {
         this.config       = config;
         this.partyList    = partyList;
@@ -53,7 +51,6 @@ public class FoodCheckHandler : IDisposable
         this.dataManager  = dataManager;
         this.framework    = framework;
         this.log          = log;
-        this.assemblyDir  = assemblyDir;
 
         framework.Update += OnFrameworkUpdate;
         clientState.Logout += OnLogout;
@@ -70,8 +67,7 @@ public class FoodCheckHandler : IDisposable
         clientState.Logout -= OnLogout;
         clientState.TerritoryChanged -= OnTerritoryChanged;
         countdownHook?.Dispose();
-        clearCts?.Cancel();
-        clearCts?.Dispose();
+        Common.CancelAndDispose(ref clearCts);
     }
 
     // The countdown pointer belongs to the previous session/zone once these fire; clearing it stops
@@ -238,26 +234,10 @@ public class FoodCheckHandler : IDisposable
 
     private void PlaySound()
     {
-        var path = SoundEngine.Resolve(config.FoodCheckSoundPath, "Sounds/FoodCheck/hungry.mp3", assemblyDir);
-        SoundEngine.Play(path, config.FoodCheckSoundVolume);
+        SoundEngine.PlayConfigured(config.FoodCheckSoundPath, "Sounds/FoodCheck/hungry.mp3", config.FoodCheckSoundVolume);
     }
 
-    private void ScheduleClear(int delayMs)
-    {
-        clearCts?.Cancel();
-        clearCts?.Dispose();
-        var cts = new CancellationTokenSource();
-        clearCts = cts;
-        // Taken now: a second call can dispose cts before this task first runs, and reading
-        // .Token from a disposed source throws instead of cancelling
-        var token = cts.Token;
-        Task.Run(async () =>
-        {
-            try { await Task.Delay(delayMs, token); }
-            catch (OperationCanceledException) { return; }
-            await framework.RunOnFrameworkThread(Invalidate);
-        });
-    }
+    private void ScheduleClear(int delayMs) => Common.RunAfter(framework, ref clearCts, delayMs, Invalidate);
 }
 
 public readonly record struct FoodCheckEntry(string Name, uint EntityId, int HudSlot, int RemainingSeconds);

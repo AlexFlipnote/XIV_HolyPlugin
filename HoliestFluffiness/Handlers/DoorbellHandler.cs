@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 using Dalamud.Game.ClientState.Objects.SubKinds;
+using Dalamud.Game.Text;
+using Dalamud.Game.Text.SeStringHandling;
+using Dalamud.Game.Text.SeStringHandling.Payloads;
 using Dalamud.Plugin.Services;
 
 namespace HoliestFluffiness.Handlers;
@@ -27,9 +29,6 @@ public sealed class DoorbellHandler : IDisposable
     private const long ScanIntervalMs = 250;   // full object-table scan at ~4 Hz, not every frame
     private const long LeaveTimeoutMs = 1000;   // consider a player gone after this long unseen
 
-    public event Action<string, string, uint>? OnEntered;
-    public event Action<string, string, uint>? OnLeft;
-    public event Action<List<(string Name, string World, uint WorldId)>>? OnAlreadyHere;
 
     private readonly Configuration config;
     private bool baselinePending;
@@ -40,9 +39,12 @@ public sealed class DoorbellHandler : IDisposable
         config.DoorbellLeaveChat || config.DoorbellLeaveSound ||
         config.DoorbellAlreadyHereChat || config.DoorbellAlreadyHereSound;
 
-    public DoorbellHandler(Configuration config, IClientState clientState, IObjectTable objectTable, IFramework framework)
+    private readonly IChatGui chatGui;
+
+    public DoorbellHandler(Configuration config, IClientState clientState, IObjectTable objectTable, IFramework framework, IChatGui chatGui)
     {
         this.config        = config;
+        this.chatGui       = chatGui;
         this.clientState   = clientState;
         this.objectTable   = objectTable;
         this.framework     = framework;
@@ -103,7 +105,7 @@ public sealed class DoorbellHandler : IDisposable
 
                 if (baseline) continue;
                 if (nowMs > 2000)
-                    OnEntered?.Invoke(name, world, worldId);
+                    OnEntered(name, worldId);
                 else
                     alreadyHereQueue.Add((name, world, worldId));
             }
@@ -120,16 +122,80 @@ public sealed class DoorbellHandler : IDisposable
         foreach (var id in expired)
         {
             var player = knownPlayers[id];
-            OnLeft?.Invoke(player.Name, player.World, player.WorldId);
+            OnLeft(player.Name, player.WorldId);
             knownPlayers.Remove(id);
         }
 
         if (!alreadyHereFired && alreadyHereQueue.Count > 0 && nowMs > 2000)
         {
             alreadyHereFired = true;
-            OnAlreadyHere?.Invoke(alreadyHereQueue.ToList());
+            OnAlreadyHere(alreadyHereQueue);
             alreadyHereQueue.Clear();
         }
+    }
+
+    // ── Output ─────────────────────────────────────────────────────────────────
+
+    private void OnEntered(string name, uint worldId)
+    {
+        if (config.DoorbellEnterSound)
+            SoundEngine.PlayConfigured(config.DoorbellEnterSoundPath, "Sounds/Doorbell/doorbell.mp3", config.DoorbellEnterSoundVolume);
+        if (config.DoorbellEnterChat)
+            PrintChat(name, worldId, config.DoorbellEnterText);
+    }
+
+    private void OnLeft(string name, uint worldId)
+    {
+        if (config.DoorbellLeaveSound)
+            SoundEngine.PlayConfigured(config.DoorbellLeaveSoundPath, "Sounds/Doorbell/leave.mp3", config.DoorbellLeaveSoundVolume);
+        if (config.DoorbellLeaveChat)
+            PrintChat(name, worldId, config.DoorbellLeaveText);
+    }
+
+    private void OnAlreadyHere(List<(string Name, string World, uint WorldId)> players)
+    {
+        if (config.DoorbellAlreadyHereSound)
+            SoundEngine.PlayConfigured(config.DoorbellAlreadyHereSoundPath, "Sounds/Doorbell/doorbell.mp3", config.DoorbellAlreadyHereSoundVolume);
+        if (config.DoorbellAlreadyHereChat)
+            foreach (var p in players)
+                PrintChat(p.Name, p.WorldId, config.DoorbellAlreadyHereText);
+    }
+
+    // Config UI Test button; which: 0=enter, 1=already-here, 2=leave
+    public void Test(int which)
+    {
+        var (chat, sound, text, soundPath, defaultRel, vol) = which switch
+        {
+            1 => (config.DoorbellAlreadyHereChat, config.DoorbellAlreadyHereSound, config.DoorbellAlreadyHereText,
+                  config.DoorbellAlreadyHereSoundPath, "Sounds/Doorbell/doorbell.mp3", config.DoorbellAlreadyHereSoundVolume),
+            2 => (config.DoorbellLeaveChat, config.DoorbellLeaveSound, config.DoorbellLeaveText,
+                  config.DoorbellLeaveSoundPath, "Sounds/Doorbell/leave.mp3", config.DoorbellLeaveSoundVolume),
+            _ => (config.DoorbellEnterChat, config.DoorbellEnterSound, config.DoorbellEnterText,
+                  config.DoorbellEnterSoundPath, "Sounds/Doorbell/doorbell.mp3", config.DoorbellEnterSoundVolume),
+        };
+
+        if (sound)
+            SoundEngine.PlayConfigured(soundPath, defaultRel, vol);
+        if (chat)
+        {
+            var player  = objectTable[0] as IPlayerCharacter;
+            var name    = player?.Name.TextValue ?? "Firstname Lastname";
+            var worldId = player?.HomeWorld.RowId ?? 0;
+            PrintChat(name, worldId, text);
+        }
+    }
+
+    // Every "<player>" token in the user template becomes a clickable player link
+    private void PrintChat(string name, uint worldId, string template)
+    {
+        var builder = new SeStringBuilder().AddText("[Doorbell] ");
+        var parts = System.Text.RegularExpressions.Regex.Split(template, "<player>", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        for (int i = 0; i < parts.Length; i++)
+        {
+            if (i > 0) builder.Add(new PlayerPayload(name, worldId));
+            if (parts[i].Length > 0) builder.AddText(parts[i]);
+        }
+        chatGui.Print(new XivChatEntry { Message = builder.Build() });
     }
 
     public void Dispose()

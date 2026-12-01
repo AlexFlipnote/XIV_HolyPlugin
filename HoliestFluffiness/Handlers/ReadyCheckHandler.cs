@@ -54,8 +54,7 @@ public class ReadyCheckHandler : IDisposable
     {
         framework.Update -= OnUpdate;
         endHook?.Dispose();
-        clearCts?.Cancel();
-        clearCts?.Dispose();
+        Common.CancelAndDispose(ref clearCts);
     }
 
     // Called by Plugin.cs from its existing InitiateReadyCheck hook
@@ -249,22 +248,7 @@ public class ReadyCheckHandler : IDisposable
         ScheduleClear(1000);
     }
 
-    private void ScheduleClear(int delayMs)
-    {
-        clearCts?.Cancel();
-        clearCts?.Dispose();
-        var cts = new CancellationTokenSource();
-        clearCts = cts;
-        // Taken now: a second call can dispose cts before this task first runs, and reading
-        // .Token from a disposed source throws instead of cancelling
-        var token = cts.Token;
-        Task.Run(async () =>
-        {
-            try { await Task.Delay(delayMs, token); }
-            catch (OperationCanceledException) { return; }
-            await framework.RunOnFrameworkThread(Invalidate);
-        });
-    }
+    private void ScheduleClear(int delayMs) => Common.RunAfter(framework, ref clearCts, delayMs, Invalidate);
 
     public unsafe HUDIndex? GetHUDIndex(ulong contentId, uint entityId)
     {

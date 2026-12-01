@@ -78,17 +78,6 @@ internal static class HousingDistricts
         _   => null,
     };
 
-    // Byte index 1-5 from AgentContentsTimer memory layout
-    internal static string FromAgentIndex(byte index) => index switch
-    {
-        1 => "Mist",
-        2 => "The Lavender Beds",
-        3 => "The Goblet",
-        4 => "Shirogane",
-        5 => "Empyreum",
-        _ => $"District{index}",
-    };
-
     // Fuzzy match from in-game location strings (e.g. "The Lavender Beds (Ward 3)"), and also used to
     // normalize legacy stored districts (pre-fix "Lavender Beds" records lacked the "The" prefix).
     internal static string Normalize(string raw) => raw switch

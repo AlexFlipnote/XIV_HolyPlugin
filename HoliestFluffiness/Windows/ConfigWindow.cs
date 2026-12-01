@@ -191,11 +191,18 @@ public partial class ConfigWindow : Window
         currentDrawSection = savedSection;
     }
 
-    public override void OnClose()
+    // Also called on plugin unload: closing the window is not the only way these must stop, and a bulk
+    // update left running would keep switching characters for a plugin that no longer exists
+    internal void CancelTasks()
     {
         testAllCts?.Cancel();
         accessoryCts?.Cancel();
         bulkUpdateCts?.Cancel();
+    }
+
+    public override void OnClose()
+    {
+        CancelTasks();
         repairHandler.TestPct = null;
         foodCheckHandler?.Invalidate();
     }

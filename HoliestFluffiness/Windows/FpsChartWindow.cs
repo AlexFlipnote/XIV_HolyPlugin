@@ -1,4 +1,3 @@
-using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
@@ -6,7 +5,7 @@ using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
-public sealed class FpsChartWindow : Window, IDisposable
+public sealed class FpsChartWindow : Window
 {
     private readonly ServerInfoHandler handler;
 
@@ -23,7 +22,6 @@ public sealed class FpsChartWindow : Window, IDisposable
         Flags         = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
     }
 
-    public void Dispose() { }
 
     public override void PreDraw() => Common.PushChartWindowTheme();
 

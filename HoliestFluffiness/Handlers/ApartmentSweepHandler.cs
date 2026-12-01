@@ -174,7 +174,6 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     public const string DefaultFoundSound = "Sounds/WardInfo/tada.mp3";
 
     private readonly Configuration config;
-    private readonly string assemblyDir;
     private readonly IDalamudPluginInterface pluginInterface;
     private readonly IGameGui gameGui;
     private readonly IFramework framework;
@@ -237,7 +236,6 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         ITargetManager targetManager, ICondition condition, IDataManager dataManager, PointWalker pointWalker, IPluginLog log)
     {
         this.config          = config;
-        this.assemblyDir     = pluginInterface.AssemblyLocation.DirectoryName!;
         this.pluginInterface = pluginInterface;
         this.gameGui         = gameGui;
         this.framework       = framework;
@@ -392,7 +390,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         if (lastActionAt == DateTime.MinValue)
         {
             // Values are [1 = select ward, 0-based ward index], same as WardInfoHandler.SelectWard.
-            FireIntCallback(addon, 1, CurrentWard - 1);
+            Common.FireIntCallback(addon, 1, CurrentWard - 1);
             lastActionAt = DateTime.UtcNow;
             return;
         }
@@ -471,7 +469,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
                           Vector3.Distance(player.Position, shardCheckPos) < ShardPressDistance;
             if (snug || pressed)
             {
-                StopAutoMove();
+                Common.StopAutoMove();
                 EnterStage(Stage.AethernetTeleport);
                 return;
             }
@@ -604,7 +602,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         // straight lock-on and automove run.
         if (afterArrival == Stage.ApproachShard && GetActiveResidentialAetheryte() != 0)
         {
-            if (path == null) StopAutoMove();
+            if (path == null) Common.StopAutoMove();
             leadIn = null;
             EnterStage(afterArrival);
             return;
@@ -614,7 +612,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         if (done || StageTimedOut(LeadInTimeout))
         {
             if (!done) log.Debug("[HF] ApartmentSweep: {LeadIn:l} lead-in timed out; carrying on.", leadIn.Name);
-            if (path == null) StopAutoMove();
+            if (path == null) Common.StopAutoMove();
             leadIn = null;
             EnterStage(afterArrival);
             return;
@@ -641,7 +639,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
 
         if (Vector3.Distance(player.Position, entrance.Position) < EntranceInteractRange)
         {
-            StopAutoMove();
+            Common.StopAutoMove();
             EnterStage(Stage.InteractEntrance);
             return;
         }
@@ -703,7 +701,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
             if (expectedSection > 0 && now - lastActionAt > SectionRetryDelay)
             {
                 log.Debug("[HF] ApartmentSweep: floor {Floor} request didn't take, re-sending.", expectedSection + 1);
-                FireIntCallback(addon, 1, expectedSection);
+                Common.FireIntCallback(addon, 1, expectedSection);
                 lastActionAt = now;
             }
             return;
@@ -738,7 +736,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         if (section + 1 < sectionCount)
         {
             expectedSection = section + 1;
-            FireIntCallback(addon, 1, expectedSection);
+            Common.FireIntCallback(addon, 1, expectedSection);
             stageStartedAt = now;
             lastActionAt   = now;
             Status         = $"Reading room list (floor {expectedSection + 1})";
@@ -751,8 +749,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         {
             found.Add(new ApartmentVacancy(CurrentWard, CurrentIsSubdivision, buildingFirstVacantRoom, buildingVacant));
             if (config.WardInfoApartmentSound)
-                SoundEngine.Play(SoundEngine.Resolve(config.WardInfoApartmentSoundPath, DefaultFoundSound, assemblyDir),
-                    config.WardInfoApartmentSoundVolume);
+                SoundEngine.PlayConfigured(config.WardInfoApartmentSoundPath, DefaultFoundSound, config.WardInfoApartmentSoundVolume);
             // The room list is deliberately left open so the vacancy can be seen in-game.
             Finish(ApartmentSweepOutcome.Found, BuildingIndex + 1, null);
             return;
@@ -813,7 +810,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
                 }
                 if (HorizontalDistance(player.Position, npc.Position) < WardExitTalkRange)
                 {
-                    StopAutoMove();
+                    Common.StopAutoMove();
                     EnterStage(Stage.TalkWardExit);
                     return;
                 }
@@ -824,7 +821,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         {
             if (++wardExitPathIndex >= path.Length)
             {
-                if (lockedOn) StopAutoMove();
+                if (lockedOn) Common.StopAutoMove();
                 EnterStage(Stage.TalkWardExit);
                 return;
             }
@@ -856,8 +853,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         {
             var index = entries.FindIndex(e => e.Contains(GoToSpecifiedWardText, StringComparison.OrdinalIgnoreCase));
             if (index < 0 || !ReadyForAction(RetryInterval)) return;
-            var value = new AtkValue { Type = AtkValueType.Int, Int = index };
-            menu->FireCallback(1, &value, true);
+            Common.FireIntCallback(menu, index);
             return;
         }
 
@@ -904,8 +900,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         var index = entries.FindIndex(e => e.Contains(entryText, StringComparison.OrdinalIgnoreCase));
         if (index < 0) return;
 
-        var value = new AtkValue { Type = AtkValueType.Int, Int = index };
-        addon->FireCallback(1, &value, true);
+        Common.FireIntCallback(addon, index);
         next();
     }
 
@@ -913,7 +908,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
 
     private void EnterLifestreamTravel()
     {
-        StopAutoMove();
+        Common.StopAutoMove();
         CloseLingeringMenus();
         EnterStage(Stage.LifestreamSettle, $"Travelling to ward {CurrentWard} via the city aetheryte");
     }
@@ -1039,7 +1034,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         pointWalker.Destination = null;
         leadIn = null;
         if (IsLifestreamBusy()) AbortLifestream();
-        StopAutoMove();
+        Common.StopAutoMove();
     }
 
     private void CloseLingeringMenus()
@@ -1051,20 +1046,8 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
 
     // ── Movement / interaction ──────────────────────────────────────────────
 
-    private IGameObject? FindNearest(Vector3 from, Func<IGameObject, bool> predicate, float range = ObjectSearchRange)
-    {
-        IGameObject? best = null;
-        var bestDistSq = range * range;
-        foreach (var obj in objectTable)
-        {
-            if (!obj.IsTargetable || !predicate(obj)) continue;
-            var distSq = Vector3.DistanceSquared(from, obj.Position);
-            if (distSq >= bestDistSq) continue;
-            bestDistSq = distSq;
-            best = obj;
-        }
-        return best;
-    }
+    private IGameObject? FindNearest(Vector3 from, Func<IGameObject, bool> predicate, float range = ObjectSearchRange) =>
+        Common.FindNearest(objectTable, from, range, predicate);
 
     // Target, lock on and start the game's own automove, the same way Lifestream does. The game
     // drops those commands while the character is still held by an event (the room list closing,
@@ -1150,9 +1133,8 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         TargetSystem.Instance()->InteractWithObject((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)target.Address, false);
     }
 
-    private static void StopAutoMove() => Common.ExecuteCommand("/automove off");
 
-    private bool IsBetweenAreas() => condition[ConditionFlag.BetweenAreas] || condition[ConditionFlag.BetweenAreas51];
+    private bool IsBetweenAreas() => Common.IsBetweenAreas(condition);
 
     private HashSet<uint> ShardDataIds
     {
@@ -1177,7 +1159,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     {
         try { pluginInterface.GetIpcSubscriber<object>("Lifestream.Abort").InvokeAction(); }
         catch (Exception ex) { log.Warning(ex, "[HF] ApartmentSweep: Lifestream.Abort failed."); }
-        StopAutoMove();
+        Common.StopAutoMove();
     }
 
     private bool IsLifestreamBusy()
@@ -1207,15 +1189,6 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     {
         var addon = GetAddon(name);
         if (addon != null) addon->Close(true);
-    }
-
-    private static void FireIntCallback(AtkUnitBase* addon, int a, int b)
-    {
-        Span<AtkValue> values = stackalloc AtkValue[2];
-        values[0] = new AtkValue { Type = AtkValueType.Int, Int = a };
-        values[1] = new AtkValue { Type = AtkValueType.Int, Int = b };
-        fixed (AtkValue* ptr = values)
-            addon->FireCallback(2, ptr, true);
     }
 
     private static long? ReadNumber(AtkUnitBase* addon, int index)

@@ -12,7 +12,7 @@ using HoliestFluffiness.Handlers;
 namespace HoliestFluffiness.Windows;
 
 // /hdebug: what is eating the frame, the CPU and the memory. Sampling only runs while this window is open.
-public sealed partial class ProcessMonitorWindow : Window, IDisposable
+public sealed partial class ProcessMonitorWindow : Window
 {
     private readonly Configuration         config;
     private readonly ProcessMonitorHandler handler;
@@ -52,7 +52,6 @@ public sealed partial class ProcessMonitorWindow : Window, IDisposable
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
-    public void Dispose() { }
 
     public override void OnOpen()  => handler.Start();
     public override void OnClose()
@@ -65,10 +64,10 @@ public sealed partial class ProcessMonitorWindow : Window, IDisposable
     {
         Common.PushWindowTheme();
         // Tabs follow the gold accent; the count stays fixed whatever the theme says
-        ImGui.PushStyleColor(ImGuiCol.Tab,         Pick(Theme.ColPrimary, ImGuiCol.Tab));
-        ImGui.PushStyleColor(ImGuiCol.TabHovered,  Pick(Theme.ColGoldMid, ImGuiCol.TabHovered));
-        ImGui.PushStyleColor(ImGuiCol.TabActive,   Pick(Theme.ColGoldSub, ImGuiCol.TabActive));
-        ImGui.PushStyleColor(ImGuiCol.TableRowBgAlt, Pick(new Vector4(1, 1, 1, 0.025f), ImGuiCol.TableRowBgAlt));
+        ImGui.PushStyleColor(ImGuiCol.Tab,         Common.Themed(Theme.ColPrimary, ImGuiCol.Tab));
+        ImGui.PushStyleColor(ImGuiCol.TabHovered,  Common.Themed(Theme.ColGoldMid, ImGuiCol.TabHovered));
+        ImGui.PushStyleColor(ImGuiCol.TabActive,   Common.Themed(Theme.ColGoldSub, ImGuiCol.TabActive));
+        ImGui.PushStyleColor(ImGuiCol.TableRowBgAlt, Common.Themed(new Vector4(1, 1, 1, 0.025f), ImGuiCol.TableRowBgAlt));
     }
 
     public override void PostDraw()
@@ -77,8 +76,6 @@ public sealed partial class ProcessMonitorWindow : Window, IDisposable
         Common.PopWindowTheme();
     }
 
-    private static Vector4 Pick(Vector4 custom, ImGuiCol slot) =>
-        Theme.UseCustom ? custom : ImGui.GetStyle().Colors[(int)slot];
 
     // Scrolling tables fill the space left, but never shrink below a header plus 5 rows; on a short
     // window the window itself scrolls to reach them instead of the table collapsing to nothing.
@@ -454,9 +451,7 @@ public sealed partial class ProcessMonitorWindow : Window, IDisposable
             if (ImGui.TableSetColumnIndex(PCName))
             {
                 var nameCol = p.IsSelf ? Theme.ColGold : p.IsDalamud ? Theme.ColWhiteDim : Theme.ColWhite;
-                ImGui.PushStyleColor(ImGuiCol.Text, nameCol);
-                ImGui.TextUnformatted(p.IsDev ? $"{p.Name} [dev]" : p.Name);
-                ImGui.PopStyleColor();
+                Common.ColoredText(nameCol, p.IsDev ? $"{p.Name} [dev]" : p.Name);
                 hovered |= ImGui.IsItemHovered();
                 if (p.LeakedStacks > 0)
                 {
@@ -680,9 +675,9 @@ public sealed partial class ProcessMonitorWindow : Window, IDisposable
 
         if (!ImGui.BeginChild("##hdbgSrcScroll", Vector2.Zero)) { ImGui.EndChild(); return; }
 
-        ImGui.PushStyleColor(ImGuiCol.Header,        Pick(Theme.ColPrimary, ImGuiCol.Header));
-        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Pick(Theme.ColGoldSub, ImGuiCol.HeaderHovered));
-        ImGui.PushStyleColor(ImGuiCol.HeaderActive,  Pick(Theme.ColGoldMid, ImGuiCol.HeaderActive));
+        ImGui.PushStyleColor(ImGuiCol.Header,        Common.Themed(Theme.ColPrimary, ImGuiCol.Header));
+        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Common.Themed(Theme.ColGoldSub, ImGuiCol.HeaderHovered));
+        ImGui.PushStyleColor(ImGuiCol.HeaderActive,  Common.Themed(Theme.ColGoldMid, ImGuiCol.HeaderActive));
 
         var open = config.HdebugSrcOfficialOpen;
         SourceSection("Official", official, false, ref open,
@@ -761,9 +756,7 @@ public sealed partial class ProcessMonitorWindow : Window, IDisposable
         ImGui.TableSetupColumn("Version", ImGuiTableColumnFlags.WidthStretch, 0.55f);
         ImGui.TableSetupColumn("Status",  ImGuiTableColumnFlags.WidthStretch, 0.55f);
         if (showRepo) ImGui.TableSetupColumn("Repo", ImGuiTableColumnFlags.WidthStretch, 3.2f);
-        Common.PushTableHeader();
-        ImGui.TableHeadersRow();
-        Common.PopTableHeader();
+        Common.TableHeadersRow();
 
         var specs = ImGui.TableGetSortSpecs();
         int col = SCName; var asc = true;
@@ -795,9 +788,7 @@ public sealed partial class ProcessMonitorWindow : Window, IDisposable
 
             ImGui.TableSetColumnIndex(SCName);
             var nameCol = !s.IsLoaded ? Theme.ColWhiteDim : s.IsSelf ? Theme.ColGold : Theme.ColWhite;
-            ImGui.PushStyleColor(ImGuiCol.Text, nameCol);
-            ImGui.TextUnformatted(s.Name);
-            ImGui.PopStyleColor();
+            Common.ColoredText(nameCol, s.Name);
             if (ImGui.IsItemHovered() && s.Name != s.InternalName) ImGui.SetTooltip(s.InternalName);
             SourceTags(s);
 
@@ -907,9 +898,7 @@ public sealed partial class ProcessMonitorWindow : Window, IDisposable
         ImGui.TableSetupColumn("Version",   ImGuiTableColumnFlags.WidthStretch, 0.55f);
         ImGui.TableSetupColumn("Installed", ImGuiTableColumnFlags.WidthStretch, 0.6f);
         ImGui.TableSetupColumn("Repo",      ImGuiTableColumnFlags.WidthStretch, 3.2f);
-        Common.PushTableHeader();
-        ImGui.TableHeadersRow();
-        Common.PopTableHeader();
+        Common.TableHeadersRow();
 
         var specs = ImGui.TableGetSortSpecs();
         int col = 0; var asc = true;
@@ -976,9 +965,7 @@ public sealed partial class ProcessMonitorWindow : Window, IDisposable
         if (!ImGui.BeginTable("##srcTblUnused", 2, SourceTableFlags)) return;
         ImGui.TableSetupColumn("Repo",   ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.DefaultSort, 6f);
         ImGui.TableSetupColumn("Status", ImGuiTableColumnFlags.WidthStretch, 0.55f);
-        Common.PushTableHeader();
-        ImGui.TableHeadersRow();
-        Common.PopTableHeader();
+        Common.TableHeadersRow();
 
         var specs = ImGui.TableGetSortSpecs();
         int col = 0; var asc = true;
@@ -1120,9 +1107,7 @@ public sealed partial class ProcessMonitorWindow : Window, IDisposable
         ImGui.TableSetupColumn("CPU%",     ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.DefaultSort | ImGuiTableColumnFlags.PreferSortDescending, 0.7f);
         ImGui.TableSetupColumn("CPU time", ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.PreferSortDescending, 0.9f);
 
-        Common.PushTableHeader();
-        ImGui.TableHeadersRow();
-        Common.PopTableHeader();
+        Common.TableHeadersRow();
 
         var specs = ImGui.TableGetSortSpecs();
         int col = TCCpu; var asc = false;
@@ -1230,12 +1215,10 @@ public sealed partial class ProcessMonitorWindow : Window, IDisposable
         ImGui.TableSetupColumn("Plugins",       ImGuiTableColumnFlags.WidthStretch, 0.7f);
         ImGui.TableSetupColumn("Game / other",  ImGuiTableColumnFlags.WidthStretch, 0.8f);
         ImGui.TableSetupColumn("Biggest cause", ImGuiTableColumnFlags.WidthStretch, 2.4f);
-        Common.PushTableHeader();
-        ImGui.TableHeadersRow();
-        Common.PopTableHeader();
+        Common.TableHeadersRow();
 
-        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Pick(Theme.ColGoldSub, ImGuiCol.HeaderHovered));
-        ImGui.PushStyleColor(ImGuiCol.HeaderActive,  Pick(Theme.ColGoldMid, ImGuiCol.HeaderActive));
+        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Common.Themed(Theme.ColGoldSub, ImGuiCol.HeaderHovered));
+        ImGui.PushStyleColor(ImGuiCol.HeaderActive,  Common.Themed(Theme.ColGoldMid, ImGuiCol.HeaderActive));
         for (var i = 0; i < spikes.Count; i++)
         {
             var sp = spikes[i];
@@ -1306,9 +1289,7 @@ public sealed partial class ProcessMonitorWindow : Window, IDisposable
         ImGui.TableSetupColumn("CPU%",     ImGuiTableColumnFlags.WidthStretch, 0.6f);
         ImGui.TableSetupColumn("Company",  ImGuiTableColumnFlags.WidthStretch, 1.4f);
         ImGui.TableSetupColumn("File",     ImGuiTableColumnFlags.WidthStretch, 1.4f);
-        Common.PushTableHeader();
-        ImGui.TableHeadersRow();
-        Common.PopTableHeader();
+        Common.TableHeadersRow();
 
         // Things worth suspecting first, then whatever burns the most CPU
         foreach (var mod in mods.OrderBy(m => KindRank(m.Category)).ThenByDescending(m => m.CpuPct).ThenBy(m => m.Label))
@@ -1397,9 +1378,7 @@ public sealed partial class ProcessMonitorWindow : Window, IDisposable
         ImGui.TableSetupColumn("State",  ImGuiTableColumnFlags.WidthStretch, 0.9f);
         ImGui.TableSetupColumn("Down/s", ImGuiTableColumnFlags.WidthStretch, 0.8f);
         ImGui.TableSetupColumn("Up/s",   ImGuiTableColumnFlags.WidthStretch, 0.8f);
-        Common.PushTableHeader();
-        ImGui.TableHeadersRow();
-        Common.PopTableHeader();
+        Common.TableHeadersRow();
 
         foreach (var c in net.Conns.OrderBy(c => c.Hint.StartsWith("Game", StringComparison.Ordinal) ? 0 : 1)
                                    .ThenBy(c => c.State == "Established" ? 0 : 1)

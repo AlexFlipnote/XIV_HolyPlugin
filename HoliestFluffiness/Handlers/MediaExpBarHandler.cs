@@ -143,8 +143,8 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
     private bool TryDrawOverlay()
     {
         if (!overriding || timeNode == null || Song is not { } song) return false;
-        var addon = (AtkUnitBase*)gameGui.GetAddonByName(AddonName).Address;
-        if (addon == null || !Common.IsAddonVisible(addon)) return false;
+        var addon = Common.GetVisibleAddon(gameGui, AddonName);
+        if (addon == null) return false;
 
         var scale    = addon->Scale;
         var viewport = ImGui.GetMainViewport().Pos;

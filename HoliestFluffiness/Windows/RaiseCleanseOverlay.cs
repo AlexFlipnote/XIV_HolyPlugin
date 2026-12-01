@@ -8,7 +8,6 @@ using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
-using FFXIVClientStructs.FFXIV.Component.GUI;
 using CsBattleChara = FFXIVClientStructs.FFXIV.Client.Game.Character.BattleChara;
 
 namespace HoliestFluffiness.Windows;
@@ -189,13 +188,7 @@ public class RaiseCleanseOverlay : HfOverlayWindow
     private static unsafe void DrawMember(ImDrawListPtr drawList, AddonPartyList* party, int idx, Vector4 color, string label,
         float progress = 1f, bool pulse = false)
     {
-        var glow = (AtkResNode*)party->PartyMembers[idx].TargetGlow;
-        if (glow == null) return;
-
-        // Same row rect as FoodCheckOverlay
-        var scale = party->Scale;
-        var min   = Common.GetNodePosition(glow) + new Vector2(5, 5) * scale + ImGui.GetMainViewport().Pos;
-        var max   = min + (new Vector2(glow->Width, glow->Height) - new Vector2(8, 10)) * scale;
-        Common.DrawHighlightRect(drawList, min, max, 10f * scale, color, label, pulse, scale, progress);
+        if (!Common.TryGetPartyRowRect(party, idx, out var min, out var max, out var rounding, out var scale)) return;
+        Common.DrawHighlightRect(drawList, min, max, rounding, color, label, pulse, scale, progress);
     }
 }

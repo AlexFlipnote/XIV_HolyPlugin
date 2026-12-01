@@ -100,10 +100,7 @@ public sealed class HousingLotteryHandler : IDisposable
 
     private void OnResultYesClicked(AddonEventType type, AddonEventData data)
     {
-        if (objectTable[0] is not IPlayerCharacter player) return;
-        var world = Common.WorldName(player);
-        if (string.IsNullOrEmpty(world)) return;
-        var charKey = $"{player.Name.TextValue}@{world}";
+        if (!TryGetCharKey(out var charKey)) return;
 
         var bids = characterDb.GetBidsByCharacter(charKey);
         foreach (var bid in bids)
@@ -154,11 +151,7 @@ public sealed class HousingLotteryHandler : IDisposable
 
     private void ProcessEntry(string status, string location, string bidNumStr, string bidTypeStr)
     {
-        if (objectTable[0] is not IPlayerCharacter player) return;
-
-        var world = Common.WorldName(player);
-        if (string.IsNullOrEmpty(world)) return;
-        var charKey = $"{player.Name.TextValue}@{world}";
+        if (!TryGetCharKey(out var charKey)) return;
 
         var locMatch    = LocationRx.Match(location);
         var bidNumMatch = BidNumRx.Match(bidNumStr);
@@ -178,7 +171,7 @@ public sealed class HousingLotteryHandler : IDisposable
         if (isOver)
         {
             var match = characterDb.GetBidsByCharacter(charKey)
-                .Find(b => HousingDistricts.Normalize(b.District) == district && b.Ward == ward && b.Plot == plot && b.BidNumber == bidNum);
+                .Find(b => IsSameBid(b, district, ward, plot, bidNum));
             if (match != null)
             {
                 characterDb.DeleteBid(match.Id);
@@ -189,7 +182,7 @@ public sealed class HousingLotteryHandler : IDisposable
         }
 
         bool exists = characterDb.GetBidsByCharacter(charKey)
-            .Exists(b => HousingDistricts.Normalize(b.District) == district && b.Ward == ward && b.Plot == plot && b.BidNumber == bidNum);
+            .Exists(b => IsSameBid(b, district, ward, plot, bidNum));
         if (exists) return;
 
         var bType = bidTypeStr.Contains("Free Company", StringComparison.OrdinalIgnoreCase)
@@ -209,6 +202,19 @@ public sealed class HousingLotteryHandler : IDisposable
         log.Debug("[HousingLottery] Added bid for {Key}: {D} W{W} P{P} #{N}", charKey, district, ward, plot, bidNum);
     }
 
+    // The local character's key, or false while the home world can't be resolved yet: bids are
+    // never stored under a half key like "Name@"
+    private bool TryGetCharKey(out string charKey)
+    {
+        charKey = "";
+        if (objectTable[0] is not IPlayerCharacter player || string.IsNullOrEmpty(Common.WorldName(player))) return false;
+        charKey = Common.CharacterKey(player);
+        return true;
+    }
+
+    private static bool IsSameBid(HousingBidRecord b, string district, int ward, int plot, int bidNum) =>
+        HousingDistricts.Normalize(b.District) == district && b.Ward == ward && b.Plot == plot && b.BidNumber == bidNum;
+
     private void OnChatMessage(IHandleableChatMessage message)
     {
         var text = message.Message.ToString();
@@ -216,10 +222,7 @@ public sealed class HousingLotteryHandler : IDisposable
         // TEMP: find which chat types lottery lines use, so non-matching types can skip ToString entirely
         log.Info("[HousingLottery] lottery chat line, type {Type} ({Raw}): {Text}", message.LogKind, (int)message.LogKind, text);
 
-        if (objectTable[0] is not IPlayerCharacter player) return;
-        var world = Common.WorldName(player);
-        if (string.IsNullOrEmpty(world)) return;
-        var charKey = $"{player.Name.TextValue}@{world}";
+        if (!TryGetCharKey(out var charKey)) return;
 
         // Captured immediately when the player places the bid
         var sub = SubmitRx.Match(text);
@@ -231,7 +234,7 @@ public sealed class HousingLotteryHandler : IDisposable
             int bidNum   = int.Parse(sub.Groups[4].Value);
 
             bool exists = characterDb.GetBidsByCharacter(charKey)
-                .Exists(b => HousingDistricts.Normalize(b.District) == district && b.Ward == ward && b.Plot == plot && b.BidNumber == bidNum);
+                .Exists(b => IsSameBid(b, district, ward, plot, bidNum));
             if (!exists)
             {
                 characterDb.AddBid(new HousingBidRecord

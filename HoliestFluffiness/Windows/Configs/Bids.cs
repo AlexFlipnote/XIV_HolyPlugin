@@ -59,7 +59,7 @@ public partial class ConfigWindow
                 t =>
                 {
                     if (t.Char == null) return;
-                    ImGui.TextUnformatted(t.Char.Slot > 0 ? $"{t.Char.World}/{t.Char.Slot}" : t.Char.World);
+                    ImGui.TextUnformatted(t.Char.WorldSlot);
                 }),
             new("Location", 3, ImGuiTableColumnFlags.WidthStretch, 0,
                 t => t.Bid.District,

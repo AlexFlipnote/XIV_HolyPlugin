@@ -69,7 +69,7 @@ public partial class ConfigWindow
                 r => DrawCharacterNameCell(r.Rec, lifestreamOn, currentKey)),
             new("World", uid++, ImGuiTableColumnFlags.DefaultSort, 0,
                 r => r.Rec.World,
-                r => ImGui.TextUnformatted(r.Rec.Slot > 0 ? $"{r.Rec.World}/{r.Rec.Slot}" : r.Rec.World)),
+                r => ImGui.TextUnformatted(r.Rec.WorldSlot)),
             new("DC", uid++, ImGuiTableColumnFlags.None, 0,
                 r => r.Rec.DataCenter,
                 r => ImGui.TextUnformatted(r.Rec.DataCenter)),

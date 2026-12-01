@@ -52,7 +52,7 @@ public class NotesHandler : IDisposable
     public event Action<List<NoteRecord>, int?>? RequestUpdateDutyPreview;
 
     public bool IsInDuty =>
-        condition[ConditionFlag.BoundByDuty] || condition[ConditionFlag.BoundByDuty56] || condition[ConditionFlag.BoundByDuty95];
+        Common.IsBoundByDuty(condition);
 
     public int? CurrentDutyId
     {

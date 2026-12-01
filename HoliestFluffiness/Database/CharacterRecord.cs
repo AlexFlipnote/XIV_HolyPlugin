@@ -48,6 +48,9 @@ public class CharacterRecord
     [Column("slot")]
     public int Slot { get; set; }
 
+    // "World/Slot" once the character select slot is known, else just the world. Not a column.
+    [Ignore] public string WorldSlot => Slot > 0 ? $"{World}/{Slot}" : World;
+
     [Column("inventory")]
     public string? Inventory { get; set; }
 }
