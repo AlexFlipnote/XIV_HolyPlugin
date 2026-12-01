@@ -213,6 +213,8 @@ public sealed class HousingLotteryHandler : IDisposable
     {
         var text = message.Message.ToString();
         if (!text.Contains("lottery", StringComparison.OrdinalIgnoreCase)) return;
+        // TEMP: find which chat types lottery lines use, so non-matching types can skip ToString entirely
+        log.Info("[HousingLottery] lottery chat line, type {Type} ({Raw}): {Text}", message.LogKind, (int)message.LogKind, text);
 
         if (objectTable[0] is not IPlayerCharacter player) return;
         var world = Common.WorldName(player);
