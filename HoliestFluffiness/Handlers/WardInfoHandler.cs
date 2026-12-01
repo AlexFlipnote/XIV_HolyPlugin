@@ -10,6 +10,7 @@ using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
+using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace HoliestFluffiness.Handlers;
@@ -130,9 +131,10 @@ public sealed unsafe class WardInfoHandler : IDisposable
         this.condition     = condition;
         this.clientState   = clientState;
 
-        wardInfoHook = Common.TryCreateHookFromSignature<HandleHousingWardInfoDelegate>(
-            Sigs.HousingWardInfoHandler, OnHousingWardInfo, gameInterop, log,
-            "[HF] WardInfo: HousingWardInfoHandler sig failed; ward capture disabled.");
+        // AgentHousingPortal::ReadPacket(this, packet); ClientStructs resolves it, so no sig of our own
+        wardInfoHook = Common.TryCreateHook<HandleHousingWardInfoDelegate>(
+            (nint)AgentHousingPortal.MemberFunctionPointers.ReadPacket, OnHousingWardInfo, gameInterop, log,
+            "[HF] WardInfo: AgentHousingPortal.ReadPacket hook failed; ward capture disabled.");
 
         framework.Update  += OnUpdate;
         clientState.Login  += OnLogin;
