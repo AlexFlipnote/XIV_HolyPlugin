@@ -22,6 +22,15 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
     private const uint   ButtonNodeId = 0x48460003;
     private const uint   VolumeNodeId = 0x48460006;
     private const uint   LastNodeId   = VolumeNodeId;
+    // The volume track is a small copy of the experience bar, from the back: the empty groove, the fill, the frame
+    private const uint   VolumePartNodeId = 0x48460010;
+    private const int    TrackBack = 0, TrackFill = 1, TrackBorder = 2, VolumePartCount = 3;
+    // Added to the fill's colour while the track is hovered or held
+    private const short  FillHoverAdd = 40;
+    // The bar's textures have a see-through edge this wide at both ends, so the groove visibly runs from this far in to the
+    // track's end, and the nodes run this far past where the groove and gold should visibly stop. Measured from
+    // screenshots: 5 to 6 units at either end.
+    private const float  TipPad       = 6f;
     private const int    MaxHidden   = 8;
     // Space between neighbouring items in a row
     private const float  ItemGap     = 12f;
@@ -49,9 +58,6 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
     // this wide VolumeGap after it
     private const float  VolumeWidth       = 80f;
     private const float  VolumeGap         = 6f;
-    private const float  VolumeTrackHeight = 2f;
-    // Half-width and half-height of the diamond handle
-    private static readonly Vector2 VolumeHandle = new(4f, 5f);
     // How far past either end of the track a press still counts as grabbing it
     private const float  VolumeGrabSlack   = 4f;
     private const float  VolumeWheelStep   = 0.05f;
@@ -107,6 +113,12 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
     private string   lastVolumeText = "";
     private DateTime volumeShownUntil;
 
+    // Set by the overlay, used by the next addon update to light up the fill
+    private bool       volumeHovered;
+
+    // The volume track's nodes, in VolumePart order; they draw with the experience bar's own parts
+    private readonly nint[] volumeParts = new nint[VolumePartCount];
+
     public MediaExpBarHandler(Configuration config, MediaHandler media, IAddonLifecycle addonLifecycle, IGameGui gameGui)
     {
         this.config         = config;
@@ -128,6 +140,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         if (TryDrawOverlay()) return;
         scrubbing      = false;
         volumeDragging = false;
+        volumeHovered  = false;
         hoveredButton  = -1;
     }
 
@@ -199,18 +212,25 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
             var valueRes = &volumeNode->AtkResNode;
             volumeMin  = Common.GetNodePosition(valueRes) + viewport;
             trackStart = new Vector2(volumeMin.X + (valueRes->Width + VolumeGap) * scale, volumeMin.Y + valueRes->Height * scale / 2f);
-            volumeMax  = new Vector2(trackStart.X + (VolumeWidth + VolumeHandle.X) * scale, volumeMin.Y + valueRes->Height * scale);
+            volumeMax  = new Vector2(trackStart.X + VolumeWidth * scale, volumeMin.Y + valueRes->Height * scale);
             min = Vector2.Min(min, volumeMin);
             max = Vector2.Max(max, volumeMax);
         }
         if (max.X - min.X < 1 || max.Y - min.Y < 1) return false;
+
+        // ImGui draws over the game, so a game window covering the bar would lose its clicks to us; the overlay stops
+        // taking input while one is under the mouse. A drag already under way keeps going.
+        var mouse   = ImGui.GetMousePos();
+        var blocked = !scrubbing && !volumeDragging &&
+                      mouse.X >= min.X && mouse.Y >= min.Y && mouse.X < max.X && mouse.Y < max.Y &&
+                      Common.IsGameUiOver(mouse, mouse + Vector2.One, addon);
 
         ImGui.SetNextWindowPos(min);
         ImGui.SetNextWindowSize(max - min);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding,    Vector2.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize,    Vector2.One);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
-        if (ImGui.Begin("##HFMediaExpBarClick", ClickAreaFlags))
+        if (ImGui.Begin("##HFMediaExpBarClick", blocked ? ClickAreaFlags | ImGuiWindowFlags.NoInputs : ClickAreaFlags))
         {
             if (canSeek) DrawSeekArea(song, seekMin, seekMax);
             else scrubbing = false;
@@ -224,7 +244,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
             }
 
             if (showVolume) DrawVolume(song, volumeMin, volumeMax, trackStart, scale);
-            else volumeDragging = false;
+            else volumeDragging = volumeHovered = false;
 
             for (var i = 0; clickAction != null && i < textRects.Length; i++)
                 if (textShown[i] && HitArea(TextIds[i], textRects[i].Min, textRects[i].Max, out _)) clickAction();
@@ -261,7 +281,8 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
     }
 
     // Drag along the track to set the volume, or scroll anywhere over the percentage or the track.
-    // A drag sends each whole percent as it passes, so the music follows the knob.
+    // A drag sends each whole percent as it passes, so the music follows the pointer. The track itself is
+    // game nodes laid out by the addon update, so game windows cover it like the rest of the bar.
     private void DrawVolume(MediaSnapshot song, Vector2 min, Vector2 max, Vector2 trackStart, float scale)
     {
         var trackWidth = VolumeWidth * scale;
@@ -277,7 +298,9 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         }
         if (ImGui.IsItemActive() && volumeGrabbed)
         {
-            var target = Math.Clamp((ImGui.GetMousePos().X - trackStart.X) / trackWidth, 0f, 1f);
+            // Over the groove's visible span, which starts past its see-through left edge
+            var visibleStart = trackStart.X + TipPad * scale;
+            var target = Math.Clamp((ImGui.GetMousePos().X - visibleStart) / ((VolumeWidth - TipPad) * scale), 0f, 1f);
             if (!volumeDragging || MathF.Round(target * 100) != MathF.Round(volumeTarget * 100))
                 media.SetVolume(target);
             volumeDragging = true;
@@ -296,36 +319,8 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
             shown            = volumeTarget;
             media.SetVolume(volumeTarget);
         }
-
-        // Like the game's settings sliders, with a gold handle while hovered or held. Outlined dark and pixel-snapped so it
-        // stays sharp over any scenery.
-        var dl     = ImGui.GetWindowDrawList();
-        var half   = VolumeTrackHeight * scale / 2f;
-        var border = MathF.Round(Math.Max(1f, scale));
-        var a      = Vector2.Round(new Vector2(trackStart.X, trackStart.Y - half));
-        var b      = Vector2.Round(new Vector2(trackStart.X + trackWidth, trackStart.Y + half));
-        var knobX  = MathF.Round(a.X + (b.X - a.X) * shown);
-        var edge   = Rgb(0f, 0f, 0f, 0.8f);
-
-        dl.AddRectFilled(a - new Vector2(border), b + new Vector2(border), edge);
-        dl.AddRectFilled(a, b, Rgb(0.42f, 0.42f, 0.42f));
-        if (knobX > a.X) dl.AddRectFilled(a, new Vector2(knobX, b.Y), Rgb(0.85f, 0.85f, 0.85f));
-
-        // Corners listed clockwise, which ImGui needs to anti-alias a filled shape cleanly
-        var size  = VolumeHandle * scale;
-        var mid   = new Vector2(knobX, MathF.Round(trackStart.Y));
-        var top   = mid - new Vector2(0, size.Y);
-        var right = mid + new Vector2(size.X, 0);
-        var low   = mid + new Vector2(0, size.Y);
-        var left  = mid - new Vector2(size.X, 0);
-        dl.AddQuadFilled(top + new Vector2(0, -border), right + new Vector2(border, 0), low + new Vector2(0, border), left - new Vector2(border, 0), edge);
-        dl.AddQuadFilled(top, right, low, left, hovered || volumeDragging ? Rgb(Theme.ColGold) : Rgb(1f, 1f, 1f));
+        volumeHovered = hovered;
     }
-
-    private static uint Rgb(float r, float g, float b, float a = 1f) =>
-        ImGui.ColorConvertFloat4ToU32(new Vector4(r, g, b, a));
-
-    private static uint Rgb(Vector4 color) => ImGui.ColorConvertFloat4ToU32(color);
 
     // While dragging, and briefly after a drag or scroll, the target instead of the last reading
     private float? ShownVolume(MediaSnapshot song) =>
@@ -377,7 +372,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         UpdateGauge(gauge, preview ?? song.Progress);
         UpdateMoon(addon, gaugePos.X + gaugeNode->AtkResNode.Width);
 
-        if (labelNode == null) CreateNodes(addon, template);
+        if (labelNode == null) CreateNodes(addon, template, gauge);
 
         // The gauge component is much taller than the thin bar it draws, so measure the bar itself and
         // mirror the job line: the top row sits as far above the bar as the job line sits below it
@@ -433,6 +428,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         Place(&labelNode->AtkResNode,  shown[SongItem],   xs[SongItem],   RowY(SongItem),   widths[SongItem], height);
         Place(&timeNode->AtkResNode,   shown[TimeItem],   xs[TimeItem],   RowY(TimeItem),   widths[TimeItem], height);
         Place(&volumeNode->AtkResNode, shown[VolumeItem], xs[VolumeItem], RowY(VolumeItem), volumeNode->AtkResNode.Width, height);
+        PlaceVolumeTrack(addon, gauge, shown[VolumeItem],xs[VolumeItem], RowY(VolumeItem), height, volume ?? 0f);
         PlaceButtons(template, shown[ControlsItem], xs[ControlsItem], RowY(ControlsItem), height);
     }
 
@@ -530,8 +526,89 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
 
     private AtkResNode* ButtonNode(int i) => &((AtkTextNode*)buttonNodes[i])->AtkResNode;
 
-    // The number box, the gap, the track and the half of the handle that overhangs its end
-    private float VolumeItemWidth() => volumeNode->AtkResNode.Width + VolumeGap + VolumeWidth + VolumeHandle.X;
+    private AtkResNode* VolumePart(int i) => (AtkResNode*)volumeParts[i];
+
+    // The experience bar's groove, fill and frame, in VolumePart order; any can be missing
+    private static AtkResNode* VolumeSource(AtkComponentGaugeBar* gauge, int part) => part switch
+    {
+        TrackBack => (AtkResNode*)gauge->BackdropImageNode,
+        TrackFill => (AtkResNode*)gauge->PrimaryFill.MainFillNode,
+        _         => (AtkResNode*)gauge->BorderNineGridNode,
+    };
+
+    private static float MinNineGridWidth(AtkResNode* node) =>
+        node->Type == NodeType.NineGrid
+            ? ((AtkNineGridNode*)node)->LeftOffset + ((AtkNineGridNode*)node)->RightOffset + 1f
+            : 0f;
+
+    // A short copy of the experience bar from just past the percentage: the groove and frame lose the same width so their
+    // ends look the same, and the visible gold of the fill covers the volume's share of the groove, so it ends under the
+    // pointer and reaches the end at full. Every part keeps its height and its offset from the groove, centred on the row.
+    // The fill lights up while the track is hovered or held.
+    private void PlaceVolumeTrack(AtkUnitBase* addon, AtkComponentGaugeBar* gauge, bool shown, float valueX, float y,
+        ushort height, float level)
+    {
+        var reference = VolumeSource(gauge, TrackBack);
+        if (reference == null) reference = VolumeSource(gauge, TrackBorder);
+        if (reference == null) shown = false;
+
+        var refPos = reference == null ? Vector2.Zero : PositionInRoot(addon, reference);
+        var x      = MathF.Round(valueX + volumeNode->AtkResNode.Width + VolumeGap);
+        var midY   = MathF.Round(y + height / 2f);
+        var shrink = reference == null ? 0f : reference->Width - VolumeWidth;
+        var barMid = refPos.Y + (reference == null ? 0f : reference->Height / 2f);
+        level      = Math.Clamp(level, 0f, 1f);
+
+        for (var i = 0; i < VolumePartCount; i++)
+        {
+            if (volumeParts[i] == 0) continue;
+            var node   = VolumePart(i);
+            var source = VolumeSource(gauge, i);
+            if (!shown || source == null || !source->IsVisible())
+            {
+                node->ToggleVisibility(false);
+                continue;
+            }
+
+            var pos    = PositionInRoot(addon, source);
+            var left   = x + pos.X - refPos.X;
+            var width  = source->Width - shrink + TipPad;
+            var scaleX = source->ScaleX;
+            if (i == TrackFill)
+            {
+                // The gold runs from where the groove visibly starts to the volume's point along it
+                var gold    = (VolumeWidth - TipPad) * level;
+                var minimum = MinNineGridWidth(source);
+                width  = gold > 0f ? TipPad + gold + TipPad : 0f;
+                scaleX = 1f;
+                // A nine-grid narrower than its two end caps draws nothing, so a low volume keeps the caps' width and is
+                // squeezed sideways, shifted so its see-through left edge still ends where the groove starts
+                if (width > 0f && width < minimum && minimum > 2 * TipPad)
+                {
+                    scaleX = gold / (minimum - 2 * TipPad);
+                    width  = minimum;
+                    left  += TipPad * (1f - scaleX);
+                }
+            }
+            node->ToggleVisibility(width >= 1f);
+            node->SetPositionFloat(left, MathF.Round(midY + pos.Y - barMid));
+            node->SetWidth((ushort)MathF.Round(width));
+            node->SetHeight(source->Height);
+            node->SetScale(scaleX, source->ScaleY);
+            node->Color = source->Color;
+
+            var lift = i == TrackFill && (volumeHovered || volumeDragging) ? FillHoverAdd : (short)0;
+            node->AddRed        = (short)(source->AddRed   + lift);
+            node->AddGreen      = (short)(source->AddGreen + lift);
+            node->AddBlue       = (short)(source->AddBlue  + lift);
+            node->MultiplyRed   = source->MultiplyRed;
+            node->MultiplyGreen = source->MultiplyGreen;
+            node->MultiplyBlue  = source->MultiplyBlue;
+        }
+    }
+
+    // The number box, the gap and the track
+    private float VolumeItemWidth() => volumeNode->AtkResNode.Width + VolumeGap + VolumeWidth;
 
     private float ControlsWidth() =>
         ButtonNode(0)->Width + ButtonNode(1)->Width + ButtonNode(2)->Width + ButtonSpacing * 2;
@@ -645,7 +722,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         for (var i = 0; i < addon->UldManager.NodeListCount; i++)
         {
             var node = addon->UldManager.NodeList[i];
-            if (node == null || node->Type != NodeType.Image) continue;
+            if (node == null || node->Type != NodeType.Image || IsVolumePart(node)) continue;
             if (node->Width is < MoonMinSize or > MoonMaxSize || node->Height is < MoonMinSize or > MoonMaxSize) continue;
             var x = PositionInRoot(addon, node).X;
             if (x + node->Width <= gaugeRight || (best != null && x <= bestX)) continue;
@@ -681,6 +758,8 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         if (volumeNode      != null) volumeNode->AtkResNode.ToggleVisibility(false);
         foreach (var button in buttonNodes)
             if (button != 0) ((AtkResNode*)button)->ToggleVisibility(false);
+        foreach (var part in volumeParts)
+            if (part != 0) ((AtkResNode*)part)->ToggleVisibility(false);
         RequestRefresh(addon);
     }
 
@@ -802,7 +881,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
     private static bool IsAbove(AtkUnitBase* addon, AtkResNode* node, float gaugeMid) =>
         PositionInRoot(addon, node).Y + node->Height / 2f < gaugeMid;
 
-    private void CreateNodes(AtkUnitBase* addon, AtkTextNode* template)
+    private void CreateNodes(AtkUnitBase* addon, AtkTextNode* template, AtkComponentGaugeBar* gauge)
     {
         labelNode = CreateTextNode(addon, template, LabelNodeId, AlignmentType.Left);
         timeNode  = CreateTextNode(addon, template, TimeNodeId,  AlignmentType.Left);
@@ -810,6 +889,10 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
             buttonNodes[i] = (nint)CreateTextNode(addon, template, ButtonNodeId + (uint)i,
                 Buttons[i] == MediaAction.TogglePlayPause ? AlignmentType.Center : AlignmentType.Left);
         volumeNode = CreateTextNode(addon, template, VolumeNodeId, AlignmentType.Right);
+
+        // Later siblings draw on top, so the parts go in back to front
+        for (var i = 0; i < VolumePartCount; i++)
+            volumeParts[i] = (nint)CloneBarPart(addon, VolumeSource(gauge, i), VolumePartNodeId + (uint)i);
         addon->UldManager.UpdateDrawNodeList();
         lastLabel = lastTime = lastVolumeText = "";
         lastVolumePercent = -1;
@@ -833,49 +916,113 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         node->LineSpacing          = template->LineSpacing;
         node->AlignmentFontType    = template->AlignmentFontType;
         node->AlignmentType        = alignment;
+        AppendToRoot(addon, &node->AtkResNode);
+        return node;
+    }
 
-        // Append as the last sibling under the root so the game's own node order is untouched
+    // A copy of one of the experience bar's image or nine-grid nodes, drawing with the same parts. The parts belong to the
+    // gauge and outlive our nodes; size, place and colour are set by each update.
+    private static AtkResNode* CloneBarPart(AtkUnitBase* addon, AtkResNode* source, uint id)
+    {
+        if (source == null) return null;
+        AtkResNode* res;
+        if (source->Type == NodeType.Image)
+        {
+            var from = (AtkImageNode*)source;
+            var node = IMemorySpace.GetUISpace()->Create<AtkImageNode>();
+            node->PartsList = from->PartsList;
+            node->PartId    = from->PartId;
+            node->WrapMode  = from->WrapMode;
+            node->Flags     = from->Flags;
+            res = &node->AtkResNode;
+        }
+        else if (source->Type == NodeType.NineGrid)
+        {
+            var from = (AtkNineGridNode*)source;
+            var node = IMemorySpace.GetUISpace()->Create<AtkNineGridNode>();
+            node->PartsList           = from->PartsList;
+            node->PartId              = from->PartId;
+            node->TopOffset           = from->TopOffset;
+            node->BottomOffset        = from->BottomOffset;
+            node->LeftOffset          = from->LeftOffset;
+            node->RightOffset         = from->RightOffset;
+            node->BlendMode           = from->BlendMode;
+            node->PartsTypeRenderType = from->PartsTypeRenderType;
+            res = &node->AtkResNode;
+        }
+        else
+        {
+            return null;
+        }
+
+        res->Type      = source->Type;
+        res->NodeId    = id;
+        res->NodeFlags = NodeFlags.AnchorLeft | NodeFlags.AnchorTop | NodeFlags.Enabled;
+        AppendToRoot(addon, res);
+        return res;
+    }
+
+    // Append as the last sibling under the root so the game's own node order is untouched
+    private static void AppendToRoot(AtkUnitBase* addon, AtkResNode* node)
+    {
         var root = addon->RootNode;
         var last = root->ChildNode;
         if (last == null)
         {
-            root->ChildNode = (AtkResNode*)node;
+            root->ChildNode = node;
         }
         else
         {
             while (last->PrevSiblingNode != null) last = last->PrevSiblingNode;
-            last->PrevSiblingNode            = (AtkResNode*)node;
-            node->AtkResNode.NextSiblingNode = last;
+            last->PrevSiblingNode = node;
+            node->NextSiblingNode = last;
         }
-        node->AtkResNode.ParentNode = root;
-        return node;
+        node->ParentNode = root;
     }
 
     private void DestroyNodes(AtkUnitBase* addon)
     {
-        DestroyTextNode(addon, ref labelNode);
-        DestroyTextNode(addon, ref timeNode);
-        DestroyTextNode(addon, ref volumeNode);
+        DestroyNode(addon, (AtkResNode*)labelNode,  sizeof(AtkTextNode));
+        DestroyNode(addon, (AtkResNode*)timeNode,   sizeof(AtkTextNode));
+        DestroyNode(addon, (AtkResNode*)volumeNode, sizeof(AtkTextNode));
+        labelNode = timeNode = volumeNode = null;
         for (var i = 0; i < Buttons.Length; i++)
         {
-            var button = (AtkTextNode*)buttonNodes[i];
-            DestroyTextNode(addon, ref button);
+            DestroyNode(addon, (AtkResNode*)buttonNodes[i], sizeof(AtkTextNode));
             buttonNodes[i] = 0;
+        }
+        for (var i = 0; i < VolumePartCount; i++)
+        {
+            // The parts list is the gauge's, so it is let go of before the node is destroyed
+            var node = (AtkResNode*)volumeParts[i];
+            if (node == null) continue;
+            if (node->Type == NodeType.Image)
+            {
+                ((AtkImageNode*)node)->PartsList = null;
+                DestroyNode(addon, node, sizeof(AtkImageNode));
+            }
+            else
+            {
+                ((AtkNineGridNode*)node)->PartsList = null;
+                DestroyNode(addon, node, sizeof(AtkNineGridNode));
+            }
+            volumeParts[i] = 0;
         }
         addon->UldManager.UpdateDrawNodeList();
     }
 
-    private static void DestroyTextNode(AtkUnitBase* addon, ref AtkTextNode* node)
+    private static void DestroyNode(AtkUnitBase* addon, AtkResNode* node, int size)
     {
         if (node == null) return;
-        var res = &node->AtkResNode;
-        if (res->PrevSiblingNode != null) res->PrevSiblingNode->NextSiblingNode = res->NextSiblingNode;
-        if (res->NextSiblingNode != null) res->NextSiblingNode->PrevSiblingNode = res->PrevSiblingNode;
-        if (addon->RootNode != null && addon->RootNode->ChildNode == res) addon->RootNode->ChildNode = res->PrevSiblingNode;
-        res->Destroy(false);
-        IMemorySpace.Free(node, (ulong)sizeof(AtkTextNode));
-        node = null;
+        if (node->PrevSiblingNode != null) node->PrevSiblingNode->NextSiblingNode = node->NextSiblingNode;
+        if (node->NextSiblingNode != null) node->NextSiblingNode->PrevSiblingNode = node->PrevSiblingNode;
+        if (addon->RootNode != null && addon->RootNode->ChildNode == node) addon->RootNode->ChildNode = node->PrevSiblingNode;
+        node->Destroy(false);
+        IMemorySpace.Free(node, (ulong)size);
     }
+
+    private static bool IsVolumePart(AtkResNode* node) =>
+        node->NodeId is >= VolumePartNodeId and < VolumePartNodeId + VolumePartCount;
 
     private static Vector2 PositionInRoot(AtkUnitBase* addon, AtkResNode* node)
     {

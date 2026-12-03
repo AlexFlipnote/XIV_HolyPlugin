@@ -811,6 +811,56 @@ internal static class Common
         return true;
     }
 
+    // Whether a visible game window other than `ignore` covers any of this screen rect. Read from the windows' own nodes,
+    // since the game's hover state stops updating while an ImGui window holds the mouse.
+    internal static unsafe bool IsGameUiOver(Vector2 screenMin, Vector2 screenMax, AtkUnitBase* ignore)
+    {
+        var stage = AtkStage.Instance();
+        if (stage == null || stage->RaptureAtkUnitManager == null) return false;
+        var viewport = ImGui.GetMainViewport().Pos;
+        var rectMin  = screenMin - viewport;
+        var rectMax  = screenMax - viewport;
+        ref var list = ref stage->RaptureAtkUnitManager->AtkUnitManager.AllLoadedUnitsList;
+        for (var i = 0; i < list.Count; i++)
+        {
+            var addon = list.Entries[i].Value;
+            if (addon == null || addon == ignore || !IsAddonVisible(addon)) continue;
+            if (HasInputAreaOver(addon, rectMin, rectMax)) return true;
+        }
+        return false;
+    }
+
+    // Collision nodes in the addon's own tree, and window frames, which keep their collision inside the window
+    // component; the component node itself is measured, since its position resolves through the addon
+    private static unsafe bool HasInputAreaOver(AtkUnitBase* addon, Vector2 rectMin, Vector2 rectMax)
+    {
+        for (var i = 0; i < addon->UldManager.NodeListCount; i++)
+        {
+            var node = addon->UldManager.NodeList[i];
+            if (node == null) continue;
+            var isArea = node->Type == NodeType.Collision;
+            if (!isArea && (int)node->Type >= 1000)
+            {
+                var component = ((AtkComponentNode*)node)->Component;
+                isArea = component != null && component->GetComponentType() == ComponentType.Window;
+            }
+            if (!isArea) continue;
+
+            var min = GetNodePosition(node);
+            var max = min + new Vector2(node->Width, node->Height) * addon->Scale;
+            if (min.X < rectMax.X && min.Y < rectMax.Y && max.X > rectMin.X && max.Y > rectMin.Y && IsNodeShown(node))
+                return true;
+        }
+        return false;
+    }
+
+    private static unsafe bool IsNodeShown(AtkResNode* node)
+    {
+        for (var current = node; current != null; current = current->ParentNode)
+            if (!current->IsVisible()) return false;
+        return true;
+    }
+
     internal static unsafe void ExecuteCommand(string command)
     {
         var uiModule = UIModule.Instance();
