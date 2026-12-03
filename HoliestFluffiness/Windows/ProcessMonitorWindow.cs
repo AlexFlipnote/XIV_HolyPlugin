@@ -155,7 +155,11 @@ public sealed partial class ProcessMonitorWindow : Window
         }
 
         var plugFrac = frameMs > 0 ? plugMs / frameMs : 0;
-        Meter("Frm", plugFrac, $"plugins {plugMs:F2} ms of {frameMs:F1} ms   {FpsText()}");
+        var capMs    = handler.CapWaitMs;
+        var capText  = capMs >= 0.05 ? $"   FPS cap idle {capMs:F2} ms" : "";
+        Meter("Frm", plugFrac, $"plugins {plugMs:F2} ms of {frameMs:F1} ms{capText}   {FpsText()}",
+              tip: capMs >= 0.05 ? "FPS cap idle is time the frame limiter spends waiting for the next frame.\n" +
+                                   "It is not work and is left out of the plugin numbers." : null);
 
         InfoRow("Disk", m != null
             ? $"game read {Bytes((long)m.IoReadPerSec)}/s  write {Bytes((long)m.IoWritePerSec)}/s"
@@ -232,6 +236,8 @@ public sealed partial class ProcessMonitorWindow : Window
             sb.AppendLine($"FPS      avg {fps.Avg:F0}, 1% low {fps.Low1:F0}, 0.1% low {fps.Low01:F0}  (last {fps.Frames} frames)");
         var plugMs = handler.Plugins.Sum(p => p.TotalAvg);
         sb.AppendLine($"Plugins  {plugMs:F2} ms per frame in total");
+        if (handler.CapWaitMs >= 0.05)
+            sb.AppendLine($"FPS cap  {handler.CapWaitMs:F2} ms per frame idle, waiting for the next frame (not counted above)");
 
         if (m != null)
         {
@@ -273,7 +279,8 @@ public sealed partial class ProcessMonitorWindow : Window
             {
                 var top   = sp.Plugins.Count > 0 ? sp.Plugins[0] : default;
                 var topMs = top.Name != null ? top.Draw + top.Upd : 0;
-                var cause = sp.OtherMs > topMs ? "game, GPU or Dalamud" : $"{top.Name} {topMs:F1} ms ({(top.Draw >= top.Upd ? "draw" : "update")})";
+                var cause = sp.CapWaitMs > topMs && sp.CapWaitMs > sp.OtherMs ? $"FPS cap idle {sp.CapWaitMs:F1} ms"
+                          : sp.OtherMs > topMs ? "game, GPU or Dalamud" : $"{top.Name} {topMs:F1} ms ({(top.Draw >= top.Upd ? "draw" : "update")})";
                 sb.AppendLine($"  {sp.Time:HH:mm:ss}  {sp.FrameMs,6:F1} ms  plugins {sp.PluginsMs,5:F1}  other {sp.OtherMs,5:F1}  {cause}");
             }
         }
@@ -581,6 +588,11 @@ public sealed partial class ProcessMonitorWindow : Window
             ImGui.TextUnformatted($"Draw     last {p.DrawLast:F3}  avg {p.DrawAvg:F3}  max {p.DrawMax:F2} ms");
         if (!double.IsNaN(p.UpdAvg))
             ImGui.TextUnformatted($"Update   last {p.UpdLast:F3}  avg {p.UpdAvg:F3}  max {p.UpdMax:F2} ms");
+        if (!double.IsNaN(p.CapWaitAvg) && p.CapWaitAvg >= 0.005)
+        {
+            ImGui.TextUnformatted($"FPS cap  idle avg {p.CapWaitAvg:F3}  max {p.CapWaitMax:F2} ms");
+            Common.DimmedText("The frame limiter waiting for the next frame; left out of Update and Total.");
+        }
         if (p.Handlers.Count > 0)
         {
             ImGui.Spacing();
@@ -1232,7 +1244,9 @@ public sealed partial class ProcessMonitorWindow : Window
             ImGui.TableSetColumnIndex(4);
             var top = sp.Plugins.Count > 0 ? sp.Plugins[0] : default;
             var topMs = top.Name != null ? top.Draw + top.Upd : 0;
-            if (sp.OtherMs > topMs)
+            if (sp.CapWaitMs > topMs && sp.CapWaitMs > sp.OtherMs)
+                Common.DimmedText($"FPS cap idle {sp.CapWaitMs:F1} ms (lower cap, not load)");
+            else if (sp.OtherMs > topMs)
                 Common.DimmedText("Game, GPU or Dalamud (not a plugin)");
             else
                 ImGui.TextUnformatted($"{top.Name}  {topMs:F1} ms ({(top.Draw >= top.Upd ? "draw" : "update")})");
@@ -1247,7 +1261,8 @@ public sealed partial class ProcessMonitorWindow : Window
     {
         ImGui.BeginTooltip();
         Common.GoldText($"{sp.FrameMs:F1} ms frame at {sp.Time:HH:mm:ss}  (typical {sp.TypicalMs:F1} ms)");
-        ImGui.TextUnformatted($"Plugins {sp.PluginsMs:F2} ms   game, GPU wait and Dalamud {sp.OtherMs:F2} ms");
+        ImGui.TextUnformatted($"Plugins {sp.PluginsMs:F2} ms   game, GPU wait and Dalamud {sp.OtherMs:F2} ms" +
+                              (sp.CapWaitMs >= 0.05 ? $"   FPS cap idle {sp.CapWaitMs:F2} ms" : ""));
         if (sp.Plugins.Count > 0)
         {
             ImGui.Spacing();

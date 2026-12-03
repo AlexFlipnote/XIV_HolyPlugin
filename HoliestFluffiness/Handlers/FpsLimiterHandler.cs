@@ -18,8 +18,9 @@ public sealed class FpsLimiterHandler : IDisposable
     public const int MinBackgroundFps = 1;
     public const int MaxBackgroundFps = 60;
 
-    // Final stretch spun instead of slept; covers timer wake jitter
-    private static readonly long SpinTicks = Stopwatch.Frequency / 2000; // 0.5ms
+    // Final stretch spun instead of slept; covers timer wake jitter. Spinning burns a core, so keep it short,
+    // and the background and AFK caps skip it since a fraction of a ms late does not matter there.
+    private static readonly long SpinTicks = Stopwatch.Frequency / 4000; // 0.25ms
     // How long after the last wait we still call the cap "holding", so the colour does not flicker
     private static readonly long HoldTicks = Stopwatch.Frequency / 2;    // 500ms
 
@@ -60,6 +61,7 @@ public sealed class FpsLimiterHandler : IDisposable
 
         var gameFw = GameFramework.Instance();
         int? target = null;
+        var precise = false;
         if (gameFw != null)
         {
             var inactive = gameFw->WindowInactive;
@@ -72,7 +74,10 @@ public sealed class FpsLimiterHandler : IDisposable
                 target = Math.Min(target ?? int.MaxValue, Math.Clamp(config.FpsLimitAfkTarget, MinBackgroundFps, MaxBackgroundFps));
             // Focused cap only while focused; AFK without its own cap keeps it
             if (target == null && !inactive && config.FpsLimitEnabled)
-                target = Math.Clamp(config.FpsLimitTarget, MinFps, MaxFps);
+            {
+                target  = Math.Clamp(config.FpsLimitTarget, MinFps, MaxFps);
+                precise = true;
+            }
         }
 
         // Switching between caps starts a fresh schedule
@@ -101,7 +106,7 @@ public sealed class FpsLimiterHandler : IDisposable
 
         if (now < nextFrame)
         {
-            WaitUntil(nextFrame);
+            WaitUntil(nextFrame, precise);
             lastWaitAt = Stopwatch.GetTimestamp();
         }
 
@@ -110,13 +115,14 @@ public sealed class FpsLimiterHandler : IDisposable
         IsLimiting = Stopwatch.GetTimestamp() - lastWaitAt < HoldTicks;
     }
 
-    private void WaitUntil(long deadline)
+    private void WaitUntil(long deadline, bool precise)
     {
+        var spin      = precise ? SpinTicks : 0;
         var remaining = deadline - Stopwatch.GetTimestamp();
-        if (timer != nint.Zero && remaining > SpinTicks)
+        if (timer != nint.Zero && remaining > spin)
         {
             // Relative due time in 100ns units, negative means relative
-            var sleepTicks = remaining - SpinTicks;
+            var sleepTicks = remaining - spin;
             var dueTime    = -(sleepTicks * 10_000_000 / Stopwatch.Frequency);
             if (dueTime < 0 && SetWaitableTimerEx(timer, ref dueTime, 0, nint.Zero, nint.Zero, nint.Zero, 0))
                 _ = WaitForSingleObject(timer, Infinite);
@@ -124,11 +130,12 @@ public sealed class FpsLimiterHandler : IDisposable
         else if (timer == nint.Zero)
         {
             // No high resolution timer (older Windows, Wine): coarse sleeps, leaving a wider spin margin
-            var margin = Stopwatch.Frequency / 500; // 2ms
+            var margin = precise ? Stopwatch.Frequency / 500 : 0; // 2ms
             while (deadline - Stopwatch.GetTimestamp() > margin)
                 Thread.Sleep(1);
         }
 
+        if (!precise) return;
         while (Stopwatch.GetTimestamp() < deadline)
             Thread.SpinWait(20);
     }

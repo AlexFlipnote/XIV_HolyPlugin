@@ -27,6 +27,9 @@ internal sealed class PluginStatRow
     public double UpdLast  = double.NaN, UpdAvg  = double.NaN, UpdMax  = double.NaN;
     public int    LeakedStacks;
 
+    // Our FPS cap idling in Framework.Update; kept out of Update so the wait does not read as plugin work
+    public double CapWaitAvg = double.NaN, CapWaitMax = double.NaN;
+
     public int  Hooks;
     public int  TexCount;
     public long TexBytes;
@@ -102,10 +105,11 @@ internal sealed class SpikeRecord
     public float    FrameMs;
     public float    TypicalMs;
     public double   PluginsMs;
+    public double   CapWaitMs;
     public string?  TopHandler;
     public double   TopHandlerMs;
     public readonly List<(string Name, double Draw, double Upd)> Plugins = [];
-    public double   OtherMs => Math.Max(0, FrameMs - PluginsMs);
+    public double   OtherMs => Math.Max(0, FrameMs - PluginsMs - CapWaitMs);
 }
 
 // hdebug: htop-style monitor. Per-plugin frame cost comes from Dalamud's internal /xlstats counters (reflection);
@@ -158,6 +162,13 @@ internal sealed class ProcessMonitorHandler : IDisposable
     private long lastDrawTs, startTs, lastLoadingTs;
     private List<(string Name, object Ds)> spikeDrawSources = [];
     private Dictionary<string, string> ownerNames = new();
+
+    // Framework.Update key of our FPS cap, whose time is waiting for the next frame rather than work
+    private static readonly string CapWaitKeyPrefix = typeof(FpsLimiterHandler).FullName + "::";
+    private static bool IsCapWait(string key) => key.StartsWith(CapWaitKeyPrefix, StringComparison.Ordinal);
+
+    // Average FPS cap wait per frame, 0 when no cap is waiting
+    public double CapWaitMs { get; private set; }
 
     public IReadOnlyList<ModuleRow> Modules { get; private set; } = [];
     public NetSnapshot? Network { get; private set; }
@@ -363,6 +374,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
                     {
                         if (samples.Count == 0) continue;
                         var v = samples[^1];
+                        if (IsCapWait(key)) { rec.CapWaitMs += v; continue; }
                         var owner = handlerOwnerCache.TryGetValue(key, out var o) && o != null && ownerNames.TryGetValue(o, out var n) ? n : "Dalamud";
                         var e = per.GetValueOrDefault(owner);
                         per[owner] = (e.Draw, e.Upd + v);
@@ -441,6 +453,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
 
             // Framework.Update handlers are keyed "Namespace.Type::Method"; attribute each to its plugin
             var fw = refl.FrameworkStats();
+            var capWait = 0.0;
             if (fw != null)
             {
                 foreach (var (key, samples) in fw)
@@ -451,6 +464,14 @@ internal sealed class ProcessMonitorHandler : IDisposable
                     double sum = 0, max = 0;
                     foreach (var s in samples) { sum += s; if (s > max) max = s; }
                     var avg = sum / samples.Count;
+
+                    if (IsCapWait(key))
+                    {
+                        owner.CapWaitAvg = Nz(owner.CapWaitAvg) + avg;
+                        owner.CapWaitMax = Math.Max(Nz(owner.CapWaitMax), max);
+                        capWait += avg;
+                        continue;
+                    }
 
                     owner.UpdLast = Nz(owner.UpdLast) + samples[^1];
                     owner.UpdAvg  = Nz(owner.UpdAvg) + avg;
@@ -483,6 +504,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
             rows.Add(dalamud);
 
             Plugins          = rows;
+            CapWaitMs        = capWait;
             InstalledCount   = installed;
             spikeDrawSources = drawSrc;
             ownerNames       = names;
