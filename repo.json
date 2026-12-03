@@ -24,17 +24,17 @@
             "fluffiness",
             "cute"
         ],
-        "AssemblyVersion": "0.12.50",
+        "AssemblyVersion": "0.12.51",
         "DalamudApiLevel": 15,
         "IconUrl": "https://raw.githubusercontent.com/AlexFlipnote/XIV_HolyPlugin/master/HoliestFluffiness/Images/icon.png",
         "ImageUrls": [],
         "IsHide": false,
         "IsTestingExclusive": false,
-        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.50/latest.zip",
-        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.50/latest.zip",
-        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.50/latest.zip",
-        "Changelog": "Media player on the XP bar: game windows that sit on top of the bar, like a trade or confirm dialog or the Character window, now get their own clicks instead of the player taking them.\n\nThe volume slider on the bar is now a small copy of the XP bar itself, gold fill and glow included, with the empty part showing how much is left. Game windows cover it like the rest of the bar, and the fill follows the mouse all the way from 0% to 100%.",
-        "DownloadCount": 621,
-        "LastUpdate": 1796327368
+        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.51/latest.zip",
+        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.51/latest.zip",
+        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.51/latest.zip",
+        "Changelog": "hdebug: the FPS limiter no longer makes The Holiest Fluffiness look like a heavy plugin. The time the cap spends waiting for the next frame used to count as our Update time, so a lower cap or a lighter scene (like being indoors) made the numbers climb. That wait now shows on its own as \"FPS cap idle\" on the Frm bar, in the plugin tooltip, in spikes and in the copied report, and is left out of the plugin totals.\n\nFPS limiter: uses less CPU while capping. The focused cap spins for half as long at the end of each frame, and the background and AFK caps no longer spin at all.",
+        "DownloadCount": 622,
+        "LastUpdate": 1796328265
     }
 ]
