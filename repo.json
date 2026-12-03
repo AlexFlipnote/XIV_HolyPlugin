@@ -24,17 +24,17 @@
             "fluffiness",
             "cute"
         ],
-        "AssemblyVersion": "0.12.49",
+        "AssemblyVersion": "0.12.50",
         "DalamudApiLevel": 15,
         "IconUrl": "https://raw.githubusercontent.com/AlexFlipnote/XIV_HolyPlugin/master/HoliestFluffiness/Images/icon.png",
         "ImageUrls": [],
         "IsHide": false,
         "IsTestingExclusive": false,
-        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.49/latest.zip",
-        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.49/latest.zip",
-        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.49/latest.zip",
-        "Changelog": "Performance pass. Features you have turned off now cost close to nothing: the media player, ping, FPS limiter, doorbell, action fade, Dynamic traveler and several others no longer do work in the background or every frame unless they are enabled. Windows like Notes, the Database page and the lottery placard also stop re-reading their data every frame. Sounds now share one audio device instead of opening a new one per sound, and the same sound triggered several times at once (a multi-hit crit, for example) plays once instead of stacking.\n\n/hdebug has a new Debug tab that shows whether each feature, signature and hook is working, with a Copy debug info button for bug reports.\n\nAfter the latest game patch, Dynamic traveler, the teleport cast bar name and the combat hit Test preview could flood the log with errors. They now switch off quietly instead, and come back on their own once Dalamud 15.0.4.2 or newer is installed.",
-        "DownloadCount": 604,
-        "LastUpdate": 1796160952
+        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.50/latest.zip",
+        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.50/latest.zip",
+        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.50/latest.zip",
+        "Changelog": "Media player on the XP bar: game windows that sit on top of the bar, like a trade or confirm dialog or the Character window, now get their own clicks instead of the player taking them.\n\nThe volume slider on the bar is now a small copy of the XP bar itself, gold fill and glow included, with the empty part showing how much is left. Game windows cover it like the rest of the bar, and the fill follows the mouse all the way from 0% to 100%.",
+        "DownloadCount": 621,
+        "LastUpdate": 1796327368
     }
 ]
