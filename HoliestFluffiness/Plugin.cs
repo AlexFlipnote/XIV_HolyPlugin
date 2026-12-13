@@ -35,6 +35,7 @@ public sealed class Plugin : IDalamudPlugin
     private const string HwCommand            = "/hw";
     private const string HwPlusCommand        = "/hw+";
     private const string HwMinCommand         = "/hw-";
+    private const string HtCommand            = "/ht";
     private const string NearbyCommand        = "/nearby";
     private const string FoodCheckCommand     = "/foodcheck";
     private const string FatesCommand         = "/fates";
@@ -80,6 +81,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly LoginInfoHandler loginInfoHandler;
     private readonly CharacterDb characterDb;
     private readonly NotesHandler notesHandler;
+    private readonly AddressTravelHandler addressTravelHandler;
     private readonly NotesWindow notesWindow;
     private readonly NotePreviewWindow notePreviewWindow;
     private readonly CharaSelectHandler charaSelectHandler;
@@ -90,6 +92,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WardInfoHandler wardInfoHandler;
     private readonly WardInfoWindow wardInfoWindow;
     private readonly LotterySaleWindow lotterySaleWindow;
+    private readonly EstateQuickAddWindow estateQuickAddWindow;
     private readonly PointWalker pointWalker;
     private readonly ApartmentSweepHandler apartmentSweepHandler;
     private readonly ApartmentSweepWindow apartmentSweepWindow;
@@ -228,8 +231,12 @@ public sealed class Plugin : IDalamudPlugin
         pointWalker            = new PointWalker(ObjectTable, GameConfig, SigScanner, GameInterop, Log);
         apartmentSweepHandler  = new ApartmentSweepHandler(configuration, PluginInterface, GameGui, Framework, AddonLifecycle, ClientState, ObjectTable, TargetManager, Condition, DataManager, pointWalker, Log);
         apartmentSweepWindow   = new ApartmentSweepWindow(apartmentSweepHandler);
+        addressTravelHandler   = new AddressTravelHandler(characterDb, ChatGui, InvokeLifestreamTeleport, IsLifestreamBusy);
         wardInfoWindow         = new WardInfoWindow(configuration, wardInfoHandler, apartmentSweepHandler, GameGui, DataManager, InvokeLifestreamTeleport, IsLifestreamBusy);
         lotterySaleWindow      = new LotterySaleWindow(configuration, characterDb, GameGui, ObjectTable);
+        estateQuickAddWindow   = new EstateQuickAddWindow(configuration, characterDb, GameGui,
+                                     (district, ward, plot) => configWindow!.OpenAddAddressPrefilled(district, ward, plot),
+                                     id => configWindow!.OpenEditAddressPrefilled(id));
         nearbyHandler          = new NearbyHandler(configuration, ObjectTable, Framework, PartyList, TargetManager);
         serverInfoHandler.SetNearbyHandler(nearbyHandler);
         commendationHandler    = new CommendationHandler(configuration, ClientState, Framework, PartyList);
@@ -277,7 +284,7 @@ public sealed class Plugin : IDalamudPlugin
                 ? $"{configuration.FpsLimitTarget} FPS (Locked)"
                 : "Unlocked", 3f);
         });
-        configWindow = new ConfigWindow(configuration, loginInfoHandler, accessoryHandler, repairHandler, noKillHandler, physicsHandler, antiAfkHandler, fastMouseClickFixHandler, readyCheckHandler, ObjectTable, PluginInterface, characterDb, ClientState, SwitchToCharacter, GoToBid, UpdateClientTitle);
+        configWindow = new ConfigWindow(configuration, loginInfoHandler, accessoryHandler, repairHandler, noKillHandler, physicsHandler, antiAfkHandler, fastMouseClickFixHandler, readyCheckHandler, ObjectTable, PluginInterface, characterDb, ClientState, SwitchToCharacter, GoToBid, addressTravelHandler.Travel, UpdateClientTitle);
         configWindow.SetTitleFont(titleFont);
         configWindow.SetFoodCheckHandler(foodCheckHandler);
         configWindow.SetCombatHitHandler(combatHitHandler);
@@ -305,6 +312,7 @@ public sealed class Plugin : IDalamudPlugin
         windowSystem.AddWindow(notePreviewWindow);
         windowSystem.AddWindow(wardInfoWindow);
         windowSystem.AddWindow(lotterySaleWindow);
+        windowSystem.AddWindow(estateQuickAddWindow);
         windowSystem.AddWindow(apartmentSweepWindow);
         windowSystem.AddWindow(mediaWindow);
         windowSystem.AddWindow(processMonitorWindow);
@@ -324,6 +332,10 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.AddHandler(HwMinCommand, new CommandInfo(OnHwMinusCommand)
         {
             HelpMessage = "Switch to the previous character on your current world (cycles through slots 1-8). An optional trailing DESTINATION also travels after login, e.g. /hw- fc."
+        });
+        CommandManager.AddHandler(HtCommand, new CommandInfo(OnHtCommand)
+        {
+            HelpMessage = "Teleport to a saved address by name; partial names work (e.g. /ht home). /ht alone opens the Addresses list. Needs the character database and Lifestream."
         });
         CommandManager.AddHandler(NearbyCommand, new CommandInfo(OnNearbyCommand)
         {
@@ -492,6 +504,31 @@ public sealed class Plugin : IDalamudPlugin
     private void OnFatesCommand(string command, string args) => fateListWindow.IsOpen = !fateListWindow.IsOpen;
 
     private void OnNotesCommand(string command, string args) => notesWindow.IsOpen = !notesWindow.IsOpen;
+
+    private void OnHtCommand(string command, string args)
+    {
+        if (!configuration.CharactersDbEnabled || !configuration.AddressesEnabled)
+        {
+            ChatGui.PrintError("[HF] Addresses are off, enable \"Enable addresses\" under Settings > Database first.");
+            return;
+        }
+
+        var query = args.Trim();
+        if (query.Length == 0)
+        {
+            configWindow.IsOpen = true;
+            configWindow.NavigateTo(ConfigSection.Addresses);
+            return;
+        }
+
+        if (!Common.IsPluginLoaded(PluginInterface, "Lifestream"))
+        {
+            ChatGui.PrintError("[HF] /ht needs Lifestream installed and loaded.");
+            return;
+        }
+
+        addressTravelHandler.TravelByName(query);
+    }
 
     private void OnWardInfoCommand(string command, string args)
     {
@@ -957,6 +994,7 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(HwCommand);
         CommandManager.RemoveHandler(HwPlusCommand);
         CommandManager.RemoveHandler(HwMinCommand);
+        CommandManager.RemoveHandler(HtCommand);
         CommandManager.RemoveHandler(NearbyCommand);
         CommandManager.RemoveHandler(FoodCheckCommand);
         CommandManager.RemoveHandler(FatesCommand);

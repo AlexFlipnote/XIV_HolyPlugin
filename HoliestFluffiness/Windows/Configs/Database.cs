@@ -36,7 +36,7 @@ public partial class ConfigWindow
             "Enable character database##dbenabled",
             configuration.CharactersDbEnabled,
             v => configuration.CharactersDbEnabled = v,
-            "This will also allow you to use /hw command");
+            "This also enables the /hw and /ht commands");
 
         if (configuration.CharactersDbEnabled)
         {
@@ -53,6 +53,22 @@ public partial class ConfigWindow
                 "Unlike gil/MGP, FC points can only be read by opening the FC window. With this on, " +
                 "the plugin briefly opens it once per login (if you're in an FC) and closes it again to " +
                 "grab the value.");
+
+            ConfigCheckbox(
+                "Enable addresses##addressesenabled",
+                configuration.AddressesEnabled,
+                v => configuration.AddressesEnabled = v,
+                "Adds an Addresses tab where you save housing plots under a name, and the /ht NAME command " +
+                "to teleport to them through Lifestream.");
+
+            ImGui.BeginDisabled(!configuration.AddressesEnabled);
+            ConfigCheckbox(
+                "Show quick-add in estate info##addressquickadd",
+                configuration.AddressQuickAddEnabled,
+                v => configuration.AddressQuickAddEnabled = v,
+                "Puts an \"Add to addresses\" button above the estate placard (any plot, owned or for sale). " +
+                "It opens the add window with the district, ward and plot already filled in.");
+            ImGui.EndDisabled();
 
             ImGui.Dummy(new Vector2(0, 4));
             SectionRow();

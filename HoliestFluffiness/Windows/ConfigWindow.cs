@@ -30,6 +30,7 @@ public partial class ConfigWindow : Window, IDisposable
     private readonly IClientState clientState;
     private readonly Action<string, string> onSwitchCharacter;
     private readonly Action<CharacterRecord, HousingBidRecord> onGoToBid;
+    private readonly Action<AddressRecord> onTravelToAddress;
     private readonly Action onClientSettingsChanged;
     private readonly FileDialogManager fileDialogManager = new() { AddedWindowFlags = ImGuiWindowFlags.NoCollapse };
 
@@ -43,6 +44,7 @@ public partial class ConfigWindow : Window, IDisposable
     private string cachedSearchQuery = "\0"; // sentinel, never a real trimmed query, forces first compute
     private int cachedSearchVersion = -1;
     private bool cachedSearchDbEnabled;
+    private bool cachedSearchAddrEnabled;
     private List<SettingEntry> cachedSearchMatches = [];
     private int searchBoxGeneration;
     private string? pendingJumpKey;
@@ -50,7 +52,7 @@ public partial class ConfigWindow : Window, IDisposable
     private string? flashKey;
     private double flashEndTime;
 
-    public ConfigWindow(Configuration configuration, LoginInfoHandler loginInfoHandler, AccessoryHandler accessoryHandler, RepairHandler repairHandler, NoKillHandler noKillHandler, PhysicsHandler physicsHandler, AntiAfkHandler antiAfkHandler, FastMouseClickFixHandler fastMouseClickFixHandler, ReadyCheckHandler readyCheckHandler, IObjectTable objectTable, IDalamudPluginInterface pluginInterface, CharacterDb characterDb, IClientState clientState, Action<string, string> onSwitchCharacter, Action<CharacterRecord, HousingBidRecord> onGoToBid, Action onClientSettingsChanged)
+    public ConfigWindow(Configuration configuration, LoginInfoHandler loginInfoHandler, AccessoryHandler accessoryHandler, RepairHandler repairHandler, NoKillHandler noKillHandler, PhysicsHandler physicsHandler, AntiAfkHandler antiAfkHandler, FastMouseClickFixHandler fastMouseClickFixHandler, ReadyCheckHandler readyCheckHandler, IObjectTable objectTable, IDalamudPluginInterface pluginInterface, CharacterDb characterDb, IClientState clientState, Action<string, string> onSwitchCharacter, Action<CharacterRecord, HousingBidRecord> onGoToBid, Action<AddressRecord> onTravelToAddress, Action onClientSettingsChanged)
         : base($"The Holiest Fluffiness##Config")
     {
         this.configuration = configuration;
@@ -68,9 +70,10 @@ public partial class ConfigWindow : Window, IDisposable
         this.clientState = clientState;
         this.onSwitchCharacter = onSwitchCharacter;
         this.onGoToBid = onGoToBid;
+        this.onTravelToAddress = onTravelToAddress;
         this.onClientSettingsChanged = onClientSettingsChanged;
         selectedSection = (ConfigSection)configuration.LastSelectedSection;
-        if (!configuration.CharactersDbEnabled && (selectedSection == ConfigSection.Characters || selectedSection == ConfigSection.Bids))
+        if (IsSectionHidden(selectedSection))
             selectedSection = ConfigSection.Database;
 
         SizeConstraints = new WindowSizeConstraints
@@ -87,7 +90,7 @@ public partial class ConfigWindow : Window, IDisposable
 
     public void NavigateTo(ConfigSection section)
     {
-        if (!configuration.CharactersDbEnabled && (section == ConfigSection.Characters || section == ConfigSection.Bids))
+        if (IsSectionHidden(section))
             section = ConfigSection.Database;
 
         selectedSection = section;
@@ -95,7 +98,16 @@ public partial class ConfigWindow : Window, IDisposable
         configuration.Save();
         if (section == ConfigSection.Characters) LoadCharacters();
         if (section == ConfigSection.Bids) LoadBids();
+        if (section == ConfigSection.Addresses) LoadAddresses();
     }
+
+    // Sections that only exist in the sidebar while the character database is on
+    private static bool IsDbOnlySection(ConfigSection section) =>
+        section is ConfigSection.Characters or ConfigSection.Bids or ConfigSection.Addresses;
+
+    private bool IsSectionHidden(ConfigSection section) =>
+        (IsDbOnlySection(section) && !configuration.CharactersDbEnabled) ||
+        (section == ConfigSection.Addresses && !configuration.AddressesEnabled);
 
     // A null key just opens the section, which is what whole-section search results do
     private void JumpTo(ConfigSection section, string? key)
@@ -119,7 +131,7 @@ public partial class ConfigWindow : Window, IDisposable
 
     public override void PreDraw()
     {
-        SizeConstraints = (selectedSection == ConfigSection.Characters || selectedSection == ConfigSection.Bids)
+        SizeConstraints = IsDbOnlySection(selectedSection)
             ? new WindowSizeConstraints { MinimumSize = new Vector2(700, 380), MaximumSize = new Vector2(float.MaxValue, float.MaxValue) }
             : new WindowSizeConstraints { MinimumSize = new Vector2(480, 250), MaximumSize = new Vector2(float.MaxValue, float.MaxValue) };
 
@@ -220,6 +232,7 @@ public partial class ConfigWindow : Window, IDisposable
     {
         if (selectedSection == ConfigSection.Characters) LoadCharacters();
         if (selectedSection == ConfigSection.Bids) LoadBids();
+        if (selectedSection == ConfigSection.Addresses) LoadAddresses();
     }
 
     // ── Sidebar ───────────────────────────────────────────────────────────────
@@ -254,6 +267,8 @@ public partial class ConfigWindow : Window, IDisposable
                 LoadCharacters();
             if (SidebarItem("House bids", ConfigSection.Bids))
                 LoadBids();
+            if (configuration.AddressesEnabled && SidebarItem("Addresses", ConfigSection.Addresses))
+                LoadAddresses();
         } else
         {
             // With the DB off there is no separator, just the toggle
@@ -369,6 +384,7 @@ public partial class ConfigWindow : Window, IDisposable
                 case ConfigSection.Database:   DrawDatabaseSection();   break;
                 case ConfigSection.Characters: DrawCharactersSection(); break;
                 case ConfigSection.Bids:       DrawBidsSection();       break;
+                case ConfigSection.Addresses:  DrawAddressesSection();  break;
                 case ConfigSection.About:      DrawAboutSection();      break;
                 case ConfigSection.Social:     DrawSocialSection();     break;
             }
@@ -387,15 +403,18 @@ public partial class ConfigWindow : Window, IDisposable
         var showAll = query.Length == 0;
         var dbOn    = configuration.CharactersDbEnabled;
 
-        if (query != cachedSearchQuery || SearchIndex.Version != cachedSearchVersion || dbOn != cachedSearchDbEnabled)
+        var addrOn  = configuration.AddressesEnabled;
+
+        if (query != cachedSearchQuery || SearchIndex.Version != cachedSearchVersion || dbOn != cachedSearchDbEnabled || addrOn != cachedSearchAddrEnabled)
         {
-            cachedSearchQuery     = query;
-            cachedSearchVersion   = SearchIndex.Version;
-            cachedSearchDbEnabled = dbOn;
+            cachedSearchQuery       = query;
+            cachedSearchVersion     = SearchIndex.Version;
+            cachedSearchDbEnabled   = dbOn;
+            cachedSearchAddrEnabled = addrOn;
 
             // Hidden sidebar entries stay out of the results, or clicking one bounces to Database
             var visible = SearchIndex.Entries.Where(e =>
-                dbOn || (e.Section != ConfigSection.Characters && e.Section != ConfigSection.Bids));
+                !IsSectionHidden(e.Section));
 
             var filtered = showAll ? visible : visible.Where(e => Matches(e, query));
 

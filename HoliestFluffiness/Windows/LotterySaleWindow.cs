@@ -266,7 +266,7 @@ public sealed class LotterySaleWindow : Window
     // The placard's AtkValue layout isn't documented, so rather than hardcode indices this gathers
     // every string the addon holds (AtkValues plus visible text nodes) and lets the regexes find
     // what they need. Each piece goes on its own line so the line-anchored patterns work.
-    private static unsafe string ReadAllText(AtkUnitBase* addon)
+    internal static unsafe string ReadAllText(AtkUnitBase* addon)
     {
         var parts = new List<string>();
 

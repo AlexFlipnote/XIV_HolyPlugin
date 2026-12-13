@@ -47,6 +47,7 @@ public partial class ConfigWindow
             ConfigSection.Database   => "Database",
             ConfigSection.Characters => "Characters",
             ConfigSection.Bids       => "House bids",
+            ConfigSection.Addresses  => "Addresses",
             ConfigSection.About      => "About",
             _                        => section.ToString(),
         };
@@ -70,6 +71,8 @@ public partial class ConfigWindow
                 "gil mgp inventory houses submarine alt");
             Seed(ConfigSection.Bids, "Housing lottery bids tracked automatically when you place or confirm a bid.",
                 "housing lottery plot ward");
+            Seed(ConfigSection.Addresses, "Saved housing plots you can teleport to by name with /ht.",
+                "ht travel teleport house plot ward lifestream address");
             Seed(ConfigSection.About, "Plugin info, credits, and appearance options.",
                 "credits version theme colour color opacity");
         }

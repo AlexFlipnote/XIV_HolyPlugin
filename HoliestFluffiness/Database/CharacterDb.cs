@@ -39,10 +39,12 @@ public sealed class CharacterDb : IDisposable
         ClearStaleMapping<CharacterRecord>();
         ClearStaleMapping<HousingBidRecord>();
         ClearStaleMapping<NoteRecord>();
+        ClearStaleMapping<AddressRecord>();
         db = new SQLiteConnection(path);
         db.CreateTable<CharacterRecord>();
         db.CreateTable<HousingBidRecord>();
         db.CreateTable<NoteRecord>();
+        db.CreateTable<AddressRecord>();
         AddColumnIfMissing("characters", "slot", "INTEGER");
         AddColumnIfMissing("characters", "inventory", "TEXT");
         AddColumnIfMissing("characters", "mgp", "INTEGER");
@@ -305,6 +307,33 @@ public sealed class CharacterDb : IDisposable
     // Bumped on every note write, so per-frame UI can cache query results until it changes
     private int notesVersion;
     public int NotesVersion => Volatile.Read(ref notesVersion);
+
+    public List<AddressRecord> GetAllAddresses()
+    {
+        lock (dbLock) return [.. db.Table<AddressRecord>()];
+    }
+
+    public void AddAddress(AddressRecord address)
+    {
+        lock (dbLock) db.Insert(address);
+        Interlocked.Increment(ref addressesVersion);
+    }
+
+    public void UpdateAddress(AddressRecord address)
+    {
+        lock (dbLock) db.Update(address);
+        Interlocked.Increment(ref addressesVersion);
+    }
+
+    public void DeleteAddress(int id)
+    {
+        lock (dbLock) db.Delete<AddressRecord>(id);
+        Interlocked.Increment(ref addressesVersion);
+    }
+
+    // Bumped on every address write, so the estate quick-add can recheck without polling the table
+    private int addressesVersion;
+    public int AddressesVersion => Volatile.Read(ref addressesVersion);
 
     public void Dispose()
     {

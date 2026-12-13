@@ -48,6 +48,8 @@ public class Configuration : IPluginConfiguration
     public bool CharactersDbShortenNumbers { get; set; } = false;
     public int CharactersDbStaleDays { get; set; } = 7;
     public bool FcPointsTrackingEnabled { get; set; } = false;
+    public bool AddressesEnabled { get; set; } = false;
+    public bool AddressQuickAddEnabled { get; set; } = false;
     public int LastSelectedSection { get; set; } = 0;
 
     public bool ServerInfoPingEnabled { get; set; } = false;

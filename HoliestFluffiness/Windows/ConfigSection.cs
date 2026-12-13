@@ -11,5 +11,6 @@ public enum ConfigSection
     Bids       = 6,
     About      = 7,
     Social     = 8,
+    Addresses  = 11,
     // 9 unused (Inventory merged into Characters), 10 unused (Ward Info settings moved into Indicators); same reason
 }

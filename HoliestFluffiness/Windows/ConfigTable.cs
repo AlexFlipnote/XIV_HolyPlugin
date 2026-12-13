@@ -162,7 +162,8 @@ public partial class ConfigWindow
 {
     // Filter + Refresh row, shared by every table section
     // tableId adds a button that puts that table's column widths back to their defaults
-    private void DrawTableToolbar(ref string filter, string filterId, Action onRefresh, string refreshId, string? tableId = null)
+    // trailing draws extra controls at the end of the row, after the shared buttons
+    private void DrawTableToolbar(ref string filter, string filterId, Action onRefresh, string refreshId, string? tableId = null, Action? trailing = null)
     {
         SectionRow();
         ImGui.SetNextItemWidth(180f);
@@ -179,6 +180,7 @@ public partial class ConfigWindow
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("Put every column back to its default width. Hidden columns and column order stay as they are.");
         }
         PopButton();
+        if (trailing != null) { ImGui.SameLine(); trailing(); }
 
         ImGui.Dummy(new Vector2(0, 2));
     }
