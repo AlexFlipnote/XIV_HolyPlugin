@@ -15,7 +15,6 @@ namespace HoliestFluffiness.Handlers;
 // Shows "started" until the first refresh, "updated" until a full gap is known, then "next".
 public sealed unsafe class QueueTimerHandler : IDisposable
 {
-    private const string AddonName     = "SelectOk";
     private const long   MinIntervalMs = 5000;
 
     private static readonly Regex QueueRx  = new(@"queue:\s*\d+", RegexOptions.IgnoreCase);
@@ -38,8 +37,8 @@ public sealed unsafe class QueueTimerHandler : IDisposable
         this.addonLifecycle = addonLifecycle;
         this.log            = log;
 
-        addonLifecycle.RegisterListener(AddonEvent.PostUpdate,  AddonName, OnUpdate);
-        addonLifecycle.RegisterListener(AddonEvent.PreFinalize, AddonName, OnClose);
+        addonLifecycle.RegisterListener(AddonEvent.PostUpdate,  AddonNames.SelectOk, OnUpdate);
+        addonLifecycle.RegisterListener(AddonEvent.PreFinalize, AddonNames.SelectOk, OnClose);
     }
 
     private void OnUpdate(AddonEvent type, AddonArgs args)
@@ -120,7 +119,7 @@ public sealed unsafe class QueueTimerHandler : IDisposable
 
     public void Dispose()
     {
-        addonLifecycle.UnregisterListener(AddonEvent.PostUpdate,  AddonName, OnUpdate);
-        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize, AddonName, OnClose);
+        addonLifecycle.UnregisterListener(AddonEvent.PostUpdate,  AddonNames.SelectOk, OnUpdate);
+        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize, AddonNames.SelectOk, OnClose);
     }
 }

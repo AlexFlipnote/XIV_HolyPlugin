@@ -127,7 +127,7 @@ public partial class ConfigWindow
         ImGui.BeginDisabled(!configuration.WardInfoApartmentSound);
         DrawSoundPicker(
             "wardinfoapartment", "Apartment found sound",
-            Path.Combine(pluginInterface.AssemblyLocation.DirectoryName!, ApartmentSweepHandler.DefaultFoundSound),
+            SoundEngine.Bundled(SoundPaths.ApartmentFound),
             configuration.WardInfoApartmentSoundPath,
             configuration.WardInfoApartmentSoundVolume,
             p => { configuration.WardInfoApartmentSoundPath = p; configuration.Save(); },
@@ -273,7 +273,7 @@ public partial class ConfigWindow
         ImGui.BeginDisabled(!configuration.FoodCheckSound);
         DrawSoundPicker(
             "foodcheck", "Food check sound",
-            Path.Combine(pluginInterface.AssemblyLocation.DirectoryName!, "Sounds", "FoodCheck", "hungry.mp3"),
+            SoundEngine.Bundled(SoundPaths.FoodCheck),
             configuration.FoodCheckSoundPath,
             configuration.FoodCheckSoundVolume,
             p => { configuration.FoodCheckSoundPath   = p; configuration.Save(); },
@@ -402,10 +402,8 @@ public partial class ConfigWindow
             "Adds audio and visual feedback to combat events like critical hits and direct hits, built to be expanded over time. " +
             "The default sounds are heavily inspired by TF2, a game near and dear to my heart.");
 
-        var combatDir = Path.Combine(pluginInterface.AssemblyLocation.DirectoryName!, "Sounds", "Combat");
-
         DrawCombatBlock(
-            "dc", "Direct Critical Hit", FlyTextKind.DamageCritDh, Path.Combine(combatDir, "direct_critical.wav"),
+            "dc", "Direct Critical Hit", FlyTextKind.DamageCritDh, SoundEngine.Bundled(SoundPaths.CombatDirectCritical),
             configuration.CombatDcEnabled,   v => { configuration.CombatDcEnabled  = v; configuration.Save(); },
             configuration.CombatDcShowText,  v => { configuration.CombatDcShowText = v; configuration.Save(); },
             configuration.CombatDcText,      v => configuration.CombatDcText      = v,
@@ -414,7 +412,7 @@ public partial class ConfigWindow
             firstSet: true);
 
         DrawCombatBlock(
-            "c", "Critical Hit", FlyTextKind.DamageCrit, Path.Combine(combatDir, "critical.wav"),
+            "c", "Critical Hit", FlyTextKind.DamageCrit, SoundEngine.Bundled(SoundPaths.CombatCritical),
             configuration.CombatCEnabled,   v => { configuration.CombatCEnabled  = v; configuration.Save(); },
             configuration.CombatCShowText,  v => { configuration.CombatCShowText = v; configuration.Save(); },
             configuration.CombatCText,      v => configuration.CombatCText       = v,
@@ -422,7 +420,7 @@ public partial class ConfigWindow
             configuration.CombatCVol,       v => configuration.CombatCVol        = v);
 
         DrawCombatBlock(
-            "d", "Direct Hit", FlyTextKind.DamageDh, Path.Combine(combatDir, "critical.wav"),
+            "d", "Direct Hit", FlyTextKind.DamageDh, SoundEngine.Bundled(SoundPaths.CombatCritical),
             configuration.CombatDEnabled,   v => { configuration.CombatDEnabled  = v; configuration.Save(); },
             configuration.CombatDShowText,  v => { configuration.CombatDShowText = v; configuration.Save(); },
             configuration.CombatDText,      v => configuration.CombatDText       = v,
@@ -430,7 +428,7 @@ public partial class ConfigWindow
             configuration.CombatDVol,       v => configuration.CombatDVol        = v);
 
         DrawCombatBlock(
-            "cho", "Critical Heal (own)", FlyTextKind.HealingCrit, Path.Combine(combatDir, "critical.wav"),
+            "cho", "Critical Heal (own)", FlyTextKind.HealingCrit, SoundEngine.Bundled(SoundPaths.CombatCritical),
             configuration.CombatChoEnabled,   v => { configuration.CombatChoEnabled  = v; configuration.Save(); },
             configuration.CombatChoShowText,  v => { configuration.CombatChoShowText = v; configuration.Save(); },
             configuration.CombatChoText,      v => configuration.CombatChoText      = v,
@@ -438,7 +436,7 @@ public partial class ConfigWindow
             configuration.CombatChoVol,       v => configuration.CombatChoVol       = v);
 
         DrawCombatBlock(
-            "cht", "Critical Heal (others + fairies)", FlyTextKind.HealingCrit, Path.Combine(combatDir, "heal.mp3"),
+            "cht", "Critical Heal (others + fairies)", FlyTextKind.HealingCrit, SoundEngine.Bundled(SoundPaths.CombatHeal),
             configuration.CombatChtEnabled,   v => { configuration.CombatChtEnabled  = v; configuration.Save(); },
             configuration.CombatChtShowText,  v => { configuration.CombatChtShowText = v; configuration.Save(); },
             configuration.CombatChtText,      v => configuration.CombatChtText      = v,

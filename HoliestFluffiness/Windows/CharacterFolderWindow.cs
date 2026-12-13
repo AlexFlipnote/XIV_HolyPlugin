@@ -120,7 +120,7 @@ public sealed class CharacterFolderWindow : Window
         ImGui.AlignTextToFramePadding();
         var clipped = ImGui.CalcTextSize(value).X > ImGui.GetContentRegionAvail().X;
         ImGui.TextUnformatted(value);
-        if (clipped && ImGui.IsItemHovered()) ImGui.SetTooltip(value);
+        if (clipped && ImGui.IsItemHovered()) Common.Tooltip(value);
 
         ImGui.TableSetColumnIndex(2);
         ImGui.PushID(label);
@@ -128,10 +128,10 @@ public sealed class CharacterFolderWindow : Window
         if (ImGui.Button("Copy"))
         {
             ImGui.SetClipboardText(value);
-            Common.ShowToast("Copied", value, 3f);
+            Common.ShowToast("Copied", value, Common.ToastShortSec);
         }
         Common.PopGreyButton();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip(tooltip);
+        if (ImGui.IsItemHovered()) Common.Tooltip(tooltip);
         ImGui.PopID();
     }
 
@@ -165,7 +165,7 @@ public sealed class CharacterFolderWindow : Window
         }
         Common.PopGreyButton();
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Old files from each import, the newest 10 per character.");
+            Common.Tooltip("Old files from each import, the newest 10 per character.");
 
         if (handler.LastResult is { } result)
         {
@@ -191,7 +191,7 @@ public sealed class CharacterFolderWindow : Window
                 if (on) groups.Add(g.Id);
                 else groups.Remove(g.Id);
             }
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip(g.Tooltip);
+            if (ImGui.IsItemHovered()) Common.Tooltip(g.Tooltip);
         }
         Common.PopGoldCheckbox();
         ImGui.EndTable();
@@ -226,7 +226,7 @@ public sealed class CharacterFolderWindow : Window
         ImGui.SameLine();
         if (ImGui.Button("All##hfchrall"))
             foreach (var t in allowed.Where(t => Matches(t.Character))) targetKeys.Add(t.Character.Key);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Select every character in the list");
+        if (ImGui.IsItemHovered()) Common.Tooltip("Select every character in the list");
         ImGui.SameLine();
         if (ImGui.Button("None##hfchrnone")) targetKeys.Clear();
         Common.PopGreyButton();
@@ -248,7 +248,7 @@ public sealed class CharacterFolderWindow : Window
                 targetKeys.Add(r.Key);
             ImGui.EndDisabled();
             if (blocked != null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                ImGui.SetTooltip(blocked);
+                Common.Tooltip(blocked);
         }
         if (shown == 0) Common.DimmedText(all.Count == 0 ? "No other characters in the database." : "No matches.");
 
@@ -269,7 +269,7 @@ public sealed class CharacterFolderWindow : Window
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
         {
-            ImGui.SetTooltip(targets.Count == 0 ? "Click characters in the list to pick them first."
+            Common.Tooltip(targets.Count == 0 ? "Click characters in the list to pick them first."
                 : chosen.Count == 0 ? "Tick at least one setting to import."
                 : targets.Count == 1 ? $"Overwrite {targets[0].Character.Name}'s settings with these. A backup is made first."
                 : $"Overwrite the settings of {targets.Count} characters with these. A backup is made first.");

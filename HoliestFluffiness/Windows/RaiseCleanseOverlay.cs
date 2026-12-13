@@ -81,7 +81,7 @@ public class RaiseCleanseOverlay : HfOverlayWindow
     {
         if (objectTable.LocalPlayer is not { } me) return;
 
-        var party = (AddonPartyList*)gameGui.GetAddonByName("_PartyList").Address;
+        var party = (AddonPartyList*)gameGui.GetAddonByName(AddonNames.PartyList).Address;
         var hud   = AgentHUD.Instance();
         if (party == null || hud == null || !Common.IsAddonVisible(&party->AtkUnitBase)) return;
         var drawList = ImGui.GetWindowDrawList();
@@ -108,13 +108,13 @@ public class RaiseCleanseOverlay : HfOverlayWindow
         // Members straight from the HUD agent rather than eight object-table searches a frame. Raise
         // casts only matter for a dead member, which is rare, so the scan of every player waits for one.
         var anyDead = false;
-        for (var i = 0; i < 8 && showRaise && !anyDead; i++)
+        for (var i = 0; i < GameConstants.PartySize && showRaise && !anyDead; i++)
             anyDead = Member(hud, i) is var m && m != null && m->Character.GameObject.IsDead();
 
         casts.Clear();
         if (anyDead) CollectRaiseCasts(me.GameObjectId);
 
-        for (var i = 0; i < 8; i++)
+        for (var i = 0; i < GameConstants.PartySize; i++)
         {
             var member = Member(hud, i);
             if (member == null) continue;
@@ -160,7 +160,7 @@ public class RaiseCleanseOverlay : HfOverlayWindow
     private static unsafe CsBattleChara* Member(AgentHUD* hud, int i)
     {
         ref var m = ref hud->PartyMembers[i];
-        return m.EntityId is 0 or 0xE0000000 ? null : m.Object;
+        return m.EntityId is 0 or GameConstants.InvalidEntityId ? null : m.Object;
     }
 
     // Read off the game's status array directly; Dalamud's StatusList builds a wrapper per status

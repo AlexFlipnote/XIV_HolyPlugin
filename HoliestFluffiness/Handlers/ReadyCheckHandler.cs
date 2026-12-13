@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
-using System.Threading.Tasks;
 using Dalamud.Hooking;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game.Group;
@@ -31,6 +30,7 @@ public class ReadyCheckHandler : IDisposable
     private long nextPartyCheckMs; // throttles the party-change scan while the overlay lingers
     private const long PartyCheckIntervalMs = 500;
     private CancellationTokenSource? clearCts;
+    private CancellationTokenSource? notReadyCts;
     private HashSet<ulong> savedPartyIds = [];
 
     public bool IsValid { get; private set; }
@@ -55,6 +55,7 @@ public class ReadyCheckHandler : IDisposable
         framework.Update -= OnUpdate;
         endHook?.Dispose();
         Common.CancelAndDispose(ref clearCts);
+        Common.CancelAndDispose(ref notReadyCts);
     }
 
     // Called from Plugin.cs's InitiateReadyCheck hook
@@ -121,12 +122,8 @@ public class ReadyCheckHandler : IDisposable
                 if (e.ReadyState is ReadyCheckStatus.NotReady or ReadyCheckStatus.MemberNotPresent)
                     notReady.Add(e.Name);
             if (notReady.Count > 0)
-                Task.Run(async () =>
-                {
-                    await Task.Delay(500);
-                    await framework.RunOnFrameworkThread(() =>
-                        chatGui.Print($"[HF] Not ready: {string.Join(", ", notReady)}"));
-                });
+                Common.RunAfter(framework, ref notReadyCts, 500,
+                    () => chatGui.Print($"[HF] Not ready: {string.Join(", ", notReady)}"));
         }
 
         if (config.ReadyCheckDrawOverlay)
@@ -174,7 +171,7 @@ public class ReadyCheckHandler : IDisposable
 
             var alliance = new Dictionary<uint, (ulong cid, string name, byte grp, byte idx)>();
             for (var j = 0; j < 2; j++)
-                for (var i = 0; i < 8; i++)
+                for (var i = 0; i < GameConstants.PartySize; i++)
                 {
                     var m = gm->MainGroup.GetAllianceMemberByGroupAndIndex(j, i);
                     if ((nint)m != nint.Zero)
@@ -198,7 +195,7 @@ public class ReadyCheckHandler : IDisposable
                     else
                         result.Add(new(name, (ulong)m->ContentId, m->EntityId, entries[i].Status, 0, (byte)i));
                 }
-                else if (entries[i].ContentId > 0 && (entries[i].ContentId & 0xFFFFFFFF) != 0xE0000000)
+                else if (entries[i].ContentId > 0 && (entries[i].ContentId & 0xFFFFFFFF) != GameConstants.InvalidEntityId)
                 {
                     if (alliance.TryGetValue((uint)entries[i].ContentId, out var t))
                         result.Add(new(t.name, t.cid, (uint)entries[i].ContentId, entries[i].Status, t.grp, t.idx));
@@ -235,10 +232,10 @@ public class ReadyCheckHandler : IDisposable
 
         var result = new List<ReadyCheckEntry>();
         var statuses = new[] { ReadyCheckStatus.Ready, ReadyCheckStatus.NotReady, ReadyCheckStatus.MemberNotPresent };
-        for (var i = 0; i < 8; i++)
+        for (var i = 0; i < GameConstants.PartySize; i++)
         {
             var m = hud->PartyMembers[i];
-            if (m.ContentId == 0 && m.EntityId is 0 or 0xE0000000) continue;
+            if (m.ContentId == 0 && m.EntityId is 0 or GameConstants.InvalidEntityId) continue;
             result.Add(new("", m.ContentId, m.EntityId, statuses[i % statuses.Length], 0, (byte)i));
         }
 
@@ -252,24 +249,24 @@ public class ReadyCheckHandler : IDisposable
 
     public unsafe HUDIndex? GetHUDIndex(ulong contentId, uint entityId)
     {
-        if (contentId == 0 && entityId is 0 or 0xE0000000) return null;
+        if (contentId == 0 && entityId is 0 or GameConstants.InvalidEntityId) return null;
         var proxy = InfoProxyCrossRealm.Instance();
         var gm = GroupManager.Instance();
         var hud = AgentHUD.Instance();
         if (proxy == null || gm == null || hud == null) return null;
 
-        for (var i = 0; i < 8; i++)
+        for (var i = 0; i < GameConstants.PartySize; i++)
         {
             var c = hud->PartyMembers[i];
             if (contentId > 0 && contentId == c.ContentId) return new(false, 0, i);
-            if (entityId > 0 && entityId != 0xE0000000 && entityId == c.EntityId) return new(false, 0, i);
+            if (entityId > 0 && entityId != GameConstants.InvalidEntityId && entityId == c.EntityId) return new(false, 0, i);
         }
 
         if (gm->MainGroup.MemberCount > 0)
         {
-            for (var i = 0; i < 40; i++)
-                if (entityId > 0 && entityId != 0xE0000000 && entityId == hud->RaidMemberIds[i])
-                    return new(false, i / 8 + 1, i % 8);
+            for (var i = 0; i < GameConstants.RaidMemberSlots; i++)
+                if (entityId > 0 && entityId != GameConstants.InvalidEntityId && entityId == hud->RaidMemberIds[i])
+                    return new(false, i / GameConstants.PartySize + 1, i % GameConstants.PartySize);
         }
         else if (proxy->IsCrossRealm)
         {

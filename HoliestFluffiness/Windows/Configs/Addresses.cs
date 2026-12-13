@@ -227,7 +227,7 @@ public partial class ConfigWindow
                     if (ImGui.Selectable($"{a.Name}##addrgo{a.Id}", false, ImGuiSelectableFlags.None))
                         onTravelToAddress(a);
                     ImGui.PopStyleColor();
-                    if (ImGui.IsItemHovered()) ImGui.SetTooltip($"Teleport to {a.Label}");
+                    if (ImGui.IsItemHovered()) Common.Tooltip($"Teleport to {a.Label}");
                 }),
             new("District", 1, ImGuiTableColumnFlags.None, 0,
                 a => a.District,
@@ -250,7 +250,7 @@ public partial class ConfigWindow
                     ImGui.PushStyleColor(ImGuiCol.Text, armed ? Theme.ColRed : Theme.ColWhiteDim);
                     if (ImGui.SmallButton($"X##addrdel{a.Id}") && armed) onDelete(a.Id);
                     ImGui.PopStyleColor();
-                    if (ImGui.IsItemHovered()) ImGui.SetTooltip("Hold Ctrl and click to delete this address");
+                    if (ImGui.IsItemHovered()) Common.Tooltip("Hold Ctrl and click to delete this address");
                     PopButton();
                 }),
         ];
@@ -260,7 +260,7 @@ public partial class ConfigWindow
     {
         if (cachedAddresses == null) LoadAddresses();
 
-        bool lifestreamOn = Common.IsPluginLoaded(pluginInterface, "Lifestream");
+        bool lifestreamOn = LifestreamIpc.IsLoaded(pluginInterface);
 
         int count = cachedAddresses?.Count ?? 0;
         BeginSection(

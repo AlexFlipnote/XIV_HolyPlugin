@@ -25,9 +25,9 @@ public sealed unsafe class DutyTimerHandler : IDisposable
         timeRemainingLabel = dataManager.GetExcelSheet<Lumina.Excel.Sheets.Addon>()
             ?.GetRowOrDefault(2780)?.Text.ExtractText() ?? "Time remaining";
 
-        addonLifecycle.RegisterListener(AddonEvent.PostRequestedUpdate, "ContentsFinderConfirm", OnConfirmUpdate);
-        addonLifecycle.RegisterListener(AddonEvent.PostUpdate,          "ContentsFinderReady",   OnReadyUpdate);
-        addonLifecycle.RegisterListener(AddonEvent.PreFinalize,         "ContentsFinderReady",   OnReadyClose);
+        addonLifecycle.RegisterListener(AddonEvent.PostRequestedUpdate, AddonNames.ContentsFinderConfirm, OnConfirmUpdate);
+        addonLifecycle.RegisterListener(AddonEvent.PostUpdate,          AddonNames.ContentsFinderReady,   OnReadyUpdate);
+        addonLifecycle.RegisterListener(AddonEvent.PreFinalize,         AddonNames.ContentsFinderReady,   OnReadyClose);
     }
 
     // Capture estimated wait time from the queue confirm dialog
@@ -96,8 +96,8 @@ public sealed unsafe class DutyTimerHandler : IDisposable
 
     public void Dispose()
     {
-        addonLifecycle.UnregisterListener(AddonEvent.PostRequestedUpdate, "ContentsFinderConfirm", OnConfirmUpdate);
-        addonLifecycle.UnregisterListener(AddonEvent.PostUpdate,          "ContentsFinderReady",   OnReadyUpdate);
-        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize,         "ContentsFinderReady",   OnReadyClose);
+        addonLifecycle.UnregisterListener(AddonEvent.PostRequestedUpdate, AddonNames.ContentsFinderConfirm, OnConfirmUpdate);
+        addonLifecycle.UnregisterListener(AddonEvent.PostUpdate,          AddonNames.ContentsFinderReady,   OnReadyUpdate);
+        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize,         AddonNames.ContentsFinderReady,   OnReadyClose);
     }
 }

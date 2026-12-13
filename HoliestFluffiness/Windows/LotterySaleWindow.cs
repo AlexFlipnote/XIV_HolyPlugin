@@ -21,7 +21,6 @@ public sealed class LotterySaleWindow : Window
     private readonly IGameGui gameGui;
     private readonly IObjectTable objectTable;
 
-    private const string AddonName  = "HousingSignBoard";
     private const float WindowWidth = 260f;
 
     private static readonly Regex LocationRx     = new(@"Plot (\d+), (\d+)\w+ Ward, ([^(\r\n]+)", RegexOptions.Compiled);
@@ -294,6 +293,6 @@ public sealed class LotterySaleWindow : Window
 
     private unsafe AtkUnitBase* GetAddon()
     {
-        return Common.GetVisibleAddon(gameGui, AddonName);
+        return Common.GetVisibleAddon(gameGui, AddonNames.HousingSignBoard);
     }
 }

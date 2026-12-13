@@ -197,7 +197,7 @@ public class FoodCheckHandler : IDisposable
     private static unsafe int GetHudSlot(AgentHUD* hud, uint entityId)
     {
         if ((nint)hud == nint.Zero) return -1;
-        for (var i = 0; i < 8; i++)
+        for (var i = 0; i < GameConstants.PartySize; i++)
             if (hud->PartyMembers[i].EntityId == entityId) return i;
         return -1;
     }
@@ -237,7 +237,7 @@ public class FoodCheckHandler : IDisposable
 
     private void PlaySound()
     {
-        SoundEngine.PlayConfigured(config.FoodCheckSoundPath, "Sounds/FoodCheck/hungry.mp3", config.FoodCheckSoundVolume);
+        SoundEngine.PlayConfigured(config.FoodCheckSoundPath, SoundPaths.FoodCheck, config.FoodCheckSoundVolume);
     }
 
     private void ScheduleClear(int delayMs) => Common.RunAfter(framework, ref clearCts, delayMs, Invalidate);

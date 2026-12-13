@@ -239,6 +239,7 @@ public sealed class CharacterDb : IDisposable
             db.Delete<CharacterRecord>(key);
             db.Delete<HouseVisitRecord>(key);
             db.Delete<CharacterFolderRecord>(key);
+            db.Table<HousingBidRecord>().Delete(b => b.CharacterKey == key);
         }
         Interlocked.Increment(ref houseVisitsVersion);
         Interlocked.Increment(ref contentIdsVersion);

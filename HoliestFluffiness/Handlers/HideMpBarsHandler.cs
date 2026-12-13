@@ -34,10 +34,10 @@ public sealed unsafe class HideMpBarsHandler : IDisposable
         this.objectTable    = objectTable;
         manaJobs            = BuildManaUsingJobs(dataManager);
 
-        addonLifecycle.RegisterListener(AddonEvent.PreUpdate,   "_PartyList",       OnPartyListUpdate);
-        addonLifecycle.RegisterListener(AddonEvent.PreFinalize, "_PartyList",       OnPartyListFinalize);
-        addonLifecycle.RegisterListener(AddonEvent.PreUpdate,   "_ParameterWidget", OnParamWidgetUpdate);
-        addonLifecycle.RegisterListener(AddonEvent.PreFinalize, "_ParameterWidget", OnParamWidgetFinalize);
+        addonLifecycle.RegisterListener(AddonEvent.PreUpdate,   AddonNames.PartyList,       OnPartyListUpdate);
+        addonLifecycle.RegisterListener(AddonEvent.PreFinalize, AddonNames.PartyList,       OnPartyListFinalize);
+        addonLifecycle.RegisterListener(AddonEvent.PreUpdate,   AddonNames.ParameterWidget, OnParamWidgetUpdate);
+        addonLifecycle.RegisterListener(AddonEvent.PreFinalize, AddonNames.ParameterWidget, OnParamWidgetFinalize);
     }
 
     private static HashSet<uint> BuildManaUsingJobs(IDataManager dataManager)
@@ -92,7 +92,7 @@ public sealed unsafe class HideMpBarsHandler : IDisposable
         => ShowAllPartyMp((AddonPartyList*)args.Addon.Address);
 
     public void ResetPartyList()
-        => ShowAllPartyMp((AddonPartyList*)AtkStage.Instance()->RaptureAtkUnitManager->GetAddonByName("_PartyList"));
+        => ShowAllPartyMp((AddonPartyList*)AtkStage.Instance()->RaptureAtkUnitManager->GetAddonByName(AddonNames.PartyList));
 
     private static void SetPartyMpVisible(AddonPartyList* addon, int index, bool visible)
     {
@@ -126,7 +126,7 @@ public sealed unsafe class HideMpBarsHandler : IDisposable
         => SetParamMpVisible((AtkUnitBase*)args.Addon.Address, true);
 
     public void ResetParamWidget()
-        => SetParamMpVisible((AtkUnitBase*)AtkStage.Instance()->RaptureAtkUnitManager->GetAddonByName("_ParameterWidget"), true);
+        => SetParamMpVisible((AtkUnitBase*)AtkStage.Instance()->RaptureAtkUnitManager->GetAddonByName(AddonNames.ParameterWidget), true);
 
     private static void SetParamMpVisible(AtkUnitBase* addon, bool visible)
     {
@@ -144,10 +144,10 @@ public sealed unsafe class HideMpBarsHandler : IDisposable
 
     public void Dispose()
     {
-        addonLifecycle.UnregisterListener(AddonEvent.PreUpdate,   "_PartyList",       OnPartyListUpdate);
-        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize, "_PartyList",       OnPartyListFinalize);
-        addonLifecycle.UnregisterListener(AddonEvent.PreUpdate,   "_ParameterWidget", OnParamWidgetUpdate);
-        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize, "_ParameterWidget", OnParamWidgetFinalize);
+        addonLifecycle.UnregisterListener(AddonEvent.PreUpdate,   AddonNames.PartyList,       OnPartyListUpdate);
+        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize, AddonNames.PartyList,       OnPartyListFinalize);
+        addonLifecycle.UnregisterListener(AddonEvent.PreUpdate,   AddonNames.ParameterWidget, OnParamWidgetUpdate);
+        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize, AddonNames.ParameterWidget, OnParamWidgetFinalize);
 
         ResetPartyList();
         ResetParamWidget();

@@ -16,7 +16,6 @@ namespace HoliestFluffiness.Handlers;
 // _Exp ignores the mouse, so clicks go to a borderless ImGui window laid over the bar.
 public sealed unsafe class MediaExpBarHandler : IDisposable
 {
-    private const string AddonName    = "_Exp";
     private const uint   LabelNodeId  = 0x48460001;
     private const uint   TimeNodeId   = 0x48460002;
     private const uint   ButtonNodeId = 0x48460003;
@@ -126,9 +125,9 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         this.addonLifecycle = addonLifecycle;
         this.gameGui        = gameGui;
 
-        addonLifecycle.RegisterListener(AddonEvent.PostUpdate,          AddonName, OnUpdate);
-        addonLifecycle.RegisterListener(AddonEvent.PostRequestedUpdate, AddonName, OnRequestedUpdate);
-        addonLifecycle.RegisterListener(AddonEvent.PreFinalize,         AddonName, OnFinalize);
+        addonLifecycle.RegisterListener(AddonEvent.PostUpdate,          AddonNames.Exp, OnUpdate);
+        addonLifecycle.RegisterListener(AddonEvent.PostRequestedUpdate, AddonNames.Exp, OnRequestedUpdate);
+        addonLifecycle.RegisterListener(AddonEvent.PreFinalize,         AddonNames.Exp, OnFinalize);
     }
 
     public void SetClickAction(Action action) => clickAction = action;
@@ -149,7 +148,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
     private bool TryDrawOverlay()
     {
         if (!overriding || timeNode == null || Song is not { } song) return false;
-        var addon = Common.GetVisibleAddon(gameGui, AddonName);
+        var addon = Common.GetVisibleAddon(gameGui, AddonNames.Exp);
         if (addon == null) return false;
 
         var scale    = addon->Scale;
@@ -268,7 +267,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         {
             // The overlay runs with no window padding, which the tooltip would otherwise inherit
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, TooltipPadding);
-            ImGui.SetTooltip(MediaSnapshot.FormatTime(song.Duration * fraction));
+            Common.Tooltip(MediaSnapshot.FormatTime(song.Duration * fraction));
             ImGui.PopStyleVar();
         }
 
@@ -1088,11 +1087,11 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
 
     public void Dispose()
     {
-        addonLifecycle.UnregisterListener(AddonEvent.PostUpdate,          AddonName, OnUpdate);
-        addonLifecycle.UnregisterListener(AddonEvent.PostRequestedUpdate, AddonName, OnRequestedUpdate);
-        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize,         AddonName, OnFinalize);
+        addonLifecycle.UnregisterListener(AddonEvent.PostUpdate,          AddonNames.Exp, OnUpdate);
+        addonLifecycle.UnregisterListener(AddonEvent.PostRequestedUpdate, AddonNames.Exp, OnRequestedUpdate);
+        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize,         AddonNames.Exp, OnFinalize);
 
-        var addon = (AtkUnitBase*)gameGui.GetAddonByName(AddonName).Address;
+        var addon = (AtkUnitBase*)gameGui.GetAddonByName(AddonNames.Exp).Address;
         if (addon == null) return;
         if (overriding) Restore(addon);
         DestroyNodes(addon);

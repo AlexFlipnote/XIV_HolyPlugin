@@ -206,7 +206,7 @@ public sealed class NearbyHandler : IDisposable
         // One sound per new targeter; ShouldRun already keeps this out of PvP
         if (config.NearbyTargeterSound)
             foreach (var _ in newCurrent.Where(n => CurrentTargeters.All(c => c.GameObjectId != n.GameObjectId)))
-                SoundEngine.PlayConfigured(config.NearbyTargeterSoundPath, "Sounds/Targeting/looking.mp3", config.NearbyTargeterSoundVolume);
+                SoundEngine.PlayConfigured(config.NearbyTargeterSoundPath, SoundPaths.Targeted, config.NearbyTargeterSoundVolume);
 
         foreach (var stopped in CurrentTargeters.Where(c => newCurrent.All(n => n.GameObjectId != c.GameObjectId)))
         {

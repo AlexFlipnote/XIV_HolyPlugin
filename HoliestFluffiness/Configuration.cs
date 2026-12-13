@@ -181,7 +181,7 @@ public class Configuration : IPluginConfiguration
     public Vector4 NearbyColLocalFc          { get; set; } = DefaultNearbyColLocalFc;
     public bool    NearbyColorJobs           { get; set; } = false;
     public bool    NearbyMarkTargeting        { get; set; } = false;
-    public Vector4 NearbyMarkTargetingColour { get; set; } = new(235/255f, 130/255f, 80/255f, 1f);
+    public Vector4 NearbyMarkTargetingColour { get; set; } = Theme.ColOrange;
     public int     NearbyMarkTargetingSize   { get; set; } = 5;
     public bool    NearbyTargeterSound       { get; set; } = false;
     public string  NearbyTargeterSoundPath   { get; set; } = "";

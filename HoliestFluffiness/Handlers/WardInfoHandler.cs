@@ -20,9 +20,7 @@ namespace HoliestFluffiness.Handlers;
 // only run on an explicit button press and can be cancelled; auto-sweep never confirms travel into a ward.
 public sealed unsafe class WardInfoHandler : IDisposable
 {
-    public const string AddonName = "HousingSelectBlock";
     private static readonly TimeSpan SweepStepTimeout = TimeSpan.FromSeconds(4);
-    private const int MaxWardsPerSweep = 30;
     private const int ConsecutiveMissLimit = 2;
 
     // Fixed walk order, so it doesn't depend on dictionary enumeration order
@@ -192,7 +190,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
         sweepMissStreak       = 0;
         sweepExpectedWard     = -1;
         SweptCount            = 0;
-        SweepTotal            = MaxWardsPerSweep;
+        SweepTotal            = GameConstants.WardsPerDistrict;
         IsSweeping            = true;
 
         FireNextWard(addon);
@@ -247,7 +245,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
     {
         if (!IsSweeping) return;
 
-        if (sweepMissStreak >= ConsecutiveMissLimit || sweepNextIndex >= MaxWardsPerSweep)
+        if (sweepMissStreak >= ConsecutiveMissLimit || sweepNextIndex >= GameConstants.WardsPerDistrict)
         {
             log.Debug("[HF] WardInfo: sweep finished after {Count} wards.", SweptCount);
             IsSweeping = false;
@@ -581,7 +579,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
 
     private AtkUnitBase* GetAddon()
     {
-        return Common.GetVisibleAddon(gameGui, AddonName);
+        return Common.GetVisibleAddon(gameGui, AddonNames.HousingSelectBlock);
     }
 
     public void Dispose()

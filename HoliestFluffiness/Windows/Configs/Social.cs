@@ -143,7 +143,7 @@ public partial class ConfigWindow
         ImGui.BeginDisabled(!configuration.NearbyTargeterSound);
         DrawSoundPicker(
             "nearbytargeter", "Targeting sound",
-            Path.Combine(pluginInterface.AssemblyLocation.DirectoryName!, "Sounds", "Targeting", "looking.mp3"),
+            SoundEngine.Bundled(SoundPaths.Targeted),
             configuration.NearbyTargeterSoundPath,
             configuration.NearbyTargeterSoundVolume,
             p => { configuration.NearbyTargeterSoundPath   = p; configuration.Save(); },
@@ -155,10 +155,8 @@ public partial class ConfigWindow
         SubsectionLabel("House doorbell",
             "Alerts when players enter or leave a house, or are already present when you arrive.");
 
-        var doorbellDir = Path.Combine(pluginInterface.AssemblyLocation.DirectoryName!, "Sounds", "Doorbell");
-
         DrawDoorbellBlock(
-            "doorbellenter", "Someone entered", Path.Combine(doorbellDir, "doorbell.mp3"), () => onTestDoorbell?.Invoke(0),
+            "doorbellenter", "Someone entered", SoundEngine.Bundled(SoundPaths.DoorbellEnter), () => onTestDoorbell?.Invoke(0),
             configuration.DoorbellEnterChat,    v => configuration.DoorbellEnterChat = v,
             configuration.DoorbellEnterText,    v => configuration.DoorbellEnterText = v, Configuration.DefaultDoorbellEnterText,
             configuration.DoorbellEnterSound,   v => configuration.DoorbellEnterSound = v,
@@ -167,7 +165,7 @@ public partial class ConfigWindow
             firstSet: true);
 
         DrawDoorbellBlock(
-            "doorbellalready", "Already inside when you arrive", Path.Combine(doorbellDir, "doorbell.mp3"), () => onTestDoorbell?.Invoke(1),
+            "doorbellalready", "Already inside when you arrive", SoundEngine.Bundled(SoundPaths.DoorbellEnter), () => onTestDoorbell?.Invoke(1),
             configuration.DoorbellAlreadyHereChat,    v => configuration.DoorbellAlreadyHereChat = v,
             configuration.DoorbellAlreadyHereText,    v => configuration.DoorbellAlreadyHereText = v, Configuration.DefaultDoorbellAlreadyHereText,
             configuration.DoorbellAlreadyHereSound,   v => configuration.DoorbellAlreadyHereSound = v,
@@ -175,7 +173,7 @@ public partial class ConfigWindow
             configuration.DoorbellAlreadyHereSoundVolume, v => configuration.DoorbellAlreadyHereSoundVolume = v);
 
         DrawDoorbellBlock(
-            "doorbellleave", "Someone left", Path.Combine(doorbellDir, "leave.mp3"), () => onTestDoorbell?.Invoke(2),
+            "doorbellleave", "Someone left", SoundEngine.Bundled(SoundPaths.DoorbellLeave), () => onTestDoorbell?.Invoke(2),
             configuration.DoorbellLeaveChat,    v => configuration.DoorbellLeaveChat = v,
             configuration.DoorbellLeaveText,    v => configuration.DoorbellLeaveText = v, Configuration.DefaultDoorbellLeaveText,
             configuration.DoorbellLeaveSound,   v => configuration.DoorbellLeaveSound = v,
@@ -195,14 +193,12 @@ public partial class ConfigWindow
         ImGui.Dummy(new Vector2(0, 8));
         ImGui.BeginDisabled(!configuration.CommendationEnabled);
 
-        var cDir = Path.Combine(pluginInterface.AssemblyLocation.DirectoryName!, "Sounds", "Congratulations");
-
         SectionRow();
         Common.DimmedText("1/3 commends:");
         ImGui.Dummy(new Vector2(0, 2));
         DrawSoundPicker(
             "commendot", "Commendation sound: 1/3",
-            Path.Combine(cDir, "one-third.mp3"),
+            SoundEngine.Bundled(SoundPaths.CommendOneThird),
             configuration.CommendationOneThirdPath,
             configuration.CommendationOneThirdVolume,
             p => { configuration.CommendationOneThirdPath   = p; configuration.Save(); },
@@ -213,7 +209,7 @@ public partial class ConfigWindow
         ImGui.Dummy(new Vector2(0, 2));
         DrawSoundPicker(
             "commendtt", "Commendation sound: 2/3",
-            Path.Combine(cDir, "two-thirds.mp3"),
+            SoundEngine.Bundled(SoundPaths.CommendTwoThirds),
             configuration.CommendationTwoThirdsPath,
             configuration.CommendationTwoThirdsVolume,
             p => { configuration.CommendationTwoThirdsPath   = p; configuration.Save(); },
@@ -224,7 +220,7 @@ public partial class ConfigWindow
         ImGui.Dummy(new Vector2(0, 2));
         DrawSoundPicker(
             "commendth", "Commendation sound: 3/3",
-            Path.Combine(cDir, "three-thirds.mp3"),
+            SoundEngine.Bundled(SoundPaths.CommendThreeThirds),
             configuration.CommendationThreeThirdsPath,
             configuration.CommendationThreeThirdsVolume,
             p => { configuration.CommendationThreeThirdsPath   = p; configuration.Save(); },
@@ -235,7 +231,7 @@ public partial class ConfigWindow
         ImGui.Dummy(new Vector2(0, 2));
         DrawSoundPicker(
             "commendas", "Commendation sound: all 7 (full party)",
-            Path.Combine(cDir, "all-seven.mp3"),
+            SoundEngine.Bundled(SoundPaths.CommendAllSeven),
             configuration.CommendationAllSevenPath,
             configuration.CommendationAllSevenVolume,
             p => { configuration.CommendationAllSevenPath   = p; configuration.Save(); },

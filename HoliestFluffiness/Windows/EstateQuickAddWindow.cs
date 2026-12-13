@@ -18,7 +18,6 @@ public sealed class EstateQuickAddWindow : Window
     private readonly Action<string, int, int> onAdd;
     private readonly Action<int> onEdit;
 
-    private const string AddonName = "HousingSignBoard";
 
     // "Plot 29, 4th Ward, Mist (Medium)"
     private static readonly Regex LocationRx = new(@"Plot (\d+), (\d+)\w+ Ward, ([^(\r\n]+)", RegexOptions.Compiled);
@@ -57,7 +56,7 @@ public sealed class EstateQuickAddWindow : Window
 
     public override unsafe void PreOpenCheck()
     {
-        var addon = Enabled ? Common.GetVisibleAddon(gameGui, AddonName) : null;
+        var addon = Enabled ? Common.GetVisibleAddon(gameGui, AddonNames.HousingSignBoard) : null;
         var now   = Environment.TickCount64;
         if (addon == null)
         {
@@ -88,7 +87,7 @@ public sealed class EstateQuickAddWindow : Window
     {
         Common.PushWindowTheme();
 
-        var addon = Common.GetVisibleAddon(gameGui, AddonName);
+        var addon = Common.GetVisibleAddon(gameGui, AddonNames.HousingSignBoard);
         if (addon == null || addon->WindowNode == null) return;
 
         var win = &addon->WindowNode->AtkResNode;

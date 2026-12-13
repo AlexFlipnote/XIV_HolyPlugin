@@ -671,7 +671,6 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
         return result;
     }
 
-    private const string FcWindowAddonName = "FreeCompany";
     private const string FcWindowOpenCommand = "/freecompanycmd";
 
     // Not exposed by InfoProxyFreeCompany, so read straight off the FreeCompanyCreditShop agent. The
@@ -773,7 +772,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
     }
 
     private static unsafe AtkUnitBase* GetFcWindowAddon() =>
-        (AtkUnitBase*)AtkStage.Instance()->RaptureAtkUnitManager->GetAddonByName(FcWindowAddonName);
+        (AtkUnitBase*)AtkStage.Instance()->RaptureAtkUnitManager->GetAddonByName(AddonNames.FreeCompany);
 
     private async Task<string?> CollectInventoryAsync(CancellationToken token)
     {

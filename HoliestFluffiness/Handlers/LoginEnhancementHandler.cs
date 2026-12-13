@@ -33,7 +33,7 @@ public sealed unsafe class LoginEnhancementHandler : IDisposable
         this.dataManager    = dataManager;
         this.log            = log;
 
-        addonLifecycle.RegisterListener(AddonEvent.PostSetup, "Logo", OnLogoSetup);
+        addonLifecycle.RegisterListener(AddonEvent.PostSetup, AddonNames.Logo, OnLogoSetup);
 
         charaSelectHook = Common.TryCreateHook<UpdateCharaSelectDelegate>(
             (nint)AgentLobby.MemberFunctionPointers.UpdateCharaSelectDisplay, CharaSelectDetour, gameInterop, log,
@@ -107,7 +107,7 @@ public sealed unsafe class LoginEnhancementHandler : IDisposable
 
     public void Dispose()
     {
-        addonLifecycle.UnregisterListener(AddonEvent.PostSetup, "Logo", OnLogoSetup);
+        addonLifecycle.UnregisterListener(AddonEvent.PostSetup, AddonNames.Logo, OnLogoSetup);
         charaSelectHook?.Dispose();
         loginWaitHook?.Dispose();
     }

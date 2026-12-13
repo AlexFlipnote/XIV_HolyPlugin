@@ -62,6 +62,18 @@ internal static class Theme
     internal static readonly Vector4 ColBlueMid = ColBlue with { W = 0.35f };
     internal static readonly Vector4 ColBlueSub = ColBlue with { W = 0.18f };
 
+    // Orange accent for players targeting you (nearby list, default mark colour). Same in both themes.
+    internal static readonly Vector4 ColOrange = new(235/255f, 130/255f, 80/255f, 1f); // #EB8250
+
+    // Native game UI (server info bar text). Never follows the ImGui theme.
+    internal static readonly Vector4 GameGreen = new(80/255f, 200/255f, 80/255f, 1f); // #50C850
+
+    // PvP kill callouts, brighter than the UI palette so they read over the game world
+    internal static readonly Vector4 CalloutWhite  = new(1f, 1f, 1f, 1f);
+    internal static readonly Vector4 CalloutPurple = new(0.71f, 0.45f, 1f, 1f);
+    internal static readonly Vector4 CalloutOrange = new(1f, 0.55f, 0.20f, 1f);
+    internal static readonly Vector4 CalloutGold   = new(1f, 0.80f, 0.25f, 1f);
+
     // Tinted fills behind content (fate progress bars)
     internal static Vector4 ColRedBg     => UseCustom ? ColRed  with { W = 0.45f } : ImGuiColors.ErrorBackground;
     internal static Vector4 ColWarningBg => UseCustom ? ColGold with { W = 0.40f } : ImGuiColors.WarningBackground;

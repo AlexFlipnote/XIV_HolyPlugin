@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
-using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -71,7 +70,6 @@ public sealed class ServerInfoHandler : IDisposable
     private static readonly long FpsLiveWindowTicks = Stopwatch.Frequency / 4; // 250ms
     private long fpsLiveWindowStart;
     // Game text, not ImGui, so a fixed colour rather than Theme (same #50C850 as the custom theme green)
-    private static readonly Vector4 FpsLimitGreen = new(80 / 255f, 200 / 255f, 80 / 255f, 1f);
     private int  fpsLiveFrames;
     private int  fpsLiveValue;
     private uint lastDcId;
@@ -217,7 +215,7 @@ public sealed class ServerInfoHandler : IDisposable
 
         var text = $"{fps} fps";
         dtrFps.Text = green
-            ? new Lumina.Text.SeStringBuilder().PushColorRgba(FpsLimitGreen).Append(text).PopColor()
+            ? new Lumina.Text.SeStringBuilder().PushColorRgba(Theme.GameGreen).Append(text).PopColor()
                 .ToReadOnlySeString().ToDalamudString()
             : text;
         SetTooltip(dtrFps, green ? $"{text} (limited to {fpsLimiter!.ActiveTarget})" : text);
@@ -290,7 +288,7 @@ public sealed class ServerInfoHandler : IDisposable
 
         var stage = AtkStage.Instance();
         if (stage == null) return;
-        var addon = stage->RaptureAtkUnitManager->GetAddonByName("_DTR");
+        var addon = stage->RaptureAtkUnitManager->GetAddonByName(AddonNames.Dtr);
         if (addon == null || !addon->IsVisible) return;
 
         // The entry's text node is the one sitting at the left edge of its bounds

@@ -299,7 +299,7 @@ public class MediaWindow : Window, IDisposable
         }
         else if (ImGui.IsItemHovered())
         {
-            ImGui.SetTooltip("Click or drag to seek");
+            Common.Tooltip("Click or drag to seek");
         }
 
         if (scrubbing && ImGui.IsItemDeactivated())

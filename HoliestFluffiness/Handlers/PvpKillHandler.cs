@@ -23,10 +23,10 @@ public sealed unsafe class PvpKillHandler : IDisposable
         public string Id => System.IO.Path.GetFileNameWithoutExtension(Sound);
     }
 
-    private static readonly Vector4 White  = new(1f, 1f, 1f, 1f);
-    private static readonly Vector4 Purple = new(0.71f, 0.45f, 1f, 1f);
-    private static readonly Vector4 Orange = new(1f, 0.55f, 0.20f, 1f);
-    private static readonly Vector4 Gold   = new(1f, 0.80f, 0.25f, 1f);
+    private static readonly Vector4 White  = Theme.CalloutWhite;
+    private static readonly Vector4 Purple = Theme.CalloutPurple;
+    private static readonly Vector4 Orange = Theme.CalloutOrange;
+    private static readonly Vector4 Gold   = Theme.CalloutGold;
 
     // Index = kills in the streak window - 1. Like League, nothing past a penta; the spree callouts carry on from there.
     public static readonly Callout[] Multikills =
@@ -177,7 +177,7 @@ public sealed unsafe class PvpKillHandler : IDisposable
         var killerOwnerId = OwnerOf(killerId);
         sprees.Remove(victimId);
         // No killer (falling off the map and the like) is nobody's spree
-        if (killerId is not (0 or 0xE0000000))
+        if (killerId is not (0 or GameConstants.InvalidEntityId))
             sprees[killerOwnerId] = sprees.GetValueOrDefault(killerOwnerId) + 1;
 
         if (victimId == localId)
@@ -223,7 +223,7 @@ public sealed unsafe class PvpKillHandler : IDisposable
     private uint OwnerOf(uint entityId)
     {
         var obj = objectTable.SearchByEntityId(entityId);
-        return obj != null && obj.OwnerId is not (0 or 0xE0000000) ? obj.OwnerId : entityId;
+        return obj != null && obj.OwnerId is not (0 or GameConstants.InvalidEntityId) ? obj.OwnerId : entityId;
     }
 
     // Enemies are the players outside our party. Any alliance member means a large-scale mode, where Ace is skipped.

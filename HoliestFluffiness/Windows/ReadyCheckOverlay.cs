@@ -41,10 +41,10 @@ public class ReadyCheckOverlay : HfOverlayWindow, IDisposable
 
     public override unsafe void Draw()
     {
-        var pParty     = (AddonPartyList*)gameGui.GetAddonByName("_PartyList").Address;
-        var pAlliance1 = (AddonAllianceListX*)gameGui.GetAddonByName("_AllianceList1").Address;
-        var pAlliance2 = (AddonAllianceListX*)gameGui.GetAddonByName("_AllianceList2").Address;
-        var pCrossWorld = (AddonAlliance48*)gameGui.GetAddonByName("Alliance48").Address;
+        var pParty     = (AddonPartyList*)gameGui.GetAddonByName(AddonNames.PartyList).Address;
+        var pAlliance1 = (AddonAllianceListX*)gameGui.GetAddonByName(AddonNames.AllianceList1).Address;
+        var pAlliance2 = (AddonAllianceListX*)gameGui.GetAddonByName(AddonNames.AllianceList2).Address;
+        var pCrossWorld = (AddonAlliance48*)gameGui.GetAddonByName(AddonNames.Alliance48).Address;
         var drawList = ImGui.GetWindowDrawList();
 
         foreach (var e in handler.GetData())

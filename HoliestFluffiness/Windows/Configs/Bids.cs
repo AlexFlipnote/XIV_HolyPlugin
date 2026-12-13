@@ -42,7 +42,7 @@ public partial class ConfigWindow
                             if (ImGui.Selectable($"{rec.Name}##sel{bid.Id}", false, ImGuiSelectableFlags.None))
                                 onGoToBid(rec, bid);
                             ImGui.PopStyleColor();
-                            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"Switch to {rec.Name} and teleport to {bid.District} W{bid.Ward} P{bid.Plot}");
+                            if (ImGui.IsItemHovered()) Common.Tooltip($"Switch to {rec.Name} and teleport to {bid.District} W{bid.Ward} P{bid.Plot}");
                         }
                         else
                         {
@@ -80,7 +80,7 @@ public partial class ConfigWindow
                     ImGui.PushStyleColor(ImGuiCol.Text, armed ? Theme.ColRed : Theme.ColWhiteDim);
                     if (ImGui.SmallButton($"X##{t.Bid.Id}") && armed) onDelete(t.Bid.Id);
                     ImGui.PopStyleColor();
-                    if (ImGui.IsItemHovered()) ImGui.SetTooltip("Hold Ctrl and click to delete this bid");
+                    if (ImGui.IsItemHovered()) Common.Tooltip("Hold Ctrl and click to delete this bid");
                     PopButton();
                 }),
         ];
@@ -90,7 +90,7 @@ public partial class ConfigWindow
     {
         if (cachedBids == null) LoadBids();
 
-        bool lifestreamOn  = Common.IsPluginLoaded(pluginInterface, "Lifestream");
+        bool lifestreamOn  = LifestreamIpc.IsLoaded(pluginInterface);
         string? currentKey = Common.GetCurrentPlayerKey(objectTable);
 
         int bidCount = cachedBids?.Count ?? 0;

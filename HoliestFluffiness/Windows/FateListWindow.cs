@@ -185,7 +185,7 @@ public sealed class FateListWindow : Window
                 var col = ImGui.GetColorU32(Theme.ColGoldSub);
                 ImGui.TableSetBgColor(ImGuiTableBgTarget.CellBg, col, ColIcon);
                 ImGui.TableSetBgColor(ImGuiTableBgTarget.CellBg, col, ColName);
-                ImGui.SetTooltip($"{fate.Name.TextValue}\nClick to flag on the map.");
+                Common.Tooltip($"{fate.Name.TextValue}\nClick to flag on the map.");
                 if (ImGui.IsMouseClicked(ImGuiMouseButton.Left))
                     FocusFateOnMap(fate);
             }

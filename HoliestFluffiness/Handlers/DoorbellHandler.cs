@@ -139,7 +139,7 @@ public sealed class DoorbellHandler : IDisposable
     private void OnEntered(string name, uint worldId)
     {
         if (config.DoorbellEnterSound)
-            SoundEngine.PlayConfigured(config.DoorbellEnterSoundPath, "Sounds/Doorbell/doorbell.mp3", config.DoorbellEnterSoundVolume);
+            SoundEngine.PlayConfigured(config.DoorbellEnterSoundPath, SoundPaths.DoorbellEnter, config.DoorbellEnterSoundVolume);
         if (config.DoorbellEnterChat)
             PrintChat(name, worldId, config.DoorbellEnterText);
     }
@@ -147,7 +147,7 @@ public sealed class DoorbellHandler : IDisposable
     private void OnLeft(string name, uint worldId)
     {
         if (config.DoorbellLeaveSound)
-            SoundEngine.PlayConfigured(config.DoorbellLeaveSoundPath, "Sounds/Doorbell/leave.mp3", config.DoorbellLeaveSoundVolume);
+            SoundEngine.PlayConfigured(config.DoorbellLeaveSoundPath, SoundPaths.DoorbellLeave, config.DoorbellLeaveSoundVolume);
         if (config.DoorbellLeaveChat)
             PrintChat(name, worldId, config.DoorbellLeaveText);
     }
@@ -155,7 +155,7 @@ public sealed class DoorbellHandler : IDisposable
     private void OnAlreadyHere(List<(string Name, string World, uint WorldId)> players)
     {
         if (config.DoorbellAlreadyHereSound)
-            SoundEngine.PlayConfigured(config.DoorbellAlreadyHereSoundPath, "Sounds/Doorbell/doorbell.mp3", config.DoorbellAlreadyHereSoundVolume);
+            SoundEngine.PlayConfigured(config.DoorbellAlreadyHereSoundPath, SoundPaths.DoorbellEnter, config.DoorbellAlreadyHereSoundVolume);
         if (config.DoorbellAlreadyHereChat)
             foreach (var p in players)
                 PrintChat(p.Name, p.WorldId, config.DoorbellAlreadyHereText);
@@ -167,11 +167,11 @@ public sealed class DoorbellHandler : IDisposable
         var (chat, sound, text, soundPath, defaultRel, vol) = which switch
         {
             1 => (config.DoorbellAlreadyHereChat, config.DoorbellAlreadyHereSound, config.DoorbellAlreadyHereText,
-                  config.DoorbellAlreadyHereSoundPath, "Sounds/Doorbell/doorbell.mp3", config.DoorbellAlreadyHereSoundVolume),
+                  config.DoorbellAlreadyHereSoundPath, SoundPaths.DoorbellEnter, config.DoorbellAlreadyHereSoundVolume),
             2 => (config.DoorbellLeaveChat, config.DoorbellLeaveSound, config.DoorbellLeaveText,
-                  config.DoorbellLeaveSoundPath, "Sounds/Doorbell/leave.mp3", config.DoorbellLeaveSoundVolume),
+                  config.DoorbellLeaveSoundPath, SoundPaths.DoorbellLeave, config.DoorbellLeaveSoundVolume),
             _ => (config.DoorbellEnterChat, config.DoorbellEnterSound, config.DoorbellEnterText,
-                  config.DoorbellEnterSoundPath, "Sounds/Doorbell/doorbell.mp3", config.DoorbellEnterSoundVolume),
+                  config.DoorbellEnterSoundPath, SoundPaths.DoorbellEnter, config.DoorbellEnterSoundVolume),
         };
 
         if (sound)

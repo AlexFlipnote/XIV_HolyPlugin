@@ -40,8 +40,8 @@ public sealed unsafe class ClientTweaksHandler : IDisposable
         this.windowHandle   = windowHandle;
         this.clientState    = clientState;
 
-        addonLifecycle.RegisterListener(AddonEvent.PostSetup,           "_ActionBar", OnActionBarUpdate);
-        addonLifecycle.RegisterListener(AddonEvent.PostRequestedUpdate, "_ActionBar", OnActionBarUpdate);
+        addonLifecycle.RegisterListener(AddonEvent.PostSetup,           AddonNames.ActionBar, OnActionBarUpdate);
+        addonLifecycle.RegisterListener(AddonEvent.PostRequestedUpdate, AddonNames.ActionBar, OnActionBarUpdate);
         addonLifecycle.RegisterListener(AddonEvent.PostSetup, AlwaysYesAddons, OnAlwaysYesSetup);
         framework.Update += OnFrameworkUpdate;
 
@@ -76,8 +76,8 @@ public sealed unsafe class ClientTweaksHandler : IDisposable
         var addon = args.Addon.Address;
         switch (args.AddonName)
         {
-            case "SelectYesno":                   DelayedSetFocusYes(args.AddonName, 8, 9, 4, 1); break;
-            case "ContentsFinderConfirm":         SetFocusYes(addon, 63); break;
+            case AddonNames.SelectYesno:                   DelayedSetFocusYes(args.AddonName, 8, 9, 4, 1); break;
+            case AddonNames.ContentsFinderConfirm:         SetFocusYes(addon, 63); break;
             case "ShopCardDialog":                SetFocusYes(addon, 16); break;
             case "RetainerTaskAsk":               SetFocusYes(addon, 40); break;
             case "RetainerItemTransferList":      SetFocusYes(addon, 7); break;
@@ -188,7 +188,7 @@ public sealed unsafe class ClientTweaksHandler : IDisposable
     public void RestoreHotbarLock() => SetHotbarLockVisible(ActionBar(), true);
 
     private static AtkUnitBase* ActionBar() =>
-        (AtkUnitBase*)AtkStage.Instance()->RaptureAtkUnitManager->GetAddonByName("_ActionBar");
+        (AtkUnitBase*)AtkStage.Instance()->RaptureAtkUnitManager->GetAddonByName(AddonNames.ActionBar);
 
     // Node 21 on the main hotbar is the lock toggle
     private static void SetHotbarLockVisible(AtkUnitBase* addon, bool visible)
@@ -201,8 +201,8 @@ public sealed unsafe class ClientTweaksHandler : IDisposable
     public void Dispose()
     {
         framework.Update -= OnFrameworkUpdate;
-        addonLifecycle.UnregisterListener(AddonEvent.PostSetup,           "_ActionBar", OnActionBarUpdate);
-        addonLifecycle.UnregisterListener(AddonEvent.PostRequestedUpdate, "_ActionBar", OnActionBarUpdate);
+        addonLifecycle.UnregisterListener(AddonEvent.PostSetup,           AddonNames.ActionBar, OnActionBarUpdate);
+        addonLifecycle.UnregisterListener(AddonEvent.PostRequestedUpdate, AddonNames.ActionBar, OnActionBarUpdate);
         addonLifecycle.UnregisterListener(AddonEvent.PostSetup, AlwaysYesAddons, OnAlwaysYesSetup);
 
         if (config.HotbarLockHidden)

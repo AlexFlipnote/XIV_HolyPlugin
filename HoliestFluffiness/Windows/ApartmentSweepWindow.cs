@@ -121,7 +121,7 @@ public sealed class ApartmentSweepWindow : Window
                 handler.Continue();
             Common.PopGreyButton();
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Keep searching from the next building and collect more vacancies.");
+                Common.Tooltip("Keep searching from the next building and collect more vacancies.");
             ImGui.SameLine();
         }
 

@@ -49,7 +49,7 @@ public sealed unsafe class CastBarHandler : IDisposable
             (nint)ActionManager.MemberFunctionPointers.OpenCastBar, OpenCastBarDetour, gameInterop, log,
             "[HF] CastBar: OpenCastBar hook failed.");
 
-        addonLifecycle.RegisterListener(AddonEvent.PreRefresh, "_CastBar", OnCastBarPreRefresh);
+        addonLifecycle.RegisterListener(AddonEvent.PreRefresh, AddonNames.CastBar, OnCastBarPreRefresh);
         clientState.TerritoryChanged += OnTerritoryChanged;
     }
 
@@ -152,7 +152,7 @@ public sealed unsafe class CastBarHandler : IDisposable
     public void Dispose()
     {
         clientState.TerritoryChanged -= OnTerritoryChanged;
-        addonLifecycle.UnregisterListener(AddonEvent.PreRefresh, "_CastBar", OnCastBarPreRefresh);
+        addonLifecycle.UnregisterListener(AddonEvent.PreRefresh, AddonNames.CastBar, OnCastBarPreRefresh);
         teleportHook?.Dispose();
         castBarOpenHook?.Dispose();
     }

@@ -1,0 +1,21 @@
+namespace HoliestFluffiness;
+
+// Bundled default sounds, relative to the plugin folder. Resolve to a full path with SoundEngine.Bundled.
+internal static class SoundPaths
+{
+    internal const string CombatCritical       = "Sounds/Combat/critical.wav";
+    internal const string CombatDirectCritical = "Sounds/Combat/direct_critical.wav";
+    internal const string CombatHeal           = "Sounds/Combat/heal.mp3";
+
+    internal const string CommendOneThird    = "Sounds/Congratulations/one-third.mp3";
+    internal const string CommendTwoThirds   = "Sounds/Congratulations/two-thirds.mp3";
+    internal const string CommendThreeThirds = "Sounds/Congratulations/three-thirds.mp3";
+    internal const string CommendAllSeven    = "Sounds/Congratulations/all-seven.mp3";
+
+    internal const string DoorbellEnter = "Sounds/Doorbell/doorbell.mp3";
+    internal const string DoorbellLeave = "Sounds/Doorbell/leave.mp3";
+
+    internal const string FoodCheck      = "Sounds/FoodCheck/hungry.mp3";
+    internal const string Targeted       = "Sounds/Targeting/looking.mp3";
+    internal const string ApartmentFound = "Sounds/WardInfo/tada.mp3";
+}

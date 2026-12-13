@@ -412,8 +412,8 @@ public sealed class Plugin : IDalamudPlugin
         ClientState.Login  += OnLogin;
         ClientState.Logout += OnLogout;
 
-        AddonLifecycle.RegisterListener(AddonEvent.PostSetup, "_TitleMenu",           OnCharaSelectForPicker);
-        AddonLifecycle.RegisterListener(AddonEvent.PostSetup, "_CharaSelectListMenu", OnCharaSelectListOpened);
+        AddonLifecycle.RegisterListener(AddonEvent.PostSetup, AddonNames.TitleMenu,           OnCharaSelectForPicker);
+        AddonLifecycle.RegisterListener(AddonEvent.PostSetup, AddonNames.CharaSelectListMenu, OnCharaSelectListOpened);
 
         ChatGui.ChatMessage += OnChatMessageFlash;
         ChatGui.ChatMessage += OnChatMessageZone;
@@ -506,7 +506,7 @@ public sealed class Plugin : IDalamudPlugin
             else
                 ChatGui.PrintError($"[HF] Ambiguous: {string.Join(", ", matches.Select(r => $"{r.Name}@{r.World}"))}");
         }
-        else if (int.TryParse(parts[1], out int slot) && slot >= 1 && slot <= 8)
+        else if (int.TryParse(parts[1], out int slot) && slot >= 1 && slot <= GameConstants.MaxCharacterSlots)
         {
             var world = WorldResolver.Resolve(parts[0], DataManager) ?? parts[0];
             var rec = characterDb.GetByWorldAndSlot(world, slot);
@@ -553,7 +553,7 @@ public sealed class Plugin : IDalamudPlugin
             return;
         }
 
-        if (!Common.IsPluginLoaded(PluginInterface, "Lifestream"))
+        if (!LifestreamIpc.IsLoaded(PluginInterface))
         {
             ChatGui.PrintError("[HF] /ht needs Lifestream installed and loaded.");
             return;
@@ -765,7 +765,7 @@ public sealed class Plugin : IDalamudPlugin
                         : $"Switching to {name} ({world})\nDestination: {destLabel}"
                 );
                 // Return type is ErrorCode enum, use object to avoid InvalidCastException
-                PluginInterface.GetIpcSubscriber<string, string, object>("Lifestream.ChangeCharacter")
+                PluginInterface.GetIpcSubscriber<string, string, object>(LifestreamIpc.ChangeCharacter)
                                .InvokeFunc(name, world);
                 loginInfoWindow.SetChangingState(name, world);
             });
@@ -796,7 +796,7 @@ public sealed class Plugin : IDalamudPlugin
         if (now - houseBusyCheckedMs < 500) return houseBusyReason;
         houseBusyCheckedMs = now;
         houseBusyReason =
-            !Common.IsPluginLoaded(PluginInterface, "Lifestream") ? "Needs Lifestream installed and loaded." :
+            !LifestreamIpc.IsLoaded(PluginInterface) ? "Needs Lifestream installed and loaded." :
             switchingCharacter                                  ? "Switching characters, hold on." :
             IsLifestreamBusy()                                  ? "Lifestream is busy, wait for it to finish." :
             ClientState.IsLoggedIn && Common.IsBetweenAreas(Condition) ? "Wait for the loading screen to finish." :
@@ -806,7 +806,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private bool IsLifestreamBusy()
     {
-        try { return PluginInterface.GetIpcSubscriber<bool>("Lifestream.IsBusy").InvokeFunc(); }
+        try { return PluginInterface.GetIpcSubscriber<bool>(LifestreamIpc.IsBusy).InvokeFunc(); }
         catch { return false; }
     }
 
@@ -988,7 +988,7 @@ public sealed class Plugin : IDalamudPlugin
     private void ApplyClientTitle()
     {
         var prefix = configuration.ClientTitlePrefix.Trim();
-        SetWindowText(windowHandle, string.IsNullOrEmpty(prefix) ? "FINAL FANTASY XIV" : prefix);
+        SetWindowText(windowHandle, string.IsNullOrEmpty(prefix) ? GameConstants.DefaultWindowTitle : prefix);
     }
 
     private void UpdateClientTitle()
@@ -1028,8 +1028,8 @@ public sealed class Plugin : IDalamudPlugin
         SetWindowText(windowHandle, originalTitle);
         ClientState.Login  -= OnLogin;
         ClientState.Logout -= OnLogout;
-        AddonLifecycle.UnregisterListener(AddonEvent.PostSetup, "_TitleMenu",           OnCharaSelectForPicker);
-        AddonLifecycle.UnregisterListener(AddonEvent.PostSetup, "_CharaSelectListMenu", OnCharaSelectListOpened);
+        AddonLifecycle.UnregisterListener(AddonEvent.PostSetup, AddonNames.TitleMenu,           OnCharaSelectForPicker);
+        AddonLifecycle.UnregisterListener(AddonEvent.PostSetup, AddonNames.CharaSelectListMenu, OnCharaSelectListOpened);
         ChatGui.ChatMessage -= OnChatMessageFlash;
         ChatGui.ChatMessage -= OnChatMessageZone;
         ChatGui.LogMessage -= OnLogMessageFlash;

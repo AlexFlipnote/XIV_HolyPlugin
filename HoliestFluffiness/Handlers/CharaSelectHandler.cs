@@ -33,9 +33,9 @@ public sealed class CharaSelectHandler : IDisposable
         this.noKillHandler  = noKillHandler;
         this.onAutoLogin    = onAutoLogin;
 
-        addonLifecycle.RegisterListener(AddonEvent.PostSetup,   "_CharaSelectListMenu", OnCharaSelectList);
-        addonLifecycle.RegisterListener(AddonEvent.PostRefresh, "_CharaSelectListMenu", OnCharaSelectList);
-        addonLifecycle.RegisterListener(AddonEvent.PostSetup,   "Dialogue",             OnDialogueSetup);
+        addonLifecycle.RegisterListener(AddonEvent.PostSetup,   AddonNames.CharaSelectListMenu, OnCharaSelectList);
+        addonLifecycle.RegisterListener(AddonEvent.PostRefresh, AddonNames.CharaSelectListMenu, OnCharaSelectList);
+        addonLifecycle.RegisterListener(AddonEvent.PostSetup,   AddonNames.Dialogue,             OnDialogueSetup);
     }
 
     private void OnCharaSelectList(AddonEvent type, AddonArgs args)
@@ -127,7 +127,7 @@ public sealed class CharaSelectHandler : IDisposable
     {
         var stage = AtkStage.Instance();
         if (stage == null) return;
-        var addon = stage->RaptureAtkUnitManager->GetAddonByName("Dialogue");
+        var addon = stage->RaptureAtkUnitManager->GetAddonByName(AddonNames.Dialogue);
         // A different Dialogue opened since setup isn't ours to click
         if (addon == null || (nint)addon != expected || !addon->IsReady) return;
 
@@ -140,9 +140,9 @@ public sealed class CharaSelectHandler : IDisposable
 
     public void Dispose()
     {
-        addonLifecycle.UnregisterListener(AddonEvent.PostSetup,   "_CharaSelectListMenu", OnCharaSelectList);
-        addonLifecycle.UnregisterListener(AddonEvent.PostRefresh, "_CharaSelectListMenu", OnCharaSelectList);
-        addonLifecycle.UnregisterListener(AddonEvent.PostSetup,   "Dialogue",             OnDialogueSetup);
+        addonLifecycle.UnregisterListener(AddonEvent.PostSetup,   AddonNames.CharaSelectListMenu, OnCharaSelectList);
+        addonLifecycle.UnregisterListener(AddonEvent.PostRefresh, AddonNames.CharaSelectListMenu, OnCharaSelectList);
+        addonLifecycle.UnregisterListener(AddonEvent.PostSetup,   AddonNames.Dialogue,             OnDialogueSetup);
         Common.CancelAndDispose(ref autoLoginCts);
     }
 }

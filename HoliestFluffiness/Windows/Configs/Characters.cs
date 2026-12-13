@@ -47,7 +47,7 @@ public partial class ConfigWindow
                 onSwitchCharacter(rec.Name, rec.World);
             ImGui.PopStyleColor();
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip($"Click to switch to {rec.Name} on {rec.World}");
+                Common.Tooltip($"Click to switch to {rec.Name} on {rec.World}");
         }
         else
         {
@@ -97,7 +97,7 @@ public partial class ConfigWindow
                     if (fc.Length > 0 && r.Rec.FcLeader)
                     {
                         Common.GreenText(fc);
-                        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Leader of this Free Company");
+                        if (ImGui.IsItemHovered()) Common.Tooltip("Leader of this Free Company");
                     }
                     else
                     {
@@ -144,14 +144,14 @@ public partial class ConfigWindow
             {
                 PushButton();
                 if (ImGui.SmallButton($"~##{r.Rec.Key}")) onReset(r.Rec.Key);
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip("Clear cached data for this character, it refills on next login");
+                if (ImGui.IsItemHovered()) Common.Tooltip("Clear cached data for this character, it refills on next login");
                 ImGui.SameLine(0, 2);
                 // Ctrl gate so a stray click can't wipe a row
                 bool armed = ImGui.GetIO().KeyCtrl;
                 ImGui.PushStyleColor(ImGuiCol.Text, armed ? Theme.ColRed : Theme.ColWhiteDim);
                 if (ImGui.SmallButton($"X##{r.Rec.Key}") && armed) onDelete(r.Rec.Key);
                 ImGui.PopStyleColor();
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip("Hold Ctrl and click to delete this character from the database");
+                if (ImGui.IsItemHovered()) Common.Tooltip("Hold Ctrl and click to delete this character from the database");
                 PopButton();
             }));
 
@@ -162,7 +162,7 @@ public partial class ConfigWindow
     {
         if (cachedRecords == null) LoadCharacters();
 
-        bool lifestreamOn = Common.IsPluginLoaded(pluginInterface, "Lifestream");
+        bool lifestreamOn = LifestreamIpc.IsLoaded(pluginInterface);
         string? currentKey = Common.GetCurrentPlayerKey(objectTable);
 
         BeginSection(

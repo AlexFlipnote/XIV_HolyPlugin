@@ -55,12 +55,6 @@ public sealed partial class ProcessMonitorWindow
         new("Ward info",            c => c.WardInfoWindowEnabled,                 ["WardInfoHandler"],         [], [], []),
     ];
 
-    private const string LifestreamName = "Lifestream";
-    private static readonly string[] LifestreamIpc =
-    [
-        "Lifestream.IsBusy", "Lifestream.Abort", "Lifestream.ChangeCharacter", "Lifestream.GoToHousingAddress",
-        "Lifestream.HousingAethernetTeleportById", "Lifestream.GetActiveResidentialAetheryte",
-    ];
 
     private List<SigResult>? sigResults;
     private List<CsResult>?  csResults;
@@ -157,10 +151,10 @@ public sealed partial class ProcessMonitorWindow
 
     private void CheckDependencies()
     {
-        var ls = pluginInterface.InstalledPlugins.FirstOrDefault(p => p.InternalName == LifestreamName);
+        var ls = pluginInterface.InstalledPlugins.FirstOrDefault(p => p.InternalName == LifestreamIpc.PluginName);
         lifestreamState = ls == null ? "not installed" : ls.IsLoaded ? $"loaded  v{ls.Version}" : $"installed but not loaded  v{ls.Version}";
 
-        ipcResults = LifestreamIpc.Select(name =>
+        ipcResults = LifestreamIpc.All.Select(name =>
         {
             try
             {
@@ -260,12 +254,12 @@ public sealed partial class ProcessMonitorWindow
         var faults = FeatureFaults.Snapshot();
 
         if (ImGui.Button("Refresh")) RefreshDebug();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Rescans sigs, rereads ClientStructs and checks Lifestream.");
+        if (ImGui.IsItemHovered()) Common.Tooltip("Rescans sigs, rereads ClientStructs and checks Lifestream.");
         ImGui.SameLine();
         if (ImGui.Button("Copy debug info"))
         {
             ImGui.SetClipboardText(BuildDebugReport(hooks, faults));
-            Common.ShowToast("hdebug", "Debug info copied to clipboard", 3f);
+            Common.ShowToast("hdebug", "Debug info copied to clipboard", Common.ToastShortSec);
         }
         ImGui.SameLine();
         Common.DimmedText($"last refresh {refreshedAt:HH:mm:ss}");
@@ -339,7 +333,7 @@ public sealed partial class ProcessMonitorWindow
     {
         ImGui.TableNextColumn();
         ImGui.TextColored(col, text);
-        if (!string.IsNullOrEmpty(tip) && ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+        if (!string.IsNullOrEmpty(tip) && ImGui.IsItemHovered()) Common.Tooltip(tip);
     }
 
     private static void DrawFeatureTable(List<(FeatureDef Def, Health Health, string Detail)> states)
@@ -387,7 +381,7 @@ public sealed partial class ProcessMonitorWindow
             DimCell($"{f.Last:HH:mm:ss}");
             ImGui.TableNextColumn();
             Common.DimmedText(f.Reason);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{f.Reason}\nfirst {f.First:HH:mm:ss}");
+            if (ImGui.IsItemHovered()) Common.Tooltip($"{f.Reason}\nfirst {f.First:HH:mm:ss}");
         }
         ImGui.EndTable();
     }
@@ -411,7 +405,7 @@ public sealed partial class ProcessMonitorWindow
             if (s.Address != 0)
             {
                 ImGui.TextUnformatted($"0x{s.Rva:x}");
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip($"Absolute 0x{s.Address:X}. Call sigs (E8) resolve to the call target.");
+                if (ImGui.IsItemHovered()) Common.Tooltip($"Absolute 0x{s.Address:X}. Call sigs (E8) resolve to the call target.");
             }
             else Common.DimmedText("-");
             DimCell(s.Pattern);

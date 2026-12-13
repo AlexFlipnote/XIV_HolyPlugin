@@ -64,11 +64,11 @@ public sealed class CommendationHandler : IDisposable
     {
         var norm = count / (float)matchmadePlayers;
         var (path, file, volume) =
-            count == 7     ? (configuration.CommendationAllSevenPath,    "all-seven.mp3",    configuration.CommendationAllSevenVolume) :
-            norm > 2f / 3f ? (configuration.CommendationThreeThirdsPath, "three-thirds.mp3", configuration.CommendationThreeThirdsVolume) :
-            norm > 1f / 3f ? (configuration.CommendationTwoThirdsPath,   "two-thirds.mp3",   configuration.CommendationTwoThirdsVolume) :
-                             (configuration.CommendationOneThirdPath,    "one-third.mp3",    configuration.CommendationOneThirdVolume);
-        SoundEngine.PlayConfigured(path, "Sounds/Congratulations/" + file, volume);
+            count == 7     ? (configuration.CommendationAllSevenPath,    SoundPaths.CommendAllSeven,    configuration.CommendationAllSevenVolume) :
+            norm > 2f / 3f ? (configuration.CommendationThreeThirdsPath, SoundPaths.CommendThreeThirds, configuration.CommendationThreeThirdsVolume) :
+            norm > 1f / 3f ? (configuration.CommendationTwoThirdsPath,   SoundPaths.CommendTwoThirds,   configuration.CommendationTwoThirdsVolume) :
+                             (configuration.CommendationOneThirdPath,    SoundPaths.CommendOneThird,    configuration.CommendationOneThirdVolume);
+        SoundEngine.PlayConfigured(path, file, volume);
     }
 
     private void OnTerritoryChanged(uint territory)

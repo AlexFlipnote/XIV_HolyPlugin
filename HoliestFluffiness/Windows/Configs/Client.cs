@@ -68,7 +68,7 @@ public partial class ConfigWindow
 
         ConfigInputText("Title prefix##clientprefix", configuration.ClientTitlePrefix,
             v => configuration.ClientTitlePrefix = v, width: 240,
-            hint: "(empty = FINAL FANTASY XIV)", onChange: onClientSettingsChanged);
+            hint: $"(empty = {GameConstants.DefaultWindowTitle})", onChange: onClientSettingsChanged);
 
         ConfigCheckbox(
             "Append name on login##clientappend",

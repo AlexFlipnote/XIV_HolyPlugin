@@ -36,7 +36,6 @@ public sealed unsafe class RepairHandler : IDisposable
 
     private const int    IconLow      = 215289;
     private const int    IconCritical = 215290;
-    private const string AddonName    = "_StatusCustom2";
     private const int    NodeMax      = 24;
     private const int    NodeMin      = 5;
 
@@ -64,8 +63,8 @@ public sealed unsafe class RepairHandler : IDisposable
             Sigs.ReceiveEvent, OnReceiveEvent, gameInterop, log,
             "[HF] Repair: ReceiveEvent hook failed; hover tooltip disabled.");
 
-        addonLifecycle.RegisterListener(AddonEvent.PostRequestedUpdate, AddonName, OnRequestedUpdate);
-        addonLifecycle.RegisterListener(AddonEvent.PostUpdate,          AddonName, OnPostUpdate);
+        addonLifecycle.RegisterListener(AddonEvent.PostRequestedUpdate, AddonNames.StatusCustom2, OnRequestedUpdate);
+        addonLifecycle.RegisterListener(AddonEvent.PostUpdate,          AddonNames.StatusCustom2, OnPostUpdate);
     }
 
     // Fires before PostUpdate. Hides last frame's injected node before counting, but only while it
@@ -262,8 +261,8 @@ public sealed unsafe class RepairHandler : IDisposable
 
     public void Dispose()
     {
-        addonLifecycle.UnregisterListener(AddonEvent.PostRequestedUpdate, AddonName, OnRequestedUpdate);
-        addonLifecycle.UnregisterListener(AddonEvent.PostUpdate,          AddonName, OnPostUpdate);
+        addonLifecycle.UnregisterListener(AddonEvent.PostRequestedUpdate, AddonNames.StatusCustom2, OnRequestedUpdate);
+        addonLifecycle.UnregisterListener(AddonEvent.PostUpdate,          AddonNames.StatusCustom2, OnPostUpdate);
         if (tooltipShown) AtkStage.Instance()->TooltipManager.HideTooltip(cachedAddonId);
         receiveEventHook?.Dispose();
         Marshal.FreeHGlobal(tooltipMemory);

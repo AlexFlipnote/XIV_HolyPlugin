@@ -111,7 +111,7 @@ public sealed class HouseReminderWindow : Window
             handler.Close();
         Common.PopGreyButton();
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Close the reminder. It comes back on the next game start, or from the Database settings.");
+            Common.Tooltip("Close the reminder. It comes back on the next game start, or from the Database settings.");
     }
 
     private void DrawRow(HouseRisk r, string? currentKey, string? busy)
@@ -137,7 +137,7 @@ public sealed class HouseReminderWindow : Window
         Common.PopBlueButton();
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            ImGui.SetTooltip(busy ?? (isCurrent
+            Common.Tooltip(busy ?? (isCurrent
                 ? "Teleport to your private house. Go inside to reset the timer."
                 : $"Log in to {rec.Name} and teleport to their private house. Go inside to reset the timer."));
         ImGui.PopID();

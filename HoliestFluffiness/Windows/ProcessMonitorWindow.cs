@@ -186,12 +186,12 @@ public sealed partial class ProcessMonitorWindow : Window
         if (ImGui.Button(copyLabel))
         {
             ImGui.SetClipboardText(BuildReport());
-            Common.ShowToast("hdebug", "Report copied to clipboard", 3f);
+            Common.ShowToast("hdebug", "Report copied to clipboard", Common.ToastShortSec);
         }
         ImGui.PopStyleVar();
         Common.PopGoldButton();
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Copies a text summary (FPS, plugins, spikes, CPU/GPU/VRAM, memory) ready to paste into Discord.");
+            Common.Tooltip("Copies a text summary (FPS, plugins, spikes, CPU/GPU/VRAM, memory) ready to paste into Discord.");
     }
 
     // Same shape before and after the first lows are ready, so the bar text does not reflow
@@ -323,7 +323,7 @@ public sealed partial class ProcessMonitorWindow : Window
         dl.PopClipRect();
 
         ImGui.Dummy(new Vector2(w, h));
-        if (tip != null && ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+        if (tip != null && ImGui.IsItemHovered()) Common.Tooltip(tip);
     }
 
     private const float MeterLabelW = 48f;
@@ -360,13 +360,13 @@ public sealed partial class ProcessMonitorWindow : Window
         if (ImGui.Checkbox("Hide self", ref hideSelf)) { config.HdebugHideSelf = hideSelf; config.Save(); }
         Common.PopGoldCheckbox();
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Hides this plugin, whose draw time includes this window itself.");
+            Common.Tooltip("Hides this plugin, whose draw time includes this window itself.");
         ImGui.SameLine();
         Common.PushGreyButton();
         if (ImGui.Button("Reset peaks")) handler.ResetStats();
         Common.PopGreyButton();
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Clears Dalamud's draw and update history, so peaks from loading screens or plugin startup drop out.");
+            Common.Tooltip("Clears Dalamud's draw and update history, so peaks from loading screens or plugin startup drop out.");
 
         ImGui.SameLine();
         var frozen = frozenPlugins != null;
@@ -375,7 +375,7 @@ public sealed partial class ProcessMonitorWindow : Window
             frozenPlugins = frozen ? null : handler.Plugins;
         if (frozen) Common.PopBlueButton(); else Common.PopGreyButton();
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(frozen ? "Table is frozen. Click to resume live numbers."
+            Common.Tooltip(frozen ? "Table is frozen. Click to resume live numbers."
                                     : "Holds the table still so the numbers stop jumping while you read them.");
 
         var fps     = ImGui.GetIO().Framerate;
@@ -463,7 +463,7 @@ public sealed partial class ProcessMonitorWindow : Window
                 {
                     ImGui.SameLine();
                     Common.RedText("!");
-                    if (ImGui.IsItemHovered()) ImGui.SetTooltip($"Leaked {p.LeakedStacks} ImGui style/colour/font pushes.");
+                    if (ImGui.IsItemHovered()) Common.Tooltip($"Leaked {p.LeakedStacks} ImGui style/colour/font pushes.");
                 }
             }
 
@@ -746,7 +746,7 @@ public sealed partial class ProcessMonitorWindow : Window
 
         ImGui.SetNextItemOpen(open, ImGuiCond.Always);
         open = ImGui.CollapsingHeader($"{title} ({count})##src{title}");
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+        if (ImGui.IsItemHovered()) Common.Tooltip(tip);
         if (!open) return;
 
         if (shown.Count == 0)
@@ -797,7 +797,7 @@ public sealed partial class ProcessMonitorWindow : Window
             ImGui.TableSetColumnIndex(SCName);
             var nameCol = !s.IsLoaded ? Theme.ColWhiteDim : s.IsSelf ? Theme.ColGold : Theme.ColWhite;
             Common.ColoredText(nameCol, s.Name);
-            if (ImGui.IsItemHovered() && s.Name != s.InternalName) ImGui.SetTooltip(s.InternalName);
+            if (ImGui.IsItemHovered() && s.Name != s.InternalName) Common.Tooltip(s.InternalName);
             SourceTags(s);
 
             ImGui.TableSetColumnIndex(SCAuthor);
@@ -867,7 +867,7 @@ public sealed partial class ProcessMonitorWindow : Window
         ImGui.SetNextItemOpen(open, ImGuiCond.Always);
         open = ImGui.CollapsingHeader($"Overlapping ({pluginCount})##srcOverlap");
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Plugins offered by more than one of your enabled repos, from the lists Dalamud's installer already downloaded.\n" +
+            Common.Tooltip("Plugins offered by more than one of your enabled repos, from the lists Dalamud's installer already downloaded.\n" +
                              "Handy for spotting repos that only mirror what another repo has.");
         if (!open) return;
 
@@ -878,7 +878,7 @@ public sealed partial class ProcessMonitorWindow : Window
             config.Save();
         }
         Common.PopGoldCheckbox();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Only show overlaps for plugins you have installed.");
+        if (ImGui.IsItemHovered()) Common.Tooltip("Only show overlaps for plugins you have installed.");
 
         if (covered.Count > 0)
         {
@@ -938,7 +938,7 @@ public sealed partial class ProcessMonitorWindow : Window
             ImGui.TableNextRow();
             ImGui.TableSetColumnIndex(0);
             if (r.InstalledAnywhere) ImGui.TextUnformatted(r.Name); else Common.DimmedText(r.Name);
-            if (ImGui.IsItemHovered() && r.Name != r.InternalName) ImGui.SetTooltip(r.InternalName);
+            if (ImGui.IsItemHovered() && r.Name != r.InternalName) Common.Tooltip(r.InternalName);
 
             ImGui.TableSetColumnIndex(1);
             Common.DimmedText(r.Version.Length > 0 ? r.Version : "-");
@@ -964,7 +964,7 @@ public sealed partial class ProcessMonitorWindow : Window
         ImGui.SetNextItemOpen(open, ImGuiCond.Always);
         open = ImGui.CollapsingHeader($"Unused third-party repos ({repos.Count})##srcUnused");
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Custom repos in Dalamud's settings that none of your installed plugins came from.\n" +
+            Common.Tooltip("Custom repos in Dalamud's settings that none of your installed plugins came from.\n" +
                              "Safe to remove unless you plan to install something from them.");
         if (!open) return;
 
@@ -1010,7 +1010,7 @@ public sealed partial class ProcessMonitorWindow : Window
         {
             ImGui.SameLine();
             if (bad) Common.RedText(text); else Common.DimmedText(text);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+            if (ImGui.IsItemHovered()) Common.Tooltip(tip);
         }
         if (s.IsTesting)  Tag("[testing]",  false, "Running the testing build of this plugin.");
         if (s.IsOutdated) Tag("[outdated]", true,  "Built for an older Dalamud API; it will not load until it is updated.");
@@ -1148,12 +1148,12 @@ public sealed partial class ProcessMonitorWindow : Window
             else if (t.Name.Length > 0) ImGui.TextUnformatted(t.Name);
             else                      Common.DimmedText("-");
             if (t.IsMain && ImGui.IsItemHovered())
-                ImGui.SetTooltip("The game's main thread. Game logic, Dalamud, and every plugin's UI and Framework.Update run here,\nso its cost is broken down per plugin in the Plugins tab.");
+                Common.Tooltip("The game's main thread. Game logic, Dalamud, and every plugin's UI and Framework.Update run here,\nso its cost is broken down per plugin in the Plugins tab.");
 
             ImGui.TableSetColumnIndex(TCStart);
             Common.DimmedText(t.Module);
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Module the thread was started from. coreclr.dll is .NET (Dalamud or a plugin; check the name),\nffxiv_dx11.exe is the game, anything else is an injected DLL (ReShade, overlays, ...).");
+                Common.Tooltip("Module the thread was started from. coreclr.dll is .NET (Dalamud or a plugin; check the name),\nffxiv_dx11.exe is the game, anything else is an injected DLL (ReShade, overlays, ...).");
 
             ImGui.TableSetColumnIndex(TCCpu);
             MsColored($"{t.CpuPct:F1}", t.CpuPct, 25, 75);
@@ -1454,9 +1454,9 @@ public sealed partial class ProcessMonitorWindow : Window
     {
         ImGui.TableNextColumn();
         Common.DimmedText(label);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+        if (ImGui.IsItemHovered()) Common.Tooltip(tip);
         Common.GoldText(value);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+        if (ImGui.IsItemHovered()) Common.Tooltip(tip);
     }
 
     private static void Chart(string label, float[] data, float min = float.NaN, float max = float.NaN)

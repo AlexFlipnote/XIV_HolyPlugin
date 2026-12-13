@@ -47,7 +47,11 @@ internal static class SoundEngine
 
     // A user-picked file wins; otherwise the bundled default, relative to the plugin folder
     internal static string Resolve(string configPath, string defaultRelative) =>
-        string.IsNullOrEmpty(configPath) ? Path.Combine(baseDir, defaultRelative) : configPath;
+        string.IsNullOrEmpty(configPath) ? Bundled(defaultRelative) : configPath;
+
+    // Full path of a bundled sound (see SoundPaths)
+    internal static string Bundled(string relative) =>
+        Path.Combine(baseDir, relative.Replace('/', Path.DirectorySeparatorChar));
 
     internal static void PlayConfigured(string configPath, string defaultRelative, float volume) =>
         Play(Resolve(configPath, defaultRelative), volume);

@@ -18,8 +18,8 @@ public sealed unsafe class LootFadeHandler : IDisposable
         this.config         = config;
         this.addonLifecycle = addonLifecycle;
 
-        addonLifecycle.RegisterListener(AddonEvent.PostUpdate,  "_NotificationLoot", OnUpdate);
-        addonLifecycle.RegisterListener(AddonEvent.PreFinalize, "_NotificationLoot", OnFinalize);
+        addonLifecycle.RegisterListener(AddonEvent.PostUpdate,  AddonNames.NotificationLoot, OnUpdate);
+        addonLifecycle.RegisterListener(AddonEvent.PreFinalize, AddonNames.NotificationLoot, OnFinalize);
     }
 
     private void OnUpdate(AddonEvent type, AddonArgs args)
@@ -56,7 +56,7 @@ public sealed unsafe class LootFadeHandler : IDisposable
 
     public void Dispose()
     {
-        addonLifecycle.UnregisterListener(AddonEvent.PostUpdate,  "_NotificationLoot", OnUpdate);
-        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize, "_NotificationLoot", OnFinalize);
+        addonLifecycle.UnregisterListener(AddonEvent.PostUpdate,  AddonNames.NotificationLoot, OnUpdate);
+        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize, AddonNames.NotificationLoot, OnFinalize);
     }
 }

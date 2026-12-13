@@ -51,6 +51,7 @@ public partial class ConfigWindow : Window, IDisposable
     private int pendingJumpFramesLeft;
     private string? flashKey;
     private double flashEndTime;
+    private const double FlashSeconds = 1.2; // how long a search-jump highlight stays lit
 
     public ConfigWindow(Configuration configuration, LoginInfoHandler loginInfoHandler, AccessoryHandler accessoryHandler, RepairHandler repairHandler, NoKillHandler noKillHandler, PhysicsHandler physicsHandler, AntiAfkHandler antiAfkHandler, FastMouseClickFixHandler fastMouseClickFixHandler, ReadyCheckHandler readyCheckHandler, IObjectTable objectTable, IDalamudPluginInterface pluginInterface, CharacterDb characterDb, IClientState clientState, Action<string, string> onSwitchCharacter, Action<CharacterRecord, HousingBidRecord> onGoToBid, Action<AddressRecord> onTravelToAddress, Action onClientSettingsChanged)
         : base($"The Holiest Fluffiness##Config")
@@ -116,7 +117,7 @@ public partial class ConfigWindow : Window, IDisposable
         pendingJumpKey = key;
         pendingJumpFramesLeft = key != null ? 3 : 0;
         flashKey = key;
-        flashEndTime = ImGui.GetTime() + 1.2;
+        flashEndTime = ImGui.GetTime() + FlashSeconds;
         ExitSearchMode();
     }
 
@@ -303,7 +304,7 @@ public partial class ConfigWindow : Window, IDisposable
         PushInput();
         ImGui.InputTextWithHint($"##settingssearch{searchBoxGeneration}", "Search settings...", ref searchQuery, 64);
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Searches section names, group headers, and individual settings.");
+            Common.Tooltip("Searches section names, group headers, and individual settings.");
         // Only latches search mode on; ExitSearchMode is the only thing that turns it off
         if (ImGui.IsItemActive() || ImGui.IsItemFocused())
             searchModeActive = true;
@@ -624,7 +625,7 @@ public partial class ConfigWindow : Window, IDisposable
             return;
         }
 
-        var alpha = (float)Math.Clamp(remaining / 1.2, 0, 1);
+        var alpha = (float)Math.Clamp(remaining / FlashSeconds, 0, 1);
         Common.DrawHighlightRect(ImGui.GetWindowDrawList(), min - new Vector2(4, 4), max + new Vector2(4, 4),
             4f, Theme.ColGold with { W = alpha }, pulse: false);
     }

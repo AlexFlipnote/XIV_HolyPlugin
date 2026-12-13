@@ -45,8 +45,6 @@ public sealed class NearbyWindow : Window
     private HashSet<ulong>      cachedTargeterIds = [];
     private List<NearbyPlayer>  cachedSorted      = [];
 
-    private static readonly Vector4 ColTargeter  = new(235/255f, 130/255f,  80/255f, 1f);
-    private static readonly Vector4 ColHistory   = new(235/255f, 130/255f,  80/255f, 0.4f);
 
     public NearbyWindow(
         Configuration config, NearbyHandler handler, IObjectTable objectTable,
@@ -361,7 +359,7 @@ public sealed class NearbyWindow : Window
         ImGui.PopStyleVar();
         ImGui.PopStyleColor(4);
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(useRegex ? "Regex search (click to disable)" : "Plain text search (click to enable regex)");
+            Common.Tooltip(useRegex ? "Regex search (click to disable)" : "Plain text search (click to enable regex)");
 
         ImGui.SameLine(0f, regexGap);
         Common.PushSearchInput();
@@ -373,7 +371,7 @@ public sealed class NearbyWindow : Window
         if (!cachedRegexValid)
         {
             ImGui.PopStyleColor();
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Invalid regex pattern");
+            if (ImGui.IsItemHovered()) Common.Tooltip("Invalid regex pattern");
         }
         Common.PopSearchInput();
 
@@ -515,7 +513,7 @@ public sealed class NearbyWindow : Window
                     : elapsed.TotalMinutes < 60 ? $"{(int)elapsed.TotalMinutes}m ago"
                     : $"{(int)elapsed.TotalHours}h ago";
 
-        Common.ColoredText(isHistory ? ColHistory : ColTargeter, $"{t.Name} @ {t.HomeWorld}");
+        Common.ColoredText(isHistory ? Theme.ColOrange with { W = 0.4f } : Theme.ColOrange, $"{t.Name} @ {t.HomeWorld}");
         if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
             ImGui.OpenPopup($"##ctx{t.GameObjectId}");
 

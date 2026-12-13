@@ -333,6 +333,19 @@ internal static class Common
 
     internal static void RedText(string text) => ColoredText(Theme.ColRed, text);
 
+    // SetTooltip treats its argument as a format string, so player text with % would garble or crash
+    internal static void Tooltip(string text)
+    {
+        ImGui.BeginTooltip();
+        ImGui.TextUnformatted(text);
+        ImGui.EndTooltip();
+    }
+
+    internal static void TooltipOnHover(string text)
+    {
+        if (ImGui.IsItemHovered()) Tooltip(text);
+    }
+
     // Puts the next item on the current line, pushed to the right edge so `text` ends flush with it
     internal static void SameLineRight(string text)
     {
@@ -438,7 +451,11 @@ internal static class Common
     private static readonly List<HfToast> _toasts    = [];
     private static readonly object        _toastLock = new();
 
-    internal static void ShowToast(string title, string message = "", float durationSec = 6f, float width = 0f)
+    // Short toasts confirm a quick action (copied to clipboard); the default suits news the player should read
+    internal const float ToastShortSec   = 3f;
+    internal const float ToastDefaultSec = 6f;
+
+    internal static void ShowToast(string title, string message = "", float durationSec = ToastDefaultSec, float width = 0f)
     {
         lock (_toastLock)
             _toasts.Add(new HfToast

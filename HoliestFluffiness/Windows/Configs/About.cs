@@ -24,7 +24,7 @@ public partial class ConfigWindow
             "performance across the board.");
 
         SubsectionLabel("Optional 3rd party plugins");
-        bool lifestreamOn = Common.IsPluginLoaded(pluginInterface, "Lifestream");
+        bool lifestreamOn = LifestreamIpc.IsLoaded(pluginInterface);
         SectionRow();
         Common.ColoredText(lifestreamOn ? Theme.ColGreen : Theme.ColRed, "Lifestream");
         ImGui.SameLine();

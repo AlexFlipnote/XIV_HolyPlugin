@@ -330,7 +330,7 @@ public sealed class WardInfoWindow : Window
         ImGui.PopStyleVar();
         ImGui.PopStyleColor(4);
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(useRegex ? "Regex search (click to disable)" : "Plain text search (click to enable regex)");
+            Common.Tooltip(useRegex ? "Regex search (click to disable)" : "Plain text search (click to enable regex)");
 
         ImGui.SameLine(0f, regexGap);
         Common.PushSearchInput();
@@ -340,7 +340,7 @@ public sealed class WardInfoWindow : Window
         if (!cachedSearchRegexValid)
         {
             ImGui.PopStyleColor();
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Invalid regex pattern");
+            if (ImGui.IsItemHovered()) Common.Tooltip("Invalid regex pattern");
         }
         Common.PopSearchInput();
     }
@@ -504,7 +504,7 @@ public sealed class WardInfoWindow : Window
             apartmentSweep.Start(current);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            ImGui.SetTooltip(lifestream
+            Common.Tooltip(lifestream
                 ? "Visits every apartment building in this district (ward 1-30, main and subdivision)\nand stops at the first one with a vacant room. Uses Lifestream for travel."
                 : "Requires Lifestream to be installed and loaded.");
     }
@@ -523,7 +523,7 @@ public sealed class WardInfoWindow : Window
             handler.StartSweep();
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Clicks through the wards currently shown in the open menu to fill in the table faster.\nOnly runs while you keep the menu open.");
+            Common.Tooltip("Clicks through the wards currently shown in the open menu to fill in the table faster.\nOnly runs while you keep the menu open.");
     }
 
     // Standalone counterpart to Sweep: sweeps every district on this world in turn. Cancel stops it at any point.
@@ -551,7 +551,7 @@ public sealed class WardInfoWindow : Window
             handler.StartAutoSweepAll();
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Teleports to each housing district's gateway aetheryte, opens its ward menu, and sweeps it - repeating until every district is done.\nRuns unattended once started; press Cancel to stop early.");
+            Common.Tooltip("Teleports to each housing district's gateway aetheryte, opens its ward menu, and sweeps it - repeating until every district is done.\nRuns unattended once started; press Cancel to stop early.");
     }
 
     // Invisible Selectable spanning every column for full-row hover, like NearbyWindow. Tooltip shows the address.
@@ -571,7 +571,7 @@ public sealed class WardInfoWindow : Window
         ImGui.PopStyleColor(3);
 
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip($"{world}, {district}, Ward {r.WardNumber + 1} ({TenantTag(r.Tenant)}), Plot {r.PlotIndex + 1}");
+            Common.Tooltip($"{world}, {district}, Ward {r.WardNumber + 1} ({TenantTag(r.Tenant)}), Plot {r.PlotIndex + 1}");
 
         if (clicked && !docked)
         {
@@ -626,6 +626,6 @@ public sealed class WardInfoWindow : Window
 
     private unsafe AtkUnitBase* GetAddon()
     {
-        return Common.GetVisibleAddon(gameGui, WardInfoHandler.AddonName);
+        return Common.GetVisibleAddon(gameGui, AddonNames.HousingSelectBlock);
     }
 }

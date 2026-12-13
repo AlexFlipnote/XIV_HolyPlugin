@@ -91,21 +91,21 @@ public sealed unsafe class CombatHitHandler : IDisposable
     {
         if      (DcKinds.Contains(kind) && config.CombatDcEnabled)
             Apply(ref text2, config.CombatDcShowText, config.CombatDcText,
-                  config.CombatDcSound, "Sounds/Combat/direct_critical.wav", config.CombatDcVol);
+                  config.CombatDcSound, SoundPaths.CombatDirectCritical, config.CombatDcVol);
         else if (DKinds.Contains(kind)  && config.CombatDEnabled)
             Apply(ref text2, config.CombatDShowText,  config.CombatDText,
-                  config.CombatDSound,  "Sounds/Combat/critical.wav", config.CombatDVol);
+                  config.CombatDSound,  SoundPaths.CombatCritical, config.CombatDVol);
         else if (CKinds.Contains(kind)  && config.CombatCEnabled)
             Apply(ref text2, config.CombatCShowText,  config.CombatCText,
-                  config.CombatCSound,  "Sounds/Combat/critical.wav",        config.CombatCVol);
+                  config.CombatCSound,  SoundPaths.CombatCritical,        config.CombatCVol);
         else if (HealKinds.Contains(kind))
         {
             if (lastHealWasOwn && config.CombatChoEnabled)
                 Apply(ref text2, config.CombatChoShowText, config.CombatChoText,
-                      config.CombatChoSound, "Sounds/Combat/critical.wav", config.CombatChoVol);
+                      config.CombatChoSound, SoundPaths.CombatCritical, config.CombatChoVol);
             else if (!lastHealWasOwn && lastHealTargetedMe && config.CombatChtEnabled)
                 Apply(ref text2, config.CombatChtShowText, config.CombatChtText,
-                      config.CombatChtSound, "Sounds/Combat/heal.mp3",    config.CombatChtVol);
+                      config.CombatChtSound, SoundPaths.CombatHeal,    config.CombatChtVol);
         }
     }
 

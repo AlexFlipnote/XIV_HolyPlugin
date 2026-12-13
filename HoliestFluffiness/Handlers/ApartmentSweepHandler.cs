@@ -31,12 +31,8 @@ namespace HoliestFluffiness.Handlers;
 // the setup frame, so the abort always wins that race.
 public sealed unsafe class ApartmentSweepHandler : IDisposable
 {
-    public const string RoomListAddonName = "MansionSelectRoom";
-    private const string WardMenuAddonName = "HousingSelectBlock";
-    private const string YesnoAddonName    = "SelectYesno";
 
-    private const int WardCount = 30;
-    public const int BuildingCount = WardCount * 2;
+    public const int BuildingCount = GameConstants.WardsPerDistrict * 2;
     private const int MaxConsecutiveFailures = 3;
 
     // MansionSelectRoom AtkValues, as in Lifestream's ReaderMansionSelectRoom: header, then one 12-value
@@ -79,7 +75,6 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
 
     private const string GoToSpecifiedApartmentText    = "Go to specified apartment";
     private const string GoToSpecifiedWardText         = "Go to specified ward";
-    private const string TalkAddonName                 = "Talk";
     private const string TravelToPromptText            = "Travel to";
 
     private const int LifestreamPropertyApartment = 1;
@@ -149,7 +144,6 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         LifestreamSettle, LifestreamTravel,
     }
 
-    public const string DefaultFoundSound = "Sounds/WardInfo/tada.mp3";
 
     private readonly Configuration config;
     private readonly IDalamudPluginInterface pluginInterface;
@@ -228,14 +222,14 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
 
         framework.Update += OnUpdate;
         clientState.Logout += OnLogout;
-        addonLifecycle.RegisterListener(AddonEvent.PostSetup, RoomListAddonName, OnRoomListSetup);
+        addonLifecycle.RegisterListener(AddonEvent.PostSetup, AddonNames.MansionSelectRoom, OnRoomListSetup);
     }
 
     public bool IsLifestreamAvailable
     {
         get
         {
-            try { pluginInterface.GetIpcSubscriber<bool>("Lifestream.IsBusy").InvokeFunc(); return true; }
+            try { pluginInterface.GetIpcSubscriber<bool>(LifestreamIpc.IsBusy).InvokeFunc(); return true; }
             catch { return false; }
         }
     }
@@ -268,7 +262,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
             District, worldId, apartmentAethernetId, apartmentSubAethernetId);
 
         // The button lives on the docked ward menu panel, so the menu is normally open already.
-        if (HasFastRoute && GetAddon(WardMenuAddonName) != null)
+        if (HasFastRoute && GetAddon(AddonNames.HousingSelectBlock) != null)
             EnterStage(Stage.SelectWard, "Selecting ward 1");
         else
             EnterLifestreamTravel();
@@ -362,7 +356,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     {
         if (StageTimedOut(StepTimeout)) { FailRoute("ward menu never became usable"); return; }
 
-        var addon = GetAddon(WardMenuAddonName);
+        var addon = GetAddon(AddonNames.HousingSelectBlock);
         if (addon == null) return;
 
         if (lastActionAt == DateTime.MinValue)
@@ -387,9 +381,9 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
             return;
         }
         if (StageTimedOut(StepTimeout)) { FailRoute("could not press Travel on the ward menu"); return; }
-        if (GetAddon(YesnoAddonName) != null) { EnterStage(Stage.ConfirmTravel); return; }
+        if (GetAddon(AddonNames.SelectYesno) != null) { EnterStage(Stage.ConfirmTravel); return; }
 
-        var addon = GetAddon(WardMenuAddonName);
+        var addon = GetAddon(AddonNames.HousingSelectBlock);
         if (addon == null) return;
 
         var button = addon->GetComponentButtonById(HousingSelectBlockTravelButtonId);
@@ -407,7 +401,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
             return;
         }
 
-        var yesno = (AddonSelectYesno*)GetAddon(YesnoAddonName);
+        var yesno = (AddonSelectYesno*)GetAddon(AddonNames.SelectYesno);
         if (yesno == null || yesno->YesButton == null || !yesno->YesButton->IsEnabled) return;
         if (!ReadString((AtkUnitBase*)yesno, 0).Contains(TravelToPromptText, StringComparison.OrdinalIgnoreCase)) return;
         if (!ReadyForAction(ClickInterval)) return;
@@ -466,7 +460,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         bool accepted;
         try
         {
-            accepted = pluginInterface.GetIpcSubscriber<uint, bool>("Lifestream.HousingAethernetTeleportById").InvokeFunc(aethernetTarget);
+            accepted = pluginInterface.GetIpcSubscriber<uint, bool>(LifestreamIpc.HousingAethernetTeleportById).InvokeFunc(aethernetTarget);
         }
         catch (Exception ex)
         {
@@ -659,7 +653,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
             return;
         }
 
-        var addon = GetAddon(RoomListAddonName);
+        var addon = GetAddon(AddonNames.MansionSelectRoom);
         if (addon == null || addon->AtkValuesCount <= IdxFirstRoom) return;
         if (!IsAddonReady(addon) || ReadNumber(addon, IdxLoadStatus) != RoomListLoaded) return;
         if (loadedAt == DateTime.MinValue) loadedAt = now;
@@ -719,7 +713,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         {
             found.Add(new ApartmentVacancy(CurrentWard, CurrentIsSubdivision, buildingFirstVacantRoom, buildingVacant));
             if (config.WardInfoApartmentSound)
-                SoundEngine.PlayConfigured(config.WardInfoApartmentSoundPath, DefaultFoundSound, config.WardInfoApartmentSoundVolume);
+                SoundEngine.PlayConfigured(config.WardInfoApartmentSoundPath, SoundPaths.ApartmentFound, config.WardInfoApartmentSoundVolume);
             // The room list is deliberately left open so the vacancy can be seen in-game.
             Finish(ApartmentSweepOutcome.Found, BuildingIndex + 1, null);
             return;
@@ -731,7 +725,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     // Main -> subdivision is one shard hop; subdivision -> next ward is a Lifestream trip.
     private void AdvanceBuilding()
     {
-        CloseAddon(RoomListAddonName);
+        CloseAddon(AddonNames.MansionSelectRoom);
 
         if (BuildingIndex + 1 >= BuildingCount)
         {
@@ -810,7 +804,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     {
         if (StageTimedOut(StepTimeout)) { FailRoute($"{wardExitRoute!.Name} never offered the ward menu"); return; }
 
-        if (GetAddon(WardMenuAddonName) != null)
+        if (GetAddon(AddonNames.HousingSelectBlock) != null)
         {
             EnterStage(Stage.SelectWard, $"Selecting ward {CurrentWard}");
             return;
@@ -824,7 +818,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
             return;
         }
 
-        var talk = GetAddon(TalkAddonName);
+        var talk = GetAddon(AddonNames.Talk);
         if (talk != null)
         {
             if (IsAddonReady(talk) && ReadyForAction(TalkClickInterval)) ClickTalk(talk);
@@ -887,7 +881,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
             1, 1, CurrentIsSubdivision, false, "");
         try
         {
-            pluginInterface.GetIpcSubscriber<LifestreamAddress, object>("Lifestream.GoToHousingAddress").InvokeAction(entry);
+            pluginInterface.GetIpcSubscriber<LifestreamAddress, object>(LifestreamIpc.GoToHousingAddress).InvokeAction(entry);
         }
         catch (Exception ex)
         {
@@ -904,7 +898,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
 
     private void HandleLifestreamTravel()
     {
-        if (GetAddon(RoomListAddonName) != null)
+        if (GetAddon(AddonNames.MansionSelectRoom) != null)
         {
             BeginReadingRooms();
             return;
@@ -1003,8 +997,8 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     private void CloseLingeringMenus()
     {
         if (Common.TryGetOpenSelectMenu(gameGui, out var menu, out _)) menu->Close(true);
-        CloseAddon(WardMenuAddonName);
-        CloseAddon(RoomListAddonName);
+        CloseAddon(AddonNames.HousingSelectBlock);
+        CloseAddon(AddonNames.MansionSelectRoom);
     }
 
     // ── Movement / interaction ──────────────────────────────────────────────
@@ -1115,20 +1109,20 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     // Lifestream's own abort leaves /automove running if it was mid-approach.
     private void AbortLifestream()
     {
-        try { pluginInterface.GetIpcSubscriber<object>("Lifestream.Abort").InvokeAction(); }
+        try { pluginInterface.GetIpcSubscriber<object>(LifestreamIpc.Abort).InvokeAction(); }
         catch (Exception ex) { log.Warning(ex, "[HF] ApartmentSweep: Lifestream.Abort failed."); }
         Common.StopAutoMove();
     }
 
     private bool IsLifestreamBusy()
     {
-        try { return pluginInterface.GetIpcSubscriber<bool>("Lifestream.IsBusy").InvokeFunc(); }
+        try { return pluginInterface.GetIpcSubscriber<bool>(LifestreamIpc.IsBusy).InvokeFunc(); }
         catch { return false; }
     }
 
     private uint GetActiveResidentialAetheryte()
     {
-        try { return pluginInterface.GetIpcSubscriber<uint>("Lifestream.GetActiveResidentialAetheryte").InvokeFunc(); }
+        try { return pluginInterface.GetIpcSubscriber<uint>(LifestreamIpc.GetActiveResidentialAetheryte).InvokeFunc(); }
         catch { return 0; }
     }
 
@@ -1175,7 +1169,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         stage = Stage.None;
         framework.Update -= OnUpdate;
         clientState.Logout -= OnLogout;
-        addonLifecycle.UnregisterListener(AddonEvent.PostSetup, RoomListAddonName, OnRoomListSetup);
+        addonLifecycle.UnregisterListener(AddonEvent.PostSetup, AddonNames.MansionSelectRoom, OnRoomListSetup);
     }
 }
 

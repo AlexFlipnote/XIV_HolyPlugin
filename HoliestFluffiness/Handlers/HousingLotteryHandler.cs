@@ -23,7 +23,6 @@ public sealed class HousingLotteryHandler : IDisposable
 
     private IAddonEventHandle? _resultYesHandle;
 
-    private const string AddonName = "ContentsInfoDetail";
 
     // AtkValues indices for the housing lottery entry block
     private const int IdxStatus   = 119;
@@ -55,12 +54,12 @@ public sealed class HousingLotteryHandler : IDisposable
         this.chatGui           = chatGui;
         this.log               = log;
 
-        addonLifecycle.RegisterListener(AddonEvent.PostSetup,    AddonName, OnAddon);
-        addonLifecycle.RegisterListener(AddonEvent.PostRefresh,  AddonName, OnAddon);
-        addonLifecycle.RegisterListener(AddonEvent.PreFinalize,  AddonName, OnAddonFinalize);
-        addonLifecycle.RegisterListener(AddonEvent.PostSetup,    "SelectYesNoTextScroll", OnBidConfirmSetup);
-        addonLifecycle.RegisterListener(AddonEvent.PostSetup,    "SelectYesno", OnResultYesnoSetup);
-        addonLifecycle.RegisterListener(AddonEvent.PreFinalize,  "SelectYesno", OnResultYesnoFinalize);
+        addonLifecycle.RegisterListener(AddonEvent.PostSetup,    AddonNames.ContentsInfoDetail, OnAddon);
+        addonLifecycle.RegisterListener(AddonEvent.PostRefresh,  AddonNames.ContentsInfoDetail, OnAddon);
+        addonLifecycle.RegisterListener(AddonEvent.PreFinalize,  AddonNames.ContentsInfoDetail, OnAddonFinalize);
+        addonLifecycle.RegisterListener(AddonEvent.PostSetup,    AddonNames.SelectYesNoTextScroll, OnBidConfirmSetup);
+        addonLifecycle.RegisterListener(AddonEvent.PostSetup,    AddonNames.SelectYesno, OnResultYesnoSetup);
+        addonLifecycle.RegisterListener(AddonEvent.PreFinalize,  AddonNames.SelectYesno, OnResultYesnoFinalize);
         chatGui.ChatMessage += OnChatMessage;
     }
 
@@ -279,12 +278,12 @@ public sealed class HousingLotteryHandler : IDisposable
 
     public void Dispose()
     {
-        addonLifecycle.UnregisterListener(AddonEvent.PostSetup,   AddonName, OnAddon);
-        addonLifecycle.UnregisterListener(AddonEvent.PostRefresh, AddonName, OnAddon);
-        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize, AddonName, OnAddonFinalize);
-        addonLifecycle.UnregisterListener(AddonEvent.PostSetup,   "SelectYesNoTextScroll", OnBidConfirmSetup);
-        addonLifecycle.UnregisterListener(AddonEvent.PostSetup,   "SelectYesno", OnResultYesnoSetup);
-        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize, "SelectYesno", OnResultYesnoFinalize);
+        addonLifecycle.UnregisterListener(AddonEvent.PostSetup,   AddonNames.ContentsInfoDetail, OnAddon);
+        addonLifecycle.UnregisterListener(AddonEvent.PostRefresh, AddonNames.ContentsInfoDetail, OnAddon);
+        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize, AddonNames.ContentsInfoDetail, OnAddonFinalize);
+        addonLifecycle.UnregisterListener(AddonEvent.PostSetup,   AddonNames.SelectYesNoTextScroll, OnBidConfirmSetup);
+        addonLifecycle.UnregisterListener(AddonEvent.PostSetup,   AddonNames.SelectYesno, OnResultYesnoSetup);
+        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize, AddonNames.SelectYesno, OnResultYesnoFinalize);
         if (_resultYesHandle != null) { addonEventManager.RemoveEvent(_resultYesHandle); _resultYesHandle = null; }
         chatGui.ChatMessage -= OnChatMessage;
     }
