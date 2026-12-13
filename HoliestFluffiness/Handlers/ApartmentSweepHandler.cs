@@ -41,6 +41,9 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     private const int RoomStride = 12, RoomsPerSection = 15;
     private const int RoomAccessState = 0, RoomOwner = 4;
     private const long RoomListLoaded = 4;
+    // Opened but no floor requested yet; seen while the game window is unfocused
+    private const long RoomListNotRequested = 255;
+    private static readonly TimeSpan RoomListRequestDelay = TimeSpan.FromSeconds(1);
     private const long AccessStateVacant = 1;
 
     // HousingAethernet shards next to the main and subdivision buildings, matched to the district by
@@ -647,8 +650,21 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         }
 
         var addon = GetAddon(AddonNames.MansionSelectRoom);
-        if (addon == null || addon->AtkValuesCount <= IdxFirstRoom) return;
-        if (!IsAddonReady(addon) || Addons.ReadAtkNumber(addon, IdxLoadStatus) != RoomListLoaded) return;
+        if (addon == null || addon->AtkValuesCount <= IdxFirstRoom || !IsAddonReady(addon)) return;
+
+        var loadStatus = Addons.ReadAtkNumber(addon, IdxLoadStatus);
+        if (loadStatus != RoomListLoaded)
+        {
+            // While the game window is unfocused the list never requests its first floor and stays at
+            // RoomListNotRequested, so request it ourselves, the same way later floors are asked for
+            if (loadStatus == RoomListNotRequested && now - lastActionAt > RoomListRequestDelay)
+            {
+                log.Debug("ApartmentSweep: room list idle (window unfocused?), requesting floor {Floor}.", expectedSection + 1);
+                Addons.FireIntCallback(addon, 1, expectedSection);
+                lastActionAt = now;
+            }
+            return;
+        }
         if (loadedAt == DateTime.MinValue) loadedAt = now;
         if (now - loadedAt < RoomListSettleDelay || now - lastActionAt < SectionSwitchDelay) return;
 
