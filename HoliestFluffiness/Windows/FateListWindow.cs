@@ -3,14 +3,13 @@ using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Fates;
-using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
 
 namespace HoliestFluffiness.Windows;
 
 // Active FATEs in the current zone, opened with /fates. Clicking a row flags the FATE on the map.
 // Inspired by VanillaPlus' Fate List Window (MidoriKami).
-public sealed class FateListWindow : Window
+public sealed class FateListWindow : HfThemedWindow
 {
     private readonly IFateTable       fateTable;
     private readonly ITextureProvider textureProvider;
@@ -41,19 +40,6 @@ public sealed class FateListWindow : Window
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
-
-    public override void PreDraw()
-    {
-        Styles.PushWindowTheme();
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
-    }
-
-    public override void PostDraw()
-    {
-        Styles.PopWindowTheme();
-        ImGui.PopStyleVar(2);
-    }
 
     public override void Draw()
     {

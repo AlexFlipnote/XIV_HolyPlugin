@@ -3,14 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Windowing;
 using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
 // /hchr: shows where the logged in character's FFXIV_CHR settings folder lives, with copy and open buttons.
 // With the database and "Allow copy character folder" on, it can also import its settings into another character.
-public sealed class CharacterFolderWindow : Window
+public sealed class CharacterFolderWindow : HfPopupWindow
 {
     private const float ContentWidth = 460f;
     private const float LabelWidth   = 80f;
@@ -34,20 +33,8 @@ public sealed class CharacterFolderWindow : Window
         this.characterDb   = characterDb;
     }
 
-    public override void PreDraw()
-    {
-        // Centred the first time only; after that ImGui remembers where it was left
-        ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.FirstUseEver, new Vector2(0.5f, 0.5f));
-        Styles.PushPopupTheme();
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16, 12));
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
-    }
-
-    public override void PostDraw()
-    {
-        Styles.PopPopupTheme();
-        ImGui.PopStyleVar(2);
-    }
+    // Centred the first time only; after that ImGui remembers where it was left
+    protected override ImGuiCond CenterCondition => ImGuiCond.FirstUseEver;
 
     public override void Draw()
     {
@@ -97,10 +84,11 @@ public sealed class CharacterFolderWindow : Window
             return;
         }
 
-        Styles.PushBlueButton();
-        if (ImGui.Button("Open folder", new Vector2(ButtonWidth, 0)))
-            handler.OpenInExplorer(c.Path);
-        Styles.PopBlueButton();
+        using (Styles.BlueButton())
+        {
+            if (ImGui.Button("Open folder", new Vector2(ButtonWidth, 0)))
+                handler.OpenInExplorer(c.Path);
+        }
 
         var details = handler.GetDetails(c.Path);
         var saved   = details.LastSavedUtc is { } t ? $"last saved {Ago(t)}" : "no files yet";
@@ -124,13 +112,14 @@ public sealed class CharacterFolderWindow : Window
 
         ImGui.TableSetColumnIndex(2);
         ImGui.PushID(label);
-        Styles.PushGreyButton();
-        if (ImGui.Button("Copy"))
+        using (Styles.GreyButton())
         {
-            ImGui.SetClipboardText(value);
-            Toasts.Show("Copied", value, Toasts.ShortSec);
+            if (ImGui.Button("Copy"))
+            {
+                ImGui.SetClipboardText(value);
+                Toasts.Show("Copied", value, Toasts.ShortSec);
+            }
         }
-        Styles.PopGreyButton();
         if (ImGui.IsItemHovered()) Ui.Tooltip(tooltip);
         ImGui.PopID();
     }
@@ -157,13 +146,14 @@ public sealed class CharacterFolderWindow : Window
 
         DrawImportButton([.. allowed.Where(t => targetKeys.Contains(t.Character.Key))]);
         ImGui.SameLine();
-        Styles.PushGreyButton();
-        if (ImGui.Button("Open backups", new Vector2(ButtonWidth, 0)))
+        using (Styles.GreyButton())
         {
-            System.IO.Directory.CreateDirectory(handler.BackupRoot);
-            handler.OpenInExplorer(handler.BackupRoot);
+            if (ImGui.Button("Open backups", new Vector2(ButtonWidth, 0)))
+            {
+                System.IO.Directory.CreateDirectory(handler.BackupRoot);
+                handler.OpenInExplorer(handler.BackupRoot);
+            }
         }
-        Styles.PopGreyButton();
         if (ImGui.IsItemHovered())
             Ui.Tooltip("Old files from each import, the newest 10 per character.");
 
@@ -181,19 +171,20 @@ public sealed class CharacterFolderWindow : Window
         if (!ImGui.BeginTable("##hfchrgroups", 2, ImGuiTableFlags.SizingStretchSame, new Vector2(ContentWidth, 0)))
             return;
 
-        Styles.PushGoldCheckbox();
-        foreach (var g in CharacterFolderHandler.Groups)
+        using (Styles.GoldCheckbox())
         {
-            ImGui.TableNextColumn();
-            var on = groups.Contains(g.Id);
-            if (ImGui.Checkbox($"{g.Label}##hfchrg{g.Id}", ref on))
+            foreach (var g in CharacterFolderHandler.Groups)
             {
-                if (on) groups.Add(g.Id);
-                else groups.Remove(g.Id);
+                ImGui.TableNextColumn();
+                var on = groups.Contains(g.Id);
+                if (ImGui.Checkbox($"{g.Label}##hfchrg{g.Id}", ref on))
+                {
+                    if (on) groups.Add(g.Id);
+                    else groups.Remove(g.Id);
+                }
+                if (ImGui.IsItemHovered()) Ui.Tooltip(g.Tooltip);
             }
-            if (ImGui.IsItemHovered()) Ui.Tooltip(g.Tooltip);
         }
-        Styles.PopGoldCheckbox();
         ImGui.EndTable();
     }
 
@@ -218,18 +209,20 @@ public sealed class CharacterFolderWindow : Window
         var noneW = ImGui.CalcTextSize("None").X + style.FramePadding.X * 2;
 
         ImGui.SetNextItemWidth(ContentWidth - allW - noneW - style.ItemSpacing.X * 2);
-        Styles.PushSearchInput();
-        ImGui.InputTextWithHint("##hfchrsearch", "Search name or world...", ref search, 64);
-        Styles.PopSearchInput();
+        using (Styles.SearchInput())
+        {
+            ImGui.InputTextWithHint("##hfchrsearch", "Search name or world...", ref search, 64);
+        }
 
-        Styles.PushGreyButton();
-        ImGui.SameLine();
-        if (ImGui.Button("All##hfchrall"))
-            foreach (var t in allowed.Where(t => Matches(t.Character))) targetKeys.Add(t.Character.Key);
-        if (ImGui.IsItemHovered()) Ui.Tooltip("Select every character in the list");
-        ImGui.SameLine();
-        if (ImGui.Button("None##hfchrnone")) targetKeys.Clear();
-        Styles.PopGreyButton();
+        using (Styles.GreyButton())
+        {
+            ImGui.SameLine();
+            if (ImGui.Button("All##hfchrall"))
+                foreach (var t in allowed.Where(t => Matches(t.Character))) targetKeys.Add(t.Character.Key);
+            if (ImGui.IsItemHovered()) Ui.Tooltip("Select every character in the list");
+            ImGui.SameLine();
+            if (ImGui.Button("None##hfchrnone")) targetKeys.Clear();
+        }
 
         var rowH = ImGui.GetTextLineHeightWithSpacing();
         ImGui.BeginChild("##hfchrtargets", new Vector2(ContentWidth, rowH * ListRows + ImGui.GetStyle().WindowPadding.Y * 2), true);
@@ -262,10 +255,11 @@ public sealed class CharacterFolderWindow : Window
         var label  = handler.Busy ? "Importing..." : targets.Count > 1 ? $"Import ({targets.Count})" : "Import";
 
         ImGui.BeginDisabled(!ready);
-        Styles.PushGoldButton();
-        if (ImGui.Button($"{label}##hfchrimport", new Vector2(ButtonWidth, 0)))
-            handler.Import([.. targets.Select(t => t.Folder!)], chosen);
-        Styles.PopGoldButton();
+        using (Styles.GoldButton())
+        {
+            if (ImGui.Button($"{label}##hfchrimport", new Vector2(ButtonWidth, 0)))
+                handler.Import([.. targets.Select(t => t.Folder!)], chosen);
+        }
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
         {

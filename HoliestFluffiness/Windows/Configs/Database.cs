@@ -7,6 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
@@ -92,17 +93,19 @@ public partial class ConfigWindow
                 HouseReminderHandler.DemolitionDays - 1, v => configuration.HouseReminderDays = v, width: 90,
                 desc: "How many days before demolition a house shows up in the reminder");
             ImGui.SameLine();
-            PushButton();
-            if (ImGui.Button("Show reminder##housereminderopen"))
-                houseReminderHandler.Show();
-            PopButton();
+            using (ButtonStyle())
+            {
+                if (ImGui.Button("Show reminder##housereminderopen"))
+                    houseReminderHandler.Show();
+            }
             ImGui.EndDisabled();
 
             ImGui.Dummy(new Vector2(0, 4));
             SectionRow();
-            PushButton();
-            DrawExportButton();
-            PopButton();
+            using (ButtonStyle())
+            {
+                DrawExportButton();
+            }
 
             if (csvExportMessage != null)
             {
@@ -155,52 +158,53 @@ public partial class ConfigWindow
             };
 
             var numColW = statNums.Max(n => ImGui.CalcTextSize(n).X) + 4f;
-            ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColWhiteDim);
-            if (ImGui.BeginTable("##dbstats", 2))
+            using (ImRaii.PushColor(ImGuiCol.Text, Theme.ColWhiteDim))
             {
-                ImGui.TableSetupColumn("##n", ImGuiTableColumnFlags.WidthFixed, numColW);
-                ImGui.TableSetupColumn("##l", ImGuiTableColumnFlags.WidthStretch);
-
-                for (var i = 0; i < statNums.Length; i++)
+                if (ImGui.BeginTable("##dbstats", 2))
                 {
-                    ImGui.TableNextRow();
-                    ImGui.TableSetColumnIndex(0);
-                    ImGui.SetCursorPosX(ImGui.GetCursorPosX() + numColW - ImGui.CalcTextSize(statNums[i]).X);
-                    ImGui.TextUnformatted(statNums[i]);
-                    ImGui.TableSetColumnIndex(1);
-                    ImGui.TextUnformatted(statLabels[i]);
+                    ImGui.TableSetupColumn("##n", ImGuiTableColumnFlags.WidthFixed, numColW);
+                    ImGui.TableSetupColumn("##l", ImGuiTableColumnFlags.WidthStretch);
+
+                    for (var i = 0; i < statNums.Length; i++)
+                    {
+                        ImGui.TableNextRow();
+                        ImGui.TableSetColumnIndex(0);
+                        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + numColW - ImGui.CalcTextSize(statNums[i]).X);
+                        ImGui.TextUnformatted(statNums[i]);
+                        ImGui.TableSetColumnIndex(1);
+                        ImGui.TextUnformatted(statLabels[i]);
+                    }
+
+                    if (richest != null)
+                    {
+                        var richestNum = FormatStatNum(richest.Gil, shorten);
+                        ImGui.TableNextRow();
+                        ImGui.TableSetColumnIndex(0);
+                        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + numColW - ImGui.CalcTextSize(richestNum).X);
+                        ImGui.TextUnformatted(richestNum);
+                        ImGui.TableSetColumnIndex(1);
+                        ImGui.TextUnformatted($"is the highest gil amount, owned by {richest.Name} @ {richest.World}");
+                    }
+
+                    foreach (var (num, label) in new[]
+                    {
+                        (FormatStatNum(totalMgp, shorten), "MGP across all your characters"),
+                        (FormatStatNum(totalFcPoints, shorten), "FC points earned across your unique free companies"),
+                        (FormatStatNum(totalCeruleum, shorten), "Ceruleum Tanks across all your characters"),
+                        (FormatStatNum(totalMagitek, shorten), "Magitek Repair Materials across all your characters"),
+                    })
+                    {
+                        ImGui.TableNextRow();
+                        ImGui.TableSetColumnIndex(0);
+                        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + numColW - ImGui.CalcTextSize(num).X);
+                        ImGui.TextUnformatted(num);
+                        ImGui.TableSetColumnIndex(1);
+                        ImGui.TextUnformatted(label);
+                    }
+
+                    ImGui.EndTable();
                 }
-
-                if (richest != null)
-                {
-                    var richestNum = FormatStatNum(richest.Gil, shorten);
-                    ImGui.TableNextRow();
-                    ImGui.TableSetColumnIndex(0);
-                    ImGui.SetCursorPosX(ImGui.GetCursorPosX() + numColW - ImGui.CalcTextSize(richestNum).X);
-                    ImGui.TextUnformatted(richestNum);
-                    ImGui.TableSetColumnIndex(1);
-                    ImGui.TextUnformatted($"is the highest gil amount, owned by {richest.Name} @ {richest.World}");
-                }
-
-                foreach (var (num, label) in new[]
-                {
-                    (FormatStatNum(totalMgp, shorten), "MGP across all your characters"),
-                    (FormatStatNum(totalFcPoints, shorten), "FC points earned across your unique free companies"),
-                    (FormatStatNum(totalCeruleum, shorten), "Ceruleum Tanks across all your characters"),
-                    (FormatStatNum(totalMagitek, shorten), "Magitek Repair Materials across all your characters"),
-                })
-                {
-                    ImGui.TableNextRow();
-                    ImGui.TableSetColumnIndex(0);
-                    ImGui.SetCursorPosX(ImGui.GetCursorPosX() + numColW - ImGui.CalcTextSize(num).X);
-                    ImGui.TextUnformatted(num);
-                    ImGui.TableSetColumnIndex(1);
-                    ImGui.TextUnformatted(label);
-                }
-
-                ImGui.EndTable();
             }
-            ImGui.PopStyleColor();
         }
 
         EndSection(10);
@@ -280,9 +284,10 @@ public partial class ConfigWindow
             SectionRow();
             Ui.DimmedText($"Processing {bulkUpdateProgress}/{bulkUpdateTotal}...");
             ImGui.SameLine();
-            PushButton();
-            if (ImGui.Button("Cancel##bulkupdate")) bulkUpdateCts?.Cancel();
-            PopButton();
+            using (ButtonStyle())
+            {
+                if (ImGui.Button("Cancel##bulkupdate")) bulkUpdateCts?.Cancel();
+            }
             return;
         }
 
@@ -296,15 +301,16 @@ public partial class ConfigWindow
             v => configuration.CharactersDbStaleDays = v, width: 90,
             desc: "Only characters last seen longer ago than this get logged in");
         ImGui.SameLine();
-        PushButton();
-        ImGui.BeginDisabled(stale.Count == 0);
-        if (ImGui.Button($"Update stale characters ({stale.Count})##dbupdatestale"))
-            StartBulkUpdate(stale);
-        ImGui.EndDisabled();
-        ImGui.SameLine();
-        if (ImGui.Button($"Update all characters ({all.Count})##dbupdateall"))
-            StartBulkUpdate(OrderForBulkUpdate(all));
-        PopButton();
+        using (ButtonStyle())
+        {
+            ImGui.BeginDisabled(stale.Count == 0);
+            if (ImGui.Button($"Update stale characters ({stale.Count})##dbupdatestale"))
+                StartBulkUpdate(stale);
+            ImGui.EndDisabled();
+            ImGui.SameLine();
+            if (ImGui.Button($"Update all characters ({all.Count})##dbupdateall"))
+                StartBulkUpdate(OrderForBulkUpdate(all));
+        }
 
         ImGui.Dummy(new Vector2(0, 2));
         SectionRow();

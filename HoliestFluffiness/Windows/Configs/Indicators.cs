@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Game.Gui.FlyText;
 using HoliestFluffiness.Handlers;
 
@@ -226,10 +227,11 @@ public partial class ConfigWindow
 
         SectionRow();
         var testing = repairHandler.TestPct.HasValue;
-        PushButton();
-        if (ImGui.Button(testing ? "Stop testing##repairtest" : "Test at 69%##repairtest"))
-            repairHandler.TestPct = testing ? null : 69f;
-        PopButton();
+        using (ButtonStyle())
+        {
+            if (ImGui.Button(testing ? "Stop testing##repairtest" : "Test at 69%##repairtest"))
+                repairHandler.TestPct = testing ? null : 69f;
+        }
         ImGui.SameLine();
         Ui.DimmedText("Simulates 69% gear condition to preview the debuff icon.");
 
@@ -239,10 +241,11 @@ public partial class ConfigWindow
             "You can also use '/hf foodcheck' or '/foodcheck' to check on demand.");
 
         SectionRow();
-        PushButton();
-        if (ImGui.Button("Test food check##foodchecktest"))
-            foodCheckHandler?.ForceCheck();
-        PopButton();
+        using (ButtonStyle())
+        {
+            if (ImGui.Button("Test food check##foodchecktest"))
+                foodCheckHandler?.ForceCheck();
+        }
         ImGui.SameLine();
 
         ConfigSliderInt("Notify when food below (minutes)##foodcheckthreshold",
@@ -328,10 +331,11 @@ public partial class ConfigWindow
             hint: "(default 10)");
 
         RowGap();
-        PushButton();
-        if (ImGui.Button("Test overlay##rctest"))
-            readyCheckHandler.Simulate();
-        PopButton();
+        using (ButtonStyle())
+        {
+            if (ImGui.Button("Test overlay##rctest"))
+                readyCheckHandler.Simulate();
+        }
         ImGui.SameLine();
         Ui.DimmedText("Simulates a ready check for 1 second");
         ImGui.EndDisabled();
@@ -372,16 +376,17 @@ public partial class ConfigWindow
         ConfigColorEdit4("Needs cleanse##raisecolcleanse", configuration.RaiseColCleanse, v => configuration.RaiseColCleanse = v);
 
         RowGap();
-        PushButton();
-        if (ImGui.Button("Set to default##raisecoldefault"))
+        using (ButtonStyle())
         {
-            configuration.RaiseColRaised    = Configuration.DefaultRaiseColRaised;
-            configuration.RaiseColRaising   = Configuration.DefaultRaiseColRaising;
-            configuration.RaiseColRedundant = Configuration.DefaultRaiseColRedundant;
-            configuration.RaiseColCleanse   = Configuration.DefaultRaiseColCleanse;
-            configuration.Save();
+            if (ImGui.Button("Set to default##raisecoldefault"))
+            {
+                configuration.RaiseColRaised    = Configuration.DefaultRaiseColRaised;
+                configuration.RaiseColRaising   = Configuration.DefaultRaiseColRaising;
+                configuration.RaiseColRedundant = Configuration.DefaultRaiseColRedundant;
+                configuration.RaiseColCleanse   = Configuration.DefaultRaiseColCleanse;
+                configuration.Save();
+            }
         }
-        PopButton();
 
         ImGui.Dummy(new Vector2(0, 4));
         ConfigCheckbox(
@@ -487,14 +492,15 @@ public partial class ConfigWindow
             v => configuration.PvpKillTextHeight = v / 100f, format: "%.0f%% from top");
 
         RowGap();
-        PushButton();
-        if (ImGui.Button("Reset text to default##pvpkilltextreset"))
+        using (ButtonStyle())
         {
-            configuration.PvpKillTextScale  = Configuration.DefaultPvpKillTextScale;
-            configuration.PvpKillTextHeight = Configuration.DefaultPvpKillTextHeight;
-            configuration.Save();
+            if (ImGui.Button("Reset text to default##pvpkilltextreset"))
+            {
+                configuration.PvpKillTextScale  = Configuration.DefaultPvpKillTextScale;
+                configuration.PvpKillTextHeight = Configuration.DefaultPvpKillTextHeight;
+                configuration.Save();
+            }
         }
-        PopButton();
 
         DrawPvpKillCallouts("Multikills", PvpKillHandler.Multikills);
         DrawPvpKillCallouts("Killing sprees", PvpKillHandler.Sprees);
@@ -546,18 +552,18 @@ public partial class ConfigWindow
             ImGui.SetCursorScreenPos(new Vector2(
                 Math.Max(rowMin.X + PvpKillTestColumn, rowMax.X + 12f),
                 rowMin.Y + (rowMax.Y - rowMin.Y - ImGui.GetFrameHeight()) * 0.5f));
-            PushButton();
-            if (ImGui.Button($"Test##pvpkilltest{c.Id}")) pvpKillHandler.Test(c);
-            PopButton();
+            using (ButtonStyle())
+            {
+                if (ImGui.Button($"Test##pvpkilltest{c.Id}")) pvpKillHandler.Test(c);
+            }
         }
     }
 
     // Dims unticked districts so it's clear which ones auto-sweep-all will visit.
     private void DrawWardInfoAutoSweepCheckbox(string label, bool current, Action<bool> setter)
     {
-        if (!current) ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColWhiteDim);
-        ConfigCheckbox(label, current, setter);
-        if (!current) ImGui.PopStyleColor();
+        using (ImRaii.PushColor(ImGuiCol.Text, Theme.ColWhiteDim, !current))
+            ConfigCheckbox(label, current, setter);
     }
 
     private void DrawCombatBlock(
@@ -577,61 +583,68 @@ public partial class ConfigWindow
         Ui.DimmedTextWrapped(label);
 
         ImGui.SameLine();
-        PushButton();
-        if (ImGui.Button($"Test##{id}test"))
-            combatHitHandler.TestHit(testKind, showText, text, enabled, sound, defaultSound, vol);
-        PopButton();
+        using (ButtonStyle())
+        {
+            if (ImGui.Button($"Test##{id}test"))
+                combatHitHandler.TestHit(testKind, showText, text, enabled, sound, defaultSound, vol);
+        }
 
         // Row 1: [x] Enable custom text  [textbox]
-        PushCheckbox();
-        var st = showText;
-        SectionRow();
-        if (ImGui.Checkbox($"Enable custom text##{id}st", ref st)) setShowText(st);
-        PopCheckbox();
+        using (CheckboxStyle())
+        {
+            var st = showText;
+            SectionRow();
+            if (ImGui.Checkbox($"Enable custom text##{id}st", ref st)) setShowText(st);
+        }
         ImGui.SameLine(0, 8);
         ImGui.BeginDisabled(!showText);
         ImGui.SetNextItemWidth(220);
         var t = text;
-        PushInput();
-        if (ImGui.InputText($"##{id}txt", ref t, 64)) setText(t);
-        if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
-        PopInput();
+        using (InputStyle())
+        {
+            if (ImGui.InputText($"##{id}txt", ref t, 64)) setText(t);
+            if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
+        }
 
         ImGui.EndDisabled();
 
         // Row 2: [x] Enable sound
         SectionRow();
-        PushCheckbox();
-        var en = enabled;
-        if (ImGui.Checkbox($"Enable sound##{id}en", ref en)) setEnabled(en);
-        PopCheckbox();
+        using (CheckboxStyle())
+        {
+            var en = enabled;
+            if (ImGui.Checkbox($"Enable sound##{id}en", ref en)) setEnabled(en);
+        }
 
         // Rows 3-4: sound settings (dimmed when disabled)
         ImGui.BeginDisabled(!enabled);
 
         RowGap(2);
-        PushButton();
-        if (ImGui.Button($"Reset to default##{id}rst")) setSound("");
-        PopButton();
+        using (ButtonStyle())
+        {
+            if (ImGui.Button($"Reset to default##{id}rst")) setSound("");
+        }
         ImGui.SameLine();
-        PushButton();
-        if (ImGui.Button($"Browse...##{id}brw"))
-            fileDialogManager.OpenFileDialog(
-                "Select sound file",
-                SoundEngine.FileFilter,
-                (ok, p) => { if (ok) setSound(p); });
-        PopButton();
+        using (ButtonStyle())
+        {
+            if (ImGui.Button($"Browse...##{id}brw"))
+                fileDialogManager.OpenFileDialog(
+                    "Select sound file",
+                    SoundEngine.FileFilter,
+                    (ok, p) => { if (ok) setSound(p); });
+        }
         ImGui.SameLine();
         Ui.DimmedText(string.IsNullOrEmpty(sound) ? "Default sound" : $"Current: {Path.GetFileName(sound)}");
 
         SectionRow();
         ImGui.SetNextItemWidth(160);
         var v = vol * 100f;
-        PushInput();
-        // Slider drags 0-100%; no AlwaysClamp so Ctrl+Click can type up to 300%, capped by the setter.
-        if (ImGui.SliderFloat($"##{id}vol", ref v, 0f, 100f, "%.0f%%")) setVol(Math.Clamp(v, 0f, 300f) / 100f);
-        if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
-        PopInput();
+        using (InputStyle())
+        {
+            // Slider drags 0-100%; no AlwaysClamp so Ctrl+Click can type up to 300%, capped by the setter.
+            if (ImGui.SliderFloat($"##{id}vol", ref v, 0f, 100f, "%.0f%%")) setVol(Math.Clamp(v, 0f, 300f) / 100f);
+            if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
+        }
 
         ImGui.EndDisabled();
 

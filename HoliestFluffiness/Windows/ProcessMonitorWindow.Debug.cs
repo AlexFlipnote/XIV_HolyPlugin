@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Utility;
 using Dalamud.Plugin;
 using FFXIVClientStructs.FFXIV.Component.GUI;
@@ -310,11 +311,8 @@ public sealed partial class ProcessMonitorWindow
     // Collapsing header whose label turns red when its section has a problem
     private static bool Header(string label, bool problem, bool defaultOpen)
     {
-        if (problem) ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColRed);
-        else         ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColGold);
-        var open = ImGui.CollapsingHeader(label, defaultOpen ? ImGuiTreeNodeFlags.DefaultOpen : ImGuiTreeNodeFlags.None);
-        ImGui.PopStyleColor();
-        return open;
+        using (ImRaii.PushColor(ImGuiCol.Text, problem ? Theme.ColRed : Theme.ColGold))
+            return ImGui.CollapsingHeader(label, defaultOpen ? ImGuiTreeNodeFlags.DefaultOpen : ImGuiTreeNodeFlags.None);
     }
 
     private static void DebugRow(string label, string value)

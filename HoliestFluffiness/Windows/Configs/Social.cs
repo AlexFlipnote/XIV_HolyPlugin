@@ -90,15 +90,16 @@ public partial class ConfigWindow
         ConfigColorEdit4("Same FC##nearbycolorfc", configuration.NearbyColLocalFc, v => configuration.NearbyColLocalFc = v);
 
         RowGap();
-        PushButton();
-        if (ImGui.Button("Set to default##nearbycoldefault"))
+        using (ButtonStyle())
         {
-            configuration.NearbyColParty   = Configuration.DefaultNearbyColParty;
-            configuration.NearbyColFriend  = Configuration.DefaultNearbyColFriend;
-            configuration.NearbyColLocalFc = Configuration.DefaultNearbyColLocalFc;
-            configuration.Save();
+            if (ImGui.Button("Set to default##nearbycoldefault"))
+            {
+                configuration.NearbyColParty   = Configuration.DefaultNearbyColParty;
+                configuration.NearbyColFriend  = Configuration.DefaultNearbyColFriend;
+                configuration.NearbyColLocalFc = Configuration.DefaultNearbyColLocalFc;
+                configuration.Save();
+            }
         }
-        PopButton();
 
         // ── Targeting you ─────────────────────────────────────────────────────
         SubsectionLabel("Targeting you");
@@ -248,17 +249,19 @@ public partial class ConfigWindow
 
         // Row 1: [Reset to default] [Browse...] [Default sound / Current: filename]
         SectionRow();
-        PushButton();
-        if (ImGui.Button($"Reset to default##{id}reset")) setPath("");
-        PopButton();
+        using (ButtonStyle())
+        {
+            if (ImGui.Button($"Reset to default##{id}reset")) setPath("");
+        }
         ImGui.SameLine();
-        PushButton();
-        if (ImGui.Button($"Browse...##{id}browse"))
-            fileDialogManager.OpenFileDialog(
-                "Select sound file",
-                SoundEngine.FileFilter,
-                (ok, p) => { if (ok) setPath(p); });
-        PopButton();
+        using (ButtonStyle())
+        {
+            if (ImGui.Button($"Browse...##{id}browse"))
+                fileDialogManager.OpenFileDialog(
+                    "Select sound file",
+                    SoundEngine.FileFilter,
+                    (ok, p) => { if (ok) setPath(p); });
+        }
         ImGui.SameLine();
         Ui.DimmedText(string.IsNullOrEmpty(configPath)
             ? (string.IsNullOrEmpty(defaultPath) ? "No sound set" : "Default sound")
@@ -268,21 +271,23 @@ public partial class ConfigWindow
         RowGap(1);
         if (showTest)
         {
-            PushButton();
-            if (ImGui.Button($"Test sound##{id}test"))
-                HoliestFluffiness.SoundEngine.Play(string.IsNullOrEmpty(configPath) ? defaultPath : configPath, volume);
-            PopButton();
+            using (ButtonStyle())
+            {
+                if (ImGui.Button($"Test sound##{id}test"))
+                    HoliestFluffiness.SoundEngine.Play(string.IsNullOrEmpty(configPath) ? defaultPath : configPath, volume);
+            }
             ImGui.SameLine();
         }
         ImGui.SetNextItemWidth(200);
         var vol = volume * 100f;
-        PushInput();
-        // Slider drags 0-100% (100% = normal full volume). No AlwaysClamp, so Ctrl+Click entry can
-        // exceed the bar up to 300% to boost quiet files; the setter caps it there.
-        if (ImGui.SliderFloat($"##{id}vol", ref vol, 0f, 100f, "%.0f%%"))
-            setVolume(Math.Clamp(vol, 0f, 300f) / 100f);
-        if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
-        PopInput();
+        using (InputStyle())
+        {
+            // Slider drags 0-100% (100% = normal full volume). No AlwaysClamp, so Ctrl+Click entry can
+            // exceed the bar up to 300% to boost quiet files; the setter caps it there.
+            if (ImGui.SliderFloat($"##{id}vol", ref vol, 0f, 100f, "%.0f%%"))
+                setVolume(Math.Clamp(vol, 0f, 300f) / 100f);
+            if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
+        }
 
         ImGui.EndGroup();
         Anchor(id, title, "Sound file and volume settings");
@@ -306,38 +311,43 @@ public partial class ConfigWindow
         Ui.DimmedTextWrapped(label);
 
         ImGui.SameLine();
-        PushButton();
-        if (ImGui.Button($"Test##{id}test")) onTest();
-        PopButton();
+        using (ButtonStyle())
+        {
+            if (ImGui.Button($"Test##{id}test")) onTest();
+        }
 
         // Row 1: [x] Print in chat  [message]  [Reset]  <player> = name
-        PushCheckbox();
-        var c = chat;
-        SectionRow();
-        if (ImGui.Checkbox($"Print in chat##{id}chat", ref c)) { setChat(c); configuration.Save(); }
-        PopCheckbox();
+        using (CheckboxStyle())
+        {
+            var c = chat;
+            SectionRow();
+            if (ImGui.Checkbox($"Print in chat##{id}chat", ref c)) { setChat(c); configuration.Save(); }
+        }
         ImGui.SameLine(0, 8);
         ImGui.BeginDisabled(!chat);
         ImGui.SetNextItemWidth(220);
         var t = text;
-        PushInput();
-        if (ImGui.InputText($"##{id}txt", ref t, 128)) setText(t);
-        if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
-        PopInput();
+        using (InputStyle())
+        {
+            if (ImGui.InputText($"##{id}txt", ref t, 128)) setText(t);
+            if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
+        }
         ImGui.SameLine();
-        PushButton();
-        if (ImGui.Button($"Reset##{id}txtrst")) { setText(defaultText); configuration.Save(); }
-        PopButton();
+        using (ButtonStyle())
+        {
+            if (ImGui.Button($"Reset##{id}txtrst")) { setText(defaultText); configuration.Save(); }
+        }
         ImGui.SameLine();
         Ui.DimmedText("<player> = name");
         ImGui.EndDisabled();
 
         // Row 2: [x] Play a sound
         SectionRow();
-        PushCheckbox();
-        var s = sound;
-        if (ImGui.Checkbox($"Play a sound##{id}en", ref s)) { setSound(s); configuration.Save(); }
-        PopCheckbox();
+        using (CheckboxStyle())
+        {
+            var s = sound;
+            if (ImGui.Checkbox($"Play a sound##{id}en", ref s)) { setSound(s); configuration.Save(); }
+        }
 
         // Sound file + volume (dimmed when disabled). No per-picker test; the Test button above covers it.
         ImGui.BeginDisabled(!sound);

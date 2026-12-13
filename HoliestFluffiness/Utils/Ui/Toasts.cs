@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Utility;
 
 namespace HoliestFluffiness;
@@ -106,9 +107,10 @@ internal static class Toasts
                 ImGuiWindowFlags.NoInputs;
 
             // Zero padding so cursor pos 0 is exactly the screen edge
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
-            if (!ImGui.Begin("##hf_toasts", Flags)) { ImGui.PopStyleVar(); ImGui.End(); return; }
-            ImGui.PopStyleVar();
+            bool visible;
+            using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero))
+                visible = ImGui.Begin("##hf_toasts", Flags);
+            if (!visible) { ImGui.End(); return; }
             // Re-raised every frame so other windows never cover the toasts, without taking focus
             ImGuiP.BringWindowToDisplayFront(ImGuiP.GetCurrentWindow());
 
@@ -118,10 +120,12 @@ internal static class Toasts
                 float w = widths[i];
                 float h = heights[i];
                 ImGui.SetCursorPos(new Vector2(maxW - w, curY));
-                ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
-                bool ok = ImGui.BeginChild($"##ht{i}", new Vector2(w, h), false,
-                    ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoBackground);
-                ImGui.PopStyleVar();
+                bool ok;
+                using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero))
+                {
+                    ok = ImGui.BeginChild($"##ht{i}", new Vector2(w, h), false,
+                        ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoBackground);
+                }
                 if (ok) ToastDrawChild(_toasts[i], w, s);
                 ImGui.EndChild();
                 curY += h + gap;
@@ -212,18 +216,20 @@ internal static class Toasts
 
         ImGui.SetCursorPos(new Vector2(padX, titlePadY));
         ImGui.PushTextWrapPos(w - padX - xArea);
-        ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColGold with { W = a });
-        ImGui.TextWrapped(t.Title);
-        ImGui.PopStyleColor();
+        using (ImRaii.PushColor(ImGuiCol.Text, Theme.ColGold with { W = a }))
+        {
+            ImGui.TextWrapped(t.Title);
+        }
         ImGui.PopTextWrapPos();
 
         if (!string.IsNullOrEmpty(t.Message))
         {
             ImGui.SetCursorPos(new Vector2(padX, contentTop + contentPadY));
             ImGui.PushTextWrapPos(w - padX);
-            ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColWhiteDim with { W = a });
-            ImGui.TextWrapped(t.Message);
-            ImGui.PopStyleColor();
+            using (ImRaii.PushColor(ImGuiCol.Text, Theme.ColWhiteDim with { W = a }))
+            {
+                ImGui.TextWrapped(t.Message);
+            }
             ImGui.PopTextWrapPos();
         }
 

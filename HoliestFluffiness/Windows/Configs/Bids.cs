@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 
 namespace HoliestFluffiness.Windows;
 
@@ -38,10 +39,11 @@ public partial class ConfigWindow
                         }
                         else if (lifestreamOn)
                         {
-                            ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColGold);
-                            if (ImGui.Selectable($"{rec.Name}##sel{bid.Id}", false, ImGuiSelectableFlags.None))
-                                onGoToBid(rec, bid);
-                            ImGui.PopStyleColor();
+                            using (ImRaii.PushColor(ImGuiCol.Text, Theme.ColGold))
+                            {
+                                if (ImGui.Selectable($"{rec.Name}##sel{bid.Id}", false, ImGuiSelectableFlags.None))
+                                    onGoToBid(rec, bid);
+                            }
                             if (ImGui.IsItemHovered()) Ui.Tooltip($"Switch to {rec.Name} and teleport to {bid.District} W{bid.Ward} P{bid.Plot}");
                         }
                         else
@@ -75,13 +77,15 @@ public partial class ConfigWindow
                 null,
                 t =>
                 {
-                    PushButton();
-                    bool armed = ImGui.GetIO().KeyCtrl;
-                    ImGui.PushStyleColor(ImGuiCol.Text, armed ? Theme.ColRed : Theme.ColWhiteDim);
-                    if (ImGui.SmallButton($"X##{t.Bid.Id}") && armed) onDelete(t.Bid.Id);
-                    ImGui.PopStyleColor();
-                    if (ImGui.IsItemHovered()) Ui.Tooltip("Hold Ctrl and click to delete this bid");
-                    PopButton();
+                    using (ButtonStyle())
+                    {
+                        bool armed = ImGui.GetIO().KeyCtrl;
+                        using (ImRaii.PushColor(ImGuiCol.Text, armed ? Theme.ColRed : Theme.ColWhiteDim))
+                        {
+                            if (ImGui.SmallButton($"X##{t.Bid.Id}") && armed) onDelete(t.Bid.Id);
+                        }
+                        if (ImGui.IsItemHovered()) Ui.Tooltip("Hold Ctrl and click to delete this bid");
+                    }
                 }),
         ];
     }

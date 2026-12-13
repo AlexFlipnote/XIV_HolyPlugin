@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 
 namespace HoliestFluffiness.Windows;
 
@@ -34,10 +35,11 @@ public partial class ConfigWindow
         SectionRow();
         ImGui.TextUnformatted("AlexFlipnote");
         ImGui.SameLine();
-        PushButton();
-        if (ImGui.Button("GitHub##about"))
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/AlexFlipnote/XIV_HolyPlugin") { UseShellExecute = true });
-        PopButton();
+        using (ButtonStyle())
+        {
+            if (ImGui.Button("GitHub##about"))
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/AlexFlipnote/XIV_HolyPlugin") { UseShellExecute = true });
+        }
 
         SubsectionLabel("Changelog", "What changed in the last few releases, and why.");
         DrawChangelog();
@@ -83,9 +85,11 @@ public partial class ConfigWindow
 
             SectionRow();
             var flags = i == 0 ? ImGuiTreeNodeFlags.DefaultOpen : ImGuiTreeNodeFlags.None;
-            ImGui.PushStyleColor(ImGuiCol.Text, isInstalled ? Theme.ColGold : Theme.ColWhite);
-            var open = ImGui.TreeNodeEx($"{e.Tag}##changelog_{e.Tag}", flags);
-            ImGui.PopStyleColor();
+            bool open;
+            using (ImRaii.PushColor(ImGuiCol.Text, isInstalled ? Theme.ColGold : Theme.ColWhite))
+            {
+                open = ImGui.TreeNodeEx($"{e.Tag}##changelog_{e.Tag}", flags);
+            }
 
             if (e.Date is { } date)
             {

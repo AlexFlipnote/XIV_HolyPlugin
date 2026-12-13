@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 
 namespace HoliestFluffiness.Windows;
 
@@ -47,24 +48,26 @@ public partial class ConfigWindow
             title: "Login info display mode", desc: "Echo text, popup, or toast");
 
         SectionRow();
-        PushButton();
-        if (ImGui.Button("Reset order##loginorder"))
+        using (ButtonStyle())
         {
-            configuration.LoginInfoOrder = [0, 1, 2, 3, 4];
-            configuration.Save();
+            if (ImGui.Button("Reset order##loginorder"))
+            {
+                configuration.LoginInfoOrder = [0, 1, 2, 3, 4];
+                configuration.Save();
+            }
         }
-        PopButton();
 
         ImGui.SameLine();
-        PushButton();
-        if (ImGui.Button("Test##loginall"))
+        using (ButtonStyle())
         {
-            Async.CancelAndDispose(ref testAllCts);
-            testAllCts = new CancellationTokenSource();
-            var token = testAllCts.Token; // read now: a second click disposes the source before the task runs
-            Task.Run(() => loginInfoHandler.RunAsync(token, instant: true));
+            if (ImGui.Button("Test##loginall"))
+            {
+                Async.CancelAndDispose(ref testAllCts);
+                testAllCts = new CancellationTokenSource();
+                var token = testAllCts.Token; // read now: a second click disposes the source before the task runs
+                Task.Run(() => loginInfoHandler.RunAsync(token, instant: true));
+            }
         }
-        PopButton();
         ImGui.EndDisabled();
 
         // ── Login enhancements ────────────────────────────────────────────────
@@ -125,15 +128,16 @@ public partial class ConfigWindow
         ImGui.BeginDisabled(!accessoryEnabled);
 
         ImGui.SameLine();
-        PushButton();
-        if (ImGui.Button("Test##accessory"))
+        using (ButtonStyle())
         {
-            Async.CancelAndDispose(ref accessoryCts);
-            accessoryCts = new CancellationTokenSource();
-            var token = accessoryCts.Token;
-            Task.Run(() => accessoryHandler.RunAsync(token));
+            if (ImGui.Button("Test##accessory"))
+            {
+                Async.CancelAndDispose(ref accessoryCts);
+                accessoryCts = new CancellationTokenSource();
+                var token = accessoryCts.Token;
+                Task.Run(() => accessoryHandler.RunAsync(token));
+            }
         }
-        PopButton();
 
         ConfigInputText("Accessory name##accessoryname", configuration.AccessoryName,
             v => configuration.AccessoryName = v, width: 200);
@@ -222,21 +226,22 @@ public partial class ConfigWindow
                 ImGui.GetColorU32(enabled ? Theme.ColWhite : Theme.ColWhiteDim), label);
 
             ImGui.SetCursorScreenPos(new Vector2(checkX, rowMin.Y + (rowH - frameH) / 2));
-            PushCheckbox();
-            bool newEnabled = enabled;
-            if (ImGui.Checkbox($"##logininfocheck{slot}", ref newEnabled) && newEnabled != enabled)
+            using (CheckboxStyle())
             {
-                switch (slot)
+                bool newEnabled = enabled;
+                if (ImGui.Checkbox($"##logininfocheck{slot}", ref newEnabled) && newEnabled != enabled)
                 {
-                    case 0: configuration.ShowCharacterInfo          = newEnabled; break;
-                    case 1: configuration.AdventurePlateEnabled      = newEnabled; break;
-                    case 2: configuration.ShowPrivateHouseLocation   = newEnabled; break;
-                    case 3: configuration.InfoEnabled                = newEnabled; break;
-                    case 4: configuration.ShowFcHouseLocation        = newEnabled; break;
+                    switch (slot)
+                    {
+                        case 0: configuration.ShowCharacterInfo          = newEnabled; break;
+                        case 1: configuration.AdventurePlateEnabled      = newEnabled; break;
+                        case 2: configuration.ShowPrivateHouseLocation   = newEnabled; break;
+                        case 3: configuration.InfoEnabled                = newEnabled; break;
+                        case 4: configuration.ShowFcHouseLocation        = newEnabled; break;
+                    }
+                    configuration.Save();
                 }
-                configuration.Save();
             }
-            PopCheckbox();
 
             ImGui.EndGroup();
             Anchor($"logininfo{slot}", $"Login info: {label}", "Shown when logging in with a character");
@@ -275,12 +280,14 @@ public partial class ConfigWindow
         for (int i = 0; i < configuration.AccessoryWhitelist.Count; i++)
         {
             SectionRow();
-            PushButton();
-            ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColRed);
-            if (ImGui.Button($"X##{i}", new Vector2(22, 0)))
-                removeIdx = i;
-            ImGui.PopStyleColor();
-            PopButton();
+            using (ButtonStyle())
+            {
+                using (ImRaii.PushColor(ImGuiCol.Text, Theme.ColRed))
+                {
+                    if (ImGui.Button($"X##{i}", new Vector2(22, 0)))
+                        removeIdx = i;
+                }
+            }
             ImGui.SameLine(0, 6);
             ImGui.TextUnformatted(configuration.AccessoryWhitelist[i]);
         }
@@ -293,17 +300,18 @@ public partial class ConfigWindow
         SectionRow();
         var player = objectTable.LocalPlayer;
         ImGui.BeginDisabled(player == null);
-        PushButton();
-        if (ImGui.Button("+ Add current character"))
+        using (ButtonStyle())
         {
-            var key = Player.CharacterKey(player!);
-            if (!configuration.AccessoryWhitelist.Contains(key))
+            if (ImGui.Button("+ Add current character"))
             {
-                configuration.AccessoryWhitelist.Add(key);
-                configuration.Save();
+                var key = Player.CharacterKey(player!);
+                if (!configuration.AccessoryWhitelist.Contains(key))
+                {
+                    configuration.AccessoryWhitelist.Add(key);
+                    configuration.Save();
+                }
             }
         }
-        PopButton();
         ImGui.EndDisabled();
 
         ImGui.EndDisabled();

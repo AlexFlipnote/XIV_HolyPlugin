@@ -6,7 +6,6 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
-using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
@@ -14,7 +13,7 @@ namespace HoliestFluffiness.Windows;
 
 // Docks to the right of the native "For Sale" placard for lottery plots: entries, odds and a "Copy sale" button.
 // Read passively from the placard's text; nothing is requested from the server.
-public sealed class LotterySaleWindow : Window
+public sealed class LotterySaleWindow : HfWindow
 {
     private readonly Configuration config;
     private readonly CharacterDb characterDb;
@@ -71,6 +70,19 @@ public sealed class LotterySaleWindow : Window
     private long nextParseMs;
     private const long ReparseMs = 250;
 
+    private protected override UiScope PushFrameStyle() => Styles.WindowTheme();
+
+    protected override unsafe void BeforeBegin()
+    {
+        var addon = GetAddon();
+        if (addon == null || addon->WindowNode == null) return;
+
+        var win = &addon->WindowNode->AtkResNode;
+        var topLeft = Addons.GetNodePosition(win);
+        ImGui.SetNextWindowPos(new Vector2(topLeft.X + win->Width * addon->Scale, topLeft.Y), ImGuiCond.Always);
+        ImGui.SetNextWindowSize(new Vector2(WindowWidth, win->Height * addon->Scale), ImGuiCond.Always);
+    }
+
     public override unsafe void PreOpenCheck()
     {
         var addon = config.WardInfoWindowEnabled ? GetAddon() : null;
@@ -125,21 +137,6 @@ public sealed class LotterySaleWindow : Window
         Toasts.Show("Lottery", "Sale auto-copied to clipboard.");
     }
 
-    public override unsafe void PreDraw()
-    {
-        Styles.PushWindowTheme();
-
-        var addon = GetAddon();
-        if (addon == null || addon->WindowNode == null) return;
-
-        var win = &addon->WindowNode->AtkResNode;
-        var topLeft = Addons.GetNodePosition(win);
-        ImGui.SetNextWindowPos(new Vector2(topLeft.X + win->Width * addon->Scale, topLeft.Y), ImGuiCond.Always);
-        ImGui.SetNextWindowSize(new Vector2(WindowWidth, win->Height * addon->Scale), ImGuiCond.Always);
-    }
-
-    public override void PostDraw() => Styles.PopWindowTheme();
-
     public override void Draw()
     {
         if (sale == null) return;
@@ -187,13 +184,14 @@ public sealed class LotterySaleWindow : Window
         var bottomY = ImGui.GetWindowHeight() - buttonHeight - ImGui.GetStyle().WindowPadding.Y;
         if (ImGui.GetCursorPosY() < bottomY) ImGui.SetCursorPosY(bottomY);
 
-        Styles.PushGoldButton();
-        if (ImGui.Button("Copy sale##hflotterycopy", new Vector2(-1, 0)))
+        using (Styles.GoldButton())
         {
-            ImGui.SetClipboardText(CopyText(sale));
-            Toasts.Show("Lottery", "Sale copied to clipboard.");
+            if (ImGui.Button("Copy sale##hflotterycopy", new Vector2(-1, 0)))
+            {
+                ImGui.SetClipboardText(CopyText(sale));
+                Toasts.Show("Lottery", "Sale copied to clipboard.");
+            }
         }
-        Styles.PopGoldButton();
     }
 
     // "[Phantom] Mist W17 P45 M -> 44 (16,000,000)". Readable without the plugin or site, and the

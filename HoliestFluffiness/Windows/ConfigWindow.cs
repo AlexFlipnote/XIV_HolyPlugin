@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.ImGuiFileDialog;
 using Dalamud.Interface.ManagedFontAtlas;
 using Dalamud.Interface.Windowing;
@@ -12,7 +13,7 @@ using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
-public partial class ConfigWindow : Window, IDisposable
+public partial class ConfigWindow : HfWindow, IDisposable
 {
     private readonly Configuration configuration;
     private readonly LoginInfoHandler loginInfoHandler;
@@ -130,22 +131,18 @@ public partial class ConfigWindow : Window, IDisposable
         searchBoxGeneration++;
     }
 
-    public override void PreDraw()
+    protected override void BeforeBegin()
     {
         SizeConstraints = IsDbOnlySection(selectedSection)
             ? new WindowSizeConstraints { MinimumSize = new Vector2(700, 380), MaximumSize = new Vector2(float.MaxValue, float.MaxValue) }
             : new WindowSizeConstraints { MinimumSize = new Vector2(480, 250), MaximumSize = new Vector2(float.MaxValue, float.MaxValue) };
-
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
-        PushGlobalStyle();
     }
 
-    public override void PostDraw()
-    {
-        PopGlobalStyle();
-        ImGui.PopStyleVar();
+    private protected override UiScope PushFrameStyle() => GlobalStyle().PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero);
 
-        // Drawn after the config window's style stack is popped, or the dialog inherits its transparent WindowBg
+    // Drawn after the config window's style stack is popped, or the dialog inherits its transparent WindowBg
+    protected override void AfterEnd()
+    {
         fileDialogManager.Draw();
     }
 
@@ -176,30 +173,31 @@ public partial class ConfigWindow : Window, IDisposable
         var savedSection = currentDrawSection;
 
         ImGui.SetCursorPos(Vector2.Zero);
-        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, 0f);
-        // Needs a real size: a zero-area child gets SkipItems'd and nothing inside registers
-        ImGui.BeginChild("##searchwarmup", ImGui.GetContentRegionAvail(), false,
-            ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav);
-
-        foreach (var section in new[]
-                 {
-                     ConfigSection.Client, ConfigSection.Login, ConfigSection.Indicators,
-                     ConfigSection.Social, ConfigSection.Database,
-                 })
+        using (ImRaii.PushStyle(ImGuiStyleVar.Alpha, 0f))
         {
-            currentDrawSection = section;
-            switch (section)
-            {
-                case ConfigSection.Client:     DrawClientSection();     break;
-                case ConfigSection.Login:      DrawLoginSection();      break;
-                case ConfigSection.Indicators: DrawIndicatorsSection(); break;
-                case ConfigSection.Social:     DrawSocialSection();     break;
-                case ConfigSection.Database:   DrawDatabaseSection();   break;
-            }
-        }
+            // Needs a real size: a zero-area child gets SkipItems'd and nothing inside registers
+            ImGui.BeginChild("##searchwarmup", ImGui.GetContentRegionAvail(), false,
+                ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav);
 
-        ImGui.EndChild();
-        ImGui.PopStyleVar();
+            foreach (var section in new[]
+                     {
+                         ConfigSection.Client, ConfigSection.Login, ConfigSection.Indicators,
+                         ConfigSection.Social, ConfigSection.Database,
+                     })
+            {
+                currentDrawSection = section;
+                switch (section)
+                {
+                    case ConfigSection.Client:     DrawClientSection();     break;
+                    case ConfigSection.Login:      DrawLoginSection();      break;
+                    case ConfigSection.Indicators: DrawIndicatorsSection(); break;
+                    case ConfigSection.Social:     DrawSocialSection();     break;
+                    case ConfigSection.Database:   DrawDatabaseSection();   break;
+                }
+            }
+
+            ImGui.EndChild();
+        }
 
         currentDrawSection = savedSection;
     }
@@ -240,49 +238,53 @@ public partial class ConfigWindow : Window, IDisposable
 
     private void DrawSidebar(float width, float height)
     {
-        if (Theme.UseCustom)
+        using (PanelColors(Theme.ColPrimary))
+        using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(6, 6)))
         {
-            ImGui.PushStyleColor(ImGuiCol.ChildBg,              Theme.Fade(Theme.ColPrimary));
-            ImGui.PushStyleColor(ImGuiCol.ScrollbarBg,          Theme.Fade(Theme.ColHighlight));
-            ImGui.PushStyleColor(ImGuiCol.ScrollbarGrab,        Theme.ColGoldSub);
-            ImGui.PushStyleColor(ImGuiCol.ScrollbarGrabHovered, Theme.ColGoldMid);
-            ImGui.PushStyleColor(ImGuiCol.ScrollbarGrabActive,  Theme.ColGold);
-        }
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(6, 6));
-        ImGui.BeginChild("##sidebar", new Vector2(width, height), false);
+            ImGui.BeginChild("##sidebar", new Vector2(width, height), false);
 
-        ImGui.Dummy(new Vector2(0, 4));
-        DrawSearchBox();
+            ImGui.Dummy(new Vector2(0, 4));
+            DrawSearchBox();
 
-        SidebarItem("Client", ConfigSection.Client);
-        SidebarItem("Login", ConfigSection.Login);
-        SidebarItem("Indicators", ConfigSection.Indicators);
-        SidebarItem("Social", ConfigSection.Social);
+            SidebarItem("Client", ConfigSection.Client);
+            SidebarItem("Login", ConfigSection.Login);
+            SidebarItem("Indicators", ConfigSection.Indicators);
+            SidebarItem("Social", ConfigSection.Social);
 
-        if (configuration.CharactersDbEnabled)
-        {
+            if (configuration.CharactersDbEnabled)
+            {
+                ImGui.Dummy(new Vector2(0, 4));
+                SidebarSeparator();
+                SidebarItem("Database", ConfigSection.Database);
+                if (SidebarItem("Characters", ConfigSection.Characters))
+                    LoadCharacters();
+                if (SidebarItem("House bids", ConfigSection.Bids))
+                    LoadBids();
+                if (configuration.AddressesEnabled && SidebarItem("Addresses", ConfigSection.Addresses))
+                    LoadAddresses();
+            } else
+            {
+                // With the DB off there is no separator, just the toggle
+                SidebarItem("Database", ConfigSection.Database);
+            }
+
             ImGui.Dummy(new Vector2(0, 4));
             SidebarSeparator();
-            SidebarItem("Database", ConfigSection.Database);
-            if (SidebarItem("Characters", ConfigSection.Characters))
-                LoadCharacters();
-            if (SidebarItem("House bids", ConfigSection.Bids))
-                LoadBids();
-            if (configuration.AddressesEnabled && SidebarItem("Addresses", ConfigSection.Addresses))
-                LoadAddresses();
-        } else
-        {
-            // With the DB off there is no separator, just the toggle
-            SidebarItem("Database", ConfigSection.Database);
+            SidebarItem("About", ConfigSection.About);
+
+            ImGui.EndChild();
         }
+    }
 
-        ImGui.Dummy(new Vector2(0, 4));
-        SidebarSeparator();
-        SidebarItem("About", ConfigSection.About);
-
-        ImGui.EndChild();
-        ImGui.PopStyleVar();
-        if (Theme.UseCustom) ImGui.PopStyleColor(5);
+    // Faded panel background and gold scrollbar for the sidebar and main panes; nothing with the custom theme off
+    private static ImRaii.ColorDisposable PanelColors(Vector4 background)
+    {
+        var custom = Theme.UseCustom;
+        return ImRaii.PushColor(ImGuiCol.ChildBg, Theme.Fade(background), custom)
+            .Push(ImGuiCol.ScrollbarBg,          Theme.Fade(Theme.ColHighlight), custom)
+            .Push(ImGuiCol.ScrollbarGrab,        Theme.ColGoldSub,               custom)
+            .Push(ImGuiCol.ScrollbarGrabHovered, Theme.ColGoldMid,               custom)
+            .Push(ImGuiCol.ScrollbarGrabActive,  Theme.ColGold,                  custom);
     }
 
     private void SidebarSeparator()
@@ -301,48 +303,40 @@ public partial class ConfigWindow : Window, IDisposable
     {
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 6f);
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - 6f);
-        PushInput();
-        ImGui.InputTextWithHint($"##settingssearch{searchBoxGeneration}", "Search settings...", ref searchQuery, 64);
-        if (ImGui.IsItemHovered())
-            Ui.Tooltip("Searches section names, group headers, and individual settings.");
-        // Only latches search mode on; ExitSearchMode is the only thing that turns it off
-        if (ImGui.IsItemActive() || ImGui.IsItemFocused())
-            searchModeActive = true;
-        PopInput();
+        using (InputStyle())
+        {
+            ImGui.InputTextWithHint($"##settingssearch{searchBoxGeneration}", "Search settings...", ref searchQuery, 64);
+            if (ImGui.IsItemHovered())
+                Ui.Tooltip("Searches section names, group headers, and individual settings.");
+            // Only latches search mode on; ExitSearchMode is the only thing that turns it off
+            if (ImGui.IsItemActive() || ImGui.IsItemFocused())
+                searchModeActive = true;
+        }
     }
 
     private bool SidebarItem(string label, ConfigSection index)
     {
         bool active = selectedSection == index;
 
+        Vector4 button, hovered, pressed, text;
         if (!Theme.UseCustom)
         {
             // Default theme marks the selected row with the user's own Header accent, never gold
             var styleCols = ImGui.GetStyle().Colors;
-            ImGui.PushStyleColor(ImGuiCol.Button,        active ? styleCols[(int)ImGuiCol.Header] : Vector4.Zero);
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, styleCols[(int)ImGuiCol.HeaderHovered]);
-            ImGui.PushStyleColor(ImGuiCol.ButtonActive,  styleCols[(int)ImGuiCol.HeaderActive]);
-            ImGui.PushStyleColor(ImGuiCol.Text,          styleCols[(int)ImGuiCol.Text]);
+            (button, hovered, pressed, text) = (active ? styleCols[(int)ImGuiCol.Header] : Vector4.Zero,
+                styleCols[(int)ImGuiCol.HeaderHovered], styleCols[(int)ImGuiCol.HeaderActive], styleCols[(int)ImGuiCol.Text]);
         }
         else if (active)
-        {
-            ImGui.PushStyleColor(ImGuiCol.Button,        Theme.ColGold);
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, Theme.ColGold);
-            ImGui.PushStyleColor(ImGuiCol.ButtonActive,  Theme.ColGold);
-            ImGui.PushStyleColor(ImGuiCol.Text,          Theme.ColHighlight);
-        }
+            (button, hovered, pressed, text) = (Theme.ColGold, Theme.ColGold, Theme.ColGold, Theme.ColHighlight);
         else
-        {
-            ImGui.PushStyleColor(ImGuiCol.Button,        Vector4.Zero);
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, Theme.ColGoldSub);
-            ImGui.PushStyleColor(ImGuiCol.ButtonActive,  Theme.ColGoldMid);
-            ImGui.PushStyleColor(ImGuiCol.Text,          Theme.ColWhite);
-        }
+            (button, hovered, pressed, text) = (Vector4.Zero, Theme.ColGoldSub, Theme.ColGoldMid, Theme.ColWhite);
 
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 6f);
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 5f);
-        ImGui.PushStyleVar(ImGuiStyleVar.ButtonTextAlign, new Vector2(0f, 0.5f));
-        bool clicked = ImGui.Button(label, new Vector2(ImGui.GetContentRegionAvail().X - 6f, 30));
+        bool clicked;
+        using (ImRaii.PushColor(ImGuiCol.Button, button).Push(ImGuiCol.ButtonHovered, hovered)
+                     .Push(ImGuiCol.ButtonActive, pressed).Push(ImGuiCol.Text, text))
+        using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 5f).Push(ImGuiStyleVar.ButtonTextAlign, new Vector2(0f, 0.5f)))
+            clicked = ImGui.Button(label, new Vector2(ImGui.GetContentRegionAvail().X - 6f, 30));
         if (clicked)
         {
             selectedSection = index;
@@ -350,8 +344,6 @@ public partial class ConfigWindow : Window, IDisposable
             configuration.Save();
             ExitSearchMode();
         }
-        ImGui.PopStyleVar(2);
-        ImGui.PopStyleColor(4);
         return clicked;
     }
 
@@ -359,15 +351,8 @@ public partial class ConfigWindow : Window, IDisposable
 
     private void DrawMain(float height)
     {
-        if (Theme.UseCustom)
-        {
-            ImGui.PushStyleColor(ImGuiCol.ChildBg,              Theme.Fade(Theme.ColSecondary));
-            ImGui.PushStyleColor(ImGuiCol.ScrollbarBg,          Theme.Fade(Theme.ColHighlight));
-            ImGui.PushStyleColor(ImGuiCol.ScrollbarGrab,        Theme.ColGoldSub);
-            ImGui.PushStyleColor(ImGuiCol.ScrollbarGrabHovered, Theme.ColGoldMid);
-            ImGui.PushStyleColor(ImGuiCol.ScrollbarGrabActive,  Theme.ColGold);
-        }
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(8, 0));
+        using var colors  = PanelColors(Theme.ColSecondary);
+        using var padding = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(8, 0));
         ImGui.BeginChild("##main", new Vector2(0, height), false);
 
         if (searchModeActive)
@@ -392,8 +377,6 @@ public partial class ConfigWindow : Window, IDisposable
         }
 
         ImGui.EndChild();
-        ImGui.PopStyleVar();
-        if (Theme.UseCustom) ImGui.PopStyleColor(5);
     }
 
     // ── Search results ────────────────────────────────────────────────────────
@@ -430,11 +413,10 @@ public partial class ConfigWindow : Window, IDisposable
 
 
         ImGui.Dummy(new Vector2(0, 6));
-        if (Theme.UseCustom) ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColGold);
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
+        using (ImRaii.PushColor(ImGuiCol.Text, Theme.ColGold, Theme.UseCustom))
         using (titleFont?.Push())
             ImGui.TextUnformatted(showAll ? $"Everything ({matches.Count})" : $"Search results ({matches.Count})");
-        if (Theme.UseCustom) ImGui.PopStyleColor();
         ImGui.Dummy(new Vector2(0, 4));
 
         if (matches.Count == 0)
@@ -466,24 +448,20 @@ public partial class ConfigWindow : Window, IDisposable
         var width = ImGui.GetContentRegionAvail().X - 8f;
         var height = entry.Desc != null ? 42f : 26f;
 
-        if (Theme.UseCustom)
-        {
-            ImGui.PushStyleColor(ImGuiCol.Header,        Theme.ColGoldSub);
-            ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Theme.ColGoldMid);
-            ImGui.PushStyleColor(ImGuiCol.HeaderActive,  Theme.ColGold);
-        }
-        bool clicked = ImGui.Selectable($"##searchres_{entry.Section}_{entry.Key}", false,
-            ImGuiSelectableFlags.None, new Vector2(width, height));
-        if (Theme.UseCustom) ImGui.PopStyleColor(3);
+        bool clicked;
+        var custom = Theme.UseCustom;
+        using (ImRaii.PushColor(ImGuiCol.Header, Theme.ColGoldSub, custom)
+                     .Push(ImGuiCol.HeaderHovered, Theme.ColGoldMid, custom)
+                     .Push(ImGuiCol.HeaderActive,  Theme.ColGold,    custom))
+            clicked = ImGui.Selectable($"##searchres_{entry.Section}_{entry.Key}", false,
+                ImGuiSelectableFlags.None, new Vector2(width, height));
 
         var min   = ImGui.GetItemRectMin();
         var max   = ImGui.GetItemRectMax();
         var textX = min.X + 6f;
 
         ImGui.SetCursorScreenPos(new Vector2(textX, min.Y + 4f));
-        if (Theme.UseCustom) ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColGold);
-        ImGui.TextUnformatted(entry.Title);
-        if (Theme.UseCustom) ImGui.PopStyleColor();
+        Ui.GoldText(entry.Title);
         ImGui.SameLine();
         Ui.DimmedText(entry.Kind switch
         {
@@ -530,12 +508,13 @@ public partial class ConfigWindow : Window, IDisposable
         // Children always paint on top of the parent's draw list, so an overlay child added after them is
         // needed to draw above the panes while staying scoped to this window (not the foreground list).
         ImGui.SetCursorScreenPos(corner - new Vector2(gripSize, gripSize));
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
-        ImGui.BeginChild("##resizegrip", new Vector2(gripSize, gripSize), false,
-            ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav);
-        ImGui.GetWindowDrawList().AddTriangleFilled(p1, p2, p3, col);
-        ImGui.EndChild();
-        ImGui.PopStyleColor();
+        using (ImRaii.PushColor(ImGuiCol.ChildBg, Vector4.Zero))
+        {
+            ImGui.BeginChild("##resizegrip", new Vector2(gripSize, gripSize), false,
+                ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav);
+            ImGui.GetWindowDrawList().AddTriangleFilled(p1, p2, p3, col);
+            ImGui.EndChild();
+        }
     }
 
     // ── Section helpers ───────────────────────────────────────────────────────
@@ -548,12 +527,13 @@ public partial class ConfigWindow : Window, IDisposable
         ImGui.BeginChild((id ?? title) + "##sec",new Vector2(0, 0), false);
 
         ImGui.Dummy(new Vector2(0, 6));
-        if (Theme.UseCustom) ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColGold);
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-        using (titleFont?.Push())
-            ImGui.TextUnformatted(title);
-        if (afterTitle != null) { ImGui.SameLine(); afterTitle(); }
-        if (Theme.UseCustom) ImGui.PopStyleColor();
+        using (ImRaii.PushColor(ImGuiCol.Text, Theme.ColGold, Theme.UseCustom))
+        {
+            using (titleFont?.Push())
+                ImGui.TextUnformatted(title);
+            if (afterTitle != null) { ImGui.SameLine(); afterTitle(); }
+        }
         if (desc != null)
         {
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
@@ -636,14 +616,15 @@ public partial class ConfigWindow : Window, IDisposable
         if (padding) SectionRow();
         ImGui.BeginGroup();
         ImGui.SetNextItemWidth(width);
-        PushInput();
-        if (ImGui.SliderInt(label, ref current, min, max))
+        using (InputStyle())
         {
-            setter(current);
-            onChange?.Invoke();
+            if (ImGui.SliderInt(label, ref current, min, max))
+            {
+                setter(current);
+                onChange?.Invoke();
+            }
+            if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
         }
-        if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
-        PopInput();
         if (hint != null) { ImGui.SameLine(); Ui.DimmedText(hint); }
         ImGui.EndGroup();
         Anchor(ExtractKey(label), ExtractTitle(label), desc);
@@ -655,13 +636,14 @@ public partial class ConfigWindow : Window, IDisposable
         SectionRow();
         ImGui.BeginGroup();
         ImGui.SetNextItemWidth(width);
-        PushInput();
-        bool changed = format != null
-            ? ImGui.SliderFloat(label, ref current, min, max, format)
-            : ImGui.SliderFloat(label, ref current, min, max);
-        if (changed) setter(current);
-        if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
-        PopInput();
+        using (InputStyle())
+        {
+            bool changed = format != null
+                ? ImGui.SliderFloat(label, ref current, min, max, format)
+                : ImGui.SliderFloat(label, ref current, min, max);
+            if (changed) setter(current);
+            if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
+        }
         if (hint != null) { ImGui.SameLine(); Ui.DimmedText(hint); }
         ImGui.EndGroup();
         Anchor(ExtractKey(label), ExtractTitle(label), desc);
@@ -672,9 +654,7 @@ public partial class ConfigWindow : Window, IDisposable
         ImGui.Dummy(new Vector2(0, 8));
         SectionRow();
         ImGui.BeginGroup();
-        if (Theme.UseCustom) ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColGold);
-        ImGui.TextUnformatted(label);
-        if (Theme.UseCustom) ImGui.PopStyleColor();
+        Ui.GoldText(label);
         if (desc != null)
         {
             Ui.DimmedTextWrapped(desc);
@@ -687,90 +667,60 @@ public partial class ConfigWindow : Window, IDisposable
 
     // ── Style helpers ─────────────────────────────────────────────────────────
 
-    private void PushGlobalStyle()
+    // Settings styles. With the custom theme off they push no colours at all (unlike Styles), so the
+    // settings window follows Dalamud's style editor exactly; only the shape tweaks stay.
+    private static UiScope GlobalStyle()
     {
-        if (Theme.UseCustom)
-        {
-            ImGui.PushStyleColor(ImGuiCol.Text,                Theme.ColWhite);
-            // The children cover the window and paint their own faded ChildBg, so a faded WindowBg
-            // here would stack a second translucent layer and read as more opaque than asked for.
-            ImGui.PushStyleColor(ImGuiCol.WindowBg,            Vector4.Zero);
-            ImGui.PushStyleColor(ImGuiCol.FrameBg,             Theme.ColPrimary);
-            ImGui.PushStyleColor(ImGuiCol.FrameBgHovered,      Theme.ColHighlight);
-            ImGui.PushStyleColor(ImGuiCol.FrameBgActive,       Theme.ColHighlight);
-            ImGui.PushStyleColor(ImGuiCol.ResizeGrip,          Theme.ColGoldSub);
-            ImGui.PushStyleColor(ImGuiCol.ResizeGripHovered,   Theme.ColGoldMid);
-            ImGui.PushStyleColor(ImGuiCol.ResizeGripActive,    Theme.ColGold);
-            ImGui.PushStyleColor(ImGuiCol.TitleBg,             Theme.ColHighlight);
-            ImGui.PushStyleColor(ImGuiCol.TitleBgActive,       Theme.ColHighlight);
-            ImGui.PushStyleColor(ImGuiCol.SliderGrab,          Theme.ColGoldSub);
-            ImGui.PushStyleColor(ImGuiCol.SliderGrabActive,    Theme.ColGoldMid);
-        }
-        else
-        {
-            // Default theme: the content children are transparent, so this is the only layer to fade
-            ImGui.PushStyleColor(ImGuiCol.WindowBg, Theme.Fade(ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg]));
-        }
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
-        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing,   new Vector2(8, 6));
+        var custom = Theme.UseCustom;
+        return new UiScope(
+            ImRaii.PushColor(ImGuiCol.Text,              Theme.ColWhite,     custom)
+                // The children cover the window and paint their own faded ChildBg, so a faded WindowBg
+                // here would stack a second translucent layer and read as more opaque than asked for.
+                // Default theme: the content children are transparent, so this is the only layer to fade.
+                .Push(ImGuiCol.WindowBg,          custom ? Vector4.Zero : Theme.Fade(ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg]))
+                .Push(ImGuiCol.FrameBg,           Theme.ColPrimary,   custom)
+                .Push(ImGuiCol.FrameBgHovered,    Theme.ColHighlight, custom)
+                .Push(ImGuiCol.FrameBgActive,     Theme.ColHighlight, custom)
+                .Push(ImGuiCol.ResizeGrip,        Theme.ColGoldSub,   custom)
+                .Push(ImGuiCol.ResizeGripHovered, Theme.ColGoldMid,   custom)
+                .Push(ImGuiCol.ResizeGripActive,  Theme.ColGold,      custom)
+                .Push(ImGuiCol.TitleBg,           Theme.ColHighlight, custom)
+                .Push(ImGuiCol.TitleBgActive,     Theme.ColHighlight, custom)
+                .Push(ImGuiCol.SliderGrab,        Theme.ColGoldSub,   custom)
+                .Push(ImGuiCol.SliderGrabActive,  Theme.ColGoldMid,   custom),
+            ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding)
+                .Push(ImGuiStyleVar.ItemSpacing, new Vector2(8, 6)));
     }
 
-    private void PopGlobalStyle()
+    private static UiScope ButtonStyle()
     {
-        ImGui.PopStyleColor(Theme.UseCustom ? 12 : 1);
-        ImGui.PopStyleVar(2);
+        var custom = Theme.UseCustom;
+        return new UiScope(
+            ImRaii.PushColor(ImGuiCol.Button,        Theme.ColGoldSub, custom)
+                .Push(ImGuiCol.ButtonHovered, Theme.ColGoldMid, custom)
+                .Push(ImGuiCol.ButtonActive,  Theme.ColGold,    custom)
+                .Push(ImGuiCol.Text,          Theme.ColGold,    custom),
+            ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding));
     }
 
-    private void PushButton()
+    private static UiScope CheckboxStyle()
     {
-        if (Theme.UseCustom)
-        {
-            ImGui.PushStyleColor(ImGuiCol.Button,        Theme.ColGoldSub);
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, Theme.ColGoldMid);
-            ImGui.PushStyleColor(ImGuiCol.ButtonActive,  Theme.ColGold);
-            ImGui.PushStyleColor(ImGuiCol.Text,          Theme.ColGold);
-        }
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
+        var custom = Theme.UseCustom;
+        return new UiScope(
+            ImRaii.PushColor(ImGuiCol.CheckMark, Theme.ColGold, custom)
+                .Push(ImGuiCol.Border, Theme.ColGold, custom),
+            ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 1f));
     }
 
-    private void PopButton()
+    private static UiScope InputStyle()
     {
-        if (Theme.UseCustom) ImGui.PopStyleColor(4);
-        ImGui.PopStyleVar();
-    }
-
-    private void PushCheckbox()
-    {
-        if (Theme.UseCustom)
-        {
-            ImGui.PushStyleColor(ImGuiCol.CheckMark, Theme.ColGold);
-            ImGui.PushStyleColor(ImGuiCol.Border,    Theme.ColGold);
-        }
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);
-    }
-
-    private void PopCheckbox()
-    {
-        if (Theme.UseCustom) ImGui.PopStyleColor(2);
-        ImGui.PopStyleVar();
-    }
-
-    private void PushInput()
-    {
-        if (Theme.UseCustom)
-        {
-            ImGui.PushStyleColor(ImGuiCol.Border,        Theme.ColGold);
-            ImGui.PushStyleColor(ImGuiCol.Button,        Theme.ColGrey);
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, Theme.ColGreyHov);
-            ImGui.PushStyleColor(ImGuiCol.ButtonActive,  Theme.ColGreyAct);
-        }
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);
-    }
-
-    private void PopInput()
-    {
-        if (Theme.UseCustom) ImGui.PopStyleColor(4);
-        ImGui.PopStyleVar();
+        var custom = Theme.UseCustom;
+        return new UiScope(
+            ImRaii.PushColor(ImGuiCol.Border,        Theme.ColGold,    custom)
+                .Push(ImGuiCol.Button,        Theme.ColGrey,    custom)
+                .Push(ImGuiCol.ButtonHovered, Theme.ColGreyHov, custom)
+                .Push(ImGuiCol.ButtonActive,  Theme.ColGreyAct, custom),
+            ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 1f));
     }
 
     // `trailing` draws extra controls on the same line, right after the checkbox title
@@ -781,13 +731,14 @@ public partial class ConfigWindow : Window, IDisposable
 
         if (desc == null)
         {
-            PushCheckbox();
-            if (ImGui.Checkbox(label, ref current))
+            using (CheckboxStyle())
             {
-                setter(current);
-                configuration.Save();
+                if (ImGui.Checkbox(label, ref current))
+                {
+                    setter(current);
+                    configuration.Save();
+                }
             }
-            PopCheckbox();
             if (trailing != null) { ImGui.SameLine(); trailing(); }
         }
         else
@@ -797,13 +748,14 @@ public partial class ConfigWindow : Window, IDisposable
             var text = sep >= 0 ? label[..sep] : label;
             var id   = sep >= 0 ? label[sep..] : "##" + label;
 
-            PushCheckbox();
-            if (ImGui.Checkbox(id, ref current))
+            using (CheckboxStyle())
             {
-                setter(current);
-                configuration.Save();
+                if (ImGui.Checkbox(id, ref current))
+                {
+                    setter(current);
+                    configuration.Save();
+                }
             }
-            PopCheckbox();
 
             var boxMin = ImGui.GetItemRectMin();
             var boxMax = ImGui.GetItemRectMax();
@@ -815,9 +767,10 @@ public partial class ConfigWindow : Window, IDisposable
             {
                 // Zero vertical padding keeps the control on the title's line height, clear of the description
                 ImGui.SameLine();
-                ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(ImGui.GetStyle().FramePadding.X, 0f));
-                trailing();
-                ImGui.PopStyleVar();
+                using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(ImGui.GetStyle().FramePadding.X, 0f)))
+                {
+                    trailing();
+                }
             }
 
             ImGui.SetCursorScreenPos(new Vector2(textX, boxMin.Y + 10f));
@@ -837,13 +790,14 @@ public partial class ConfigWindow : Window, IDisposable
         if (padding) SectionRow();
         ImGui.BeginGroup();
         ImGui.SetNextItemWidth(width);
-        PushInput();
-        if (ImGui.Combo(label, ref currentIndex, items, items.Length))
+        using (InputStyle())
         {
-            setter(currentIndex);
-            configuration.Save();
+            if (ImGui.Combo(label, ref currentIndex, items, items.Length))
+            {
+                setter(currentIndex);
+                configuration.Save();
+            }
         }
-        PopInput();
         if (hint != null) { ImGui.SameLine(); Ui.DimmedText(hint); }
         ImGui.EndGroup();
         Anchor(ExtractKey(label), title ?? ExtractTitle(label), desc);
@@ -868,14 +822,15 @@ public partial class ConfigWindow : Window, IDisposable
         SectionRow();
         ImGui.BeginGroup();
         ImGui.SetNextItemWidth(width);
-        PushInput();
-        if (ImGui.InputText(label, ref current, maxLength))
+        using (InputStyle())
         {
-            setter(current);
-            onChange?.Invoke();
+            if (ImGui.InputText(label, ref current, maxLength))
+            {
+                setter(current);
+                onChange?.Invoke();
+            }
+            if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
         }
-        if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
-        PopInput();
         if (hint != null) { ImGui.SameLine(); Ui.DimmedText(hint); }
         ImGui.EndGroup();
         Anchor(ExtractKey(label), ExtractTitle(label), desc);
@@ -887,13 +842,14 @@ public partial class ConfigWindow : Window, IDisposable
         if (padding) SectionRow();
         ImGui.BeginGroup();
         ImGui.SetNextItemWidth(width);
-        PushInput();
-        if (ImGui.InputInt(label, ref current, step, stepFast))
+        using (InputStyle())
         {
-            setter(Math.Clamp(current, min, max));
-            configuration.Save();
+            if (ImGui.InputInt(label, ref current, step, stepFast))
+            {
+                setter(Math.Clamp(current, min, max));
+                configuration.Save();
+            }
         }
-        PopInput();
         if (hint != null) { ImGui.SameLine(); Ui.DimmedText(hint); }
         ImGui.EndGroup();
         Anchor(ExtractKey(label), ExtractTitle(label), desc);

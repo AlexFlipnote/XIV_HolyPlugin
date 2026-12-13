@@ -1,13 +1,12 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Windowing;
 using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
 // Progress popup for ApartmentSweepHandler while it runs (with Cancel), then the outcome with an
 // OK button once it finishes. Only ever appears as the direct result of pressing "Find apartment".
-public sealed class ApartmentSweepWindow : Window
+public sealed class ApartmentSweepWindow : HfPopupWindow
 {
     private const float ContentWidth = 280f;
 
@@ -24,20 +23,6 @@ public sealed class ApartmentSweepWindow : Window
     }
 
     public override void PreOpenCheck() => IsOpen = handler.IsRunning || handler.Result != null;
-
-    public override void PreDraw()
-    {
-        ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
-        Styles.PushPopupTheme();
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16, 12));
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
-    }
-
-    public override void PostDraw()
-    {
-        Styles.PopPopupTheme();
-        ImGui.PopStyleVar(2);
-    }
 
     public override void Draw()
     {
@@ -64,10 +49,11 @@ public sealed class ApartmentSweepWindow : Window
 
         const float btnW = 80f;
         Ui.CenterCursorForWidth(btnW);
-        Styles.PushGreyButton();
-        if (ImGui.Button("Cancel", new Vector2(btnW, 0)))
-            handler.Cancel();
-        Styles.PopGreyButton();
+        using (Styles.GreyButton())
+        {
+            if (ImGui.Button("Cancel", new Vector2(btnW, 0)))
+                handler.Cancel();
+        }
     }
 
     private void DrawResult(ApartmentSweepResult result)
@@ -116,19 +102,21 @@ public sealed class ApartmentSweepWindow : Window
 
         if (canContinue)
         {
-            Styles.PushGreyButton();
-            if (ImGui.Button("Continue", new Vector2(btnW, 0)))
-                handler.Continue();
-            Styles.PopGreyButton();
+            using (Styles.GreyButton())
+            {
+                if (ImGui.Button("Continue", new Vector2(btnW, 0)))
+                    handler.Continue();
+            }
             if (ImGui.IsItemHovered())
                 Ui.Tooltip("Keep searching from the next building and collect more vacancies.");
             ImGui.SameLine();
         }
 
-        Styles.PushGoldButton();
-        if (ImGui.Button("OK", new Vector2(btnW, 0)))
-            handler.ClearResult();
-        Styles.PopGoldButton();
+        using (Styles.GoldButton())
+        {
+            if (ImGui.Button("OK", new Vector2(btnW, 0)))
+                handler.ClearResult();
+        }
     }
 
     private static void DrawFoundList(ApartmentSweepResult result, string heading)

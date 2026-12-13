@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Windowing;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Plugin.Services;
 using HoliestFluffiness.Handlers;
 using Lumina.Excel.Sheets;
 
 namespace HoliestFluffiness.Windows;
 
-public sealed class NotesWindow : Window
+public sealed class NotesWindow : HfThemedWindow
 {
     private enum Filter { All, Global, Character, Duty }
 
@@ -57,19 +57,6 @@ public sealed class NotesWindow : Window
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
-
-    public override void PreDraw()
-    {
-        Styles.PushWindowTheme();
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
-    }
-
-    public override void PostDraw()
-    {
-        Styles.PopWindowTheme();
-        ImGui.PopStyleVar(2);
-    }
 
     public override void Draw()
     {
@@ -175,12 +162,12 @@ public sealed class NotesWindow : Window
 
         var rowStart = ImGui.GetCursorPos();
 
-        ImGui.PushStyleColor(ImGuiCol.Header,        isSelected ? Theme.ColGoldMid : Vector4.Zero);
-        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Theme.ColGoldSub);
-        ImGui.PushStyleColor(ImGuiCol.HeaderActive,  Theme.ColGoldMid);
-        // No SpanAllColumns: it's meant for tables and breaks scroll-wheel hit-testing in a plain child.
-        var clicked = ImGui.Selectable($"##noterow{n.Id}", isSelected, ImGuiSelectableFlags.None, new Vector2(0, rowH));
-        ImGui.PopStyleColor(3);
+        bool clicked;
+        using (ImRaii.PushColor(ImGuiCol.Header,        isSelected ? Theme.ColGoldMid : Vector4.Zero).Push(ImGuiCol.HeaderHovered, Theme.ColGoldSub).Push(ImGuiCol.HeaderActive,  Theme.ColGoldMid))
+        {
+            // No SpanAllColumns: it's meant for tables and breaks scroll-wheel hit-testing in a plain child.
+            clicked = ImGui.Selectable($"##noterow{n.Id}", isSelected, ImGuiSelectableFlags.None, new Vector2(0, rowH));
+        }
 
         if (clicked)
             SelectNote(isSelected ? null : n.Id);
@@ -211,9 +198,11 @@ public sealed class NotesWindow : Window
 
     private void DrawContextMenu(NoteRecord n)
     {
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(8, 6));
-        var open = ImGui.BeginPopup($"##notectx{n.Id}");
-        ImGui.PopStyleVar();
+        bool open;
+        using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(8, 6)))
+        {
+            open = ImGui.BeginPopup($"##notectx{n.Id}");
+        }
         if (!open) return;
 
         ImGui.TextDisabled(n.Title);
@@ -297,17 +286,19 @@ public sealed class NotesWindow : Window
         const float  margin       = 8f;
 
         ImGui.SetCursorPosX(margin);
-        Styles.PushGoldButton();
-        if (ImGui.Button(newNoteLabel))
-            CreateNote();
-        Styles.PopGoldButton();
+        using (Styles.GoldButton())
+        {
+            if (ImGui.Button(newNoteLabel))
+                CreateNote();
+        }
 
         ImGui.SameLine();
-        Styles.PushSearchInput();
-        var searchW = ImGui.GetContentRegionAvail().X - margin;
-        ImGui.SetNextItemWidth(searchW);
-        ImGui.InputTextWithHint("##notessearch", SearchHint(), ref searchText, 64);
-        Styles.PopSearchInput();
+        using (Styles.SearchInput())
+        {
+            var searchW = ImGui.GetContentRegionAvail().X - margin;
+            ImGui.SetNextItemWidth(searchW);
+            ImGui.InputTextWithHint("##notessearch", SearchHint(), ref searchText, 64);
+        }
 
         // Right-click the search box to pick a filter; the hint text shows the active one.
         if (ImGui.IsItemHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
@@ -461,20 +452,6 @@ public sealed class NotesWindow : Window
         ImGui.SetNextWindowPos(new Vector2(mainPos.X + mainSize.X + 2, mainPos.Y), ImGuiCond.Always);
         ImGui.SetNextWindowSize(new Vector2(320, mainSize.Y), ImGuiCond.Always);
 
-        if (Theme.UseCustom)
-        {
-            ImGui.PushStyleColor(ImGuiCol.WindowBg,      Theme.Fade(Theme.ColSecondary));
-            ImGui.PushStyleColor(ImGuiCol.Text,          Theme.ColWhite);
-            ImGui.PushStyleColor(ImGuiCol.FrameBg,       Theme.ColPrimary);
-            ImGui.PushStyleColor(ImGuiCol.ScrollbarBg,   Theme.Fade(Theme.ColHighlight));
-            ImGui.PushStyleColor(ImGuiCol.ScrollbarGrab, Theme.ColGoldSub);
-        }
-        else
-        {
-            ImGui.PushStyleColor(ImGuiCol.WindowBg, Theme.Fade(ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg]));
-        }
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(10, 10));
-
         const ImGuiWindowFlags flags =
             ImGuiWindowFlags.NoTitleBar     |
             ImGuiWindowFlags.NoResize       |
@@ -482,12 +459,18 @@ public sealed class NotesWindow : Window
             ImGuiWindowFlags.NoSavedSettings |
             ImGuiWindowFlags.NoFocusOnAppearing;
 
-        if (ImGui.Begin("##notesEditPanel", flags))
-            DrawEditPanelContent();
-        ImGui.End();
-
-        ImGui.PopStyleColor(Theme.UseCustom ? 5 : 1);
-        ImGui.PopStyleVar(1);
+        var custom = Theme.UseCustom;
+        using (ImRaii.PushColor(ImGuiCol.WindowBg, Theme.Fade(custom ? Theme.ColSecondary : ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg]))
+                     .Push(ImGuiCol.Text,          Theme.ColWhite,                   custom)
+                     .Push(ImGuiCol.FrameBg,       Theme.ColPrimary,                 custom)
+                     .Push(ImGuiCol.ScrollbarBg,   Theme.Fade(Theme.ColHighlight),   custom)
+                     .Push(ImGuiCol.ScrollbarGrab, Theme.ColGoldSub,                 custom))
+        using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, UiConst.PanelPadding))
+        {
+            if (ImGui.Begin("##notesEditPanel", flags))
+                DrawEditPanelContent();
+            ImGui.End();
+        }
     }
 
     private void DrawEditPanelContent()
@@ -520,13 +503,14 @@ public sealed class NotesWindow : Window
         if (avail > dutyBtnW)
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + avail - dutyBtnW);
 
-        Styles.PushGoldButton();
-        if (ImGui.Button($"{dutyLabel}##dutypicker", new Vector2(dutyBtnW, 0)))
+        using (Styles.GoldButton())
         {
-            dutyPickerSearch = "";
-            ImGui.OpenPopup("##dutypickerpopup");
+            if (ImGui.Button($"{dutyLabel}##dutypicker", new Vector2(dutyBtnW, 0)))
+            {
+                dutyPickerSearch = "";
+                ImGui.OpenPopup("##dutypickerpopup");
+            }
         }
-        Styles.PopGoldButton();
 
         DrawDutyPickerPopup();
 
@@ -538,16 +522,18 @@ public sealed class NotesWindow : Window
     {
         const float saveW = 70f, settingsW = 80f, gap = 8f;
 
-        Styles.PushGoldButton();
-        if (ImGui.Button("Save", new Vector2(saveW, 0)))
-            SaveIfDirty();
-        Styles.PopGoldButton();
+        using (Styles.GoldButton())
+        {
+            if (ImGui.Button("Save", new Vector2(saveW, 0)))
+                SaveIfDirty();
+        }
 
         ImGui.SameLine(0, gap);
-        Styles.PushGreyButton();
-        if (ImGui.Button("Settings##notesettings", new Vector2(settingsW, 0)))
-            ImGui.OpenPopup("##notesettingspopup");
-        Styles.PopGreyButton();
+        using (Styles.GreyButton())
+        {
+            if (ImGui.Button("Settings##notesettings", new Vector2(settingsW, 0)))
+                ImGui.OpenPopup("##notesettingspopup");
+        }
         DrawSettingsPopup();
 
         DrawDeleteButton();
@@ -568,95 +554,97 @@ public sealed class NotesWindow : Window
         if (avail > width)
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + avail - width);
 
-        ImGui.PushStyleColor(ImGuiCol.Button,        confirming ? Theme.ColRed : Theme.ColGrey);
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered,  Theme.ColRed);
-        ImGui.PushStyleColor(ImGuiCol.ButtonActive,   Theme.ColRed);
-        ImGui.PushStyleColor(ImGuiCol.Text,           Theme.ColWhite);
-        if (ImGui.Button(label, new Vector2(width, 0)))
+        using (ImRaii.PushColor(ImGuiCol.Button,        confirming ? Theme.ColRed : Theme.ColGrey).Push(ImGuiCol.ButtonHovered,  Theme.ColRed).Push(ImGuiCol.ButtonActive,   Theme.ColRed).Push(ImGuiCol.Text,           Theme.ColWhite))
         {
-            if (isDraft || confirming) { deleteConfirmExpiresAt = null; DeleteSelected(); }
-            else deleteConfirmExpiresAt = ImGui.GetTime() + 4.0;
+            if (ImGui.Button(label, new Vector2(width, 0)))
+            {
+                if (isDraft || confirming) { deleteConfirmExpiresAt = null; DeleteSelected(); }
+                else deleteConfirmExpiresAt = ImGui.GetTime() + 4.0;
+            }
         }
-        ImGui.PopStyleColor(4);
     }
 
     // These live behind popups (Settings, duty picker) rather than an explicit Save, so every
     // change here commits immediately instead of waiting for the bottom Save button.
     private void DrawSettingsPopup()
     {
-        Styles.PushGoldCombo();
-        if (ImGui.BeginPopup("##notesettingspopup"))
+        using (Styles.GoldCombo())
         {
-            Styles.PushGoldCheckbox();
-            var popoutLabel = editDutyId != null ? "Popout on duty##enabled" : "Popout on login##enabled";
-            var changed  = ImGui.Checkbox(popoutLabel, ref editEnabled);
-            changed |= ImGui.Checkbox("Global note##global", ref editIsGlobal);
-            changed |= ImGui.Checkbox("Pinned note##pinned", ref editPinned);
+            if (ImGui.BeginPopup("##notesettingspopup"))
+            {
+                bool changed;
+                using (Styles.GoldCheckbox())
+                {
+                    var popoutLabel = editDutyId != null ? "Popout on duty##enabled" : "Popout on login##enabled";
+                    changed  = ImGui.Checkbox(popoutLabel, ref editEnabled);
+                    changed |= ImGui.Checkbox("Global note##global", ref editIsGlobal);
+                    changed |= ImGui.Checkbox("Pinned note##pinned", ref editPinned);
 
-            // Always visible so it's discoverable, just disabled until there's a duty to hide for
-            ImGui.BeginDisabled(editDutyId == null);
-            changed |= ImGui.Checkbox("Hide on combat, remind on wipe##hideoncombat", ref editHideOnCombat);
-            ImGui.EndDisabled();
-            Styles.PopGoldCheckbox();
+                    // Always visible so it's discoverable, just disabled until there's a duty to hide for
+                    ImGui.BeginDisabled(editDutyId == null);
+                    changed |= ImGui.Checkbox("Hide on combat, remind on wipe##hideoncombat", ref editHideOnCombat);
+                    ImGui.EndDisabled();
+                }
 
-            if (changed) { dirty = true; SaveIfDirty(); }
+                if (changed) { dirty = true; SaveIfDirty(); }
 
-            ImGui.EndPopup();
+                ImGui.EndPopup();
+            }
         }
-        Styles.PopGoldCombo();
     }
 
     private void DrawDutyPickerPopup()
     {
         ImGui.SetNextWindowSize(new Vector2(260, 300), ImGuiCond.Appearing);
-        Styles.PushGoldCombo();
-        if (ImGui.BeginPopup("##dutypickerpopup"))
+        using (Styles.GoldCombo())
         {
-            if (ImGui.Selectable("No duty (General note)"))
+            if (ImGui.BeginPopup("##dutypickerpopup"))
             {
-                editDutyId       = null;
-                editHideOnCombat = false;
-                dirty            = true;
-                SaveIfDirty();
-                ImGui.CloseCurrentPopup();
-            }
-            ImGui.Separator();
-
-            if (notesHandler.IsInDuty && notesHandler.CurrentDutyId is int currentDuty)
-            {
-                if (ImGui.Selectable($"Use current duty ({DutyName(currentDuty)})"))
+                if (ImGui.Selectable("No duty (General note)"))
                 {
-                    editDutyId = currentDuty;
-                    dirty      = true;
+                    editDutyId       = null;
+                    editHideOnCombat = false;
+                    dirty            = true;
                     SaveIfDirty();
                     ImGui.CloseCurrentPopup();
                 }
                 ImGui.Separator();
-            }
 
-            ImGui.SetNextItemWidth(-1);
-            ImGui.InputTextWithHint("##dutypickersearch", "Search duties...", ref dutyPickerSearch, 64);
-
-            ImGui.BeginChild("##dutypickerlist", new Vector2(0, 220));
-            foreach (var duty in GetAllDuties())
-            {
-                if (!string.IsNullOrEmpty(dutyPickerSearch) &&
-                    !duty.Name.Contains(dutyPickerSearch, StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                if (ImGui.Selectable($"{duty.Name}##duty{duty.Id}"))
+                if (notesHandler.IsInDuty && notesHandler.CurrentDutyId is int currentDuty)
                 {
-                    editDutyId = (int)duty.Id;
-                    dirty      = true;
-                    dutyNameCache[(int)duty.Id] = duty.Name;
-                    SaveIfDirty();
-                    ImGui.CloseCurrentPopup();
+                    if (ImGui.Selectable($"Use current duty ({DutyName(currentDuty)})"))
+                    {
+                        editDutyId = currentDuty;
+                        dirty      = true;
+                        SaveIfDirty();
+                        ImGui.CloseCurrentPopup();
+                    }
+                    ImGui.Separator();
                 }
-            }
-            ImGui.EndChild();
 
-            ImGui.EndPopup();
+                ImGui.SetNextItemWidth(-1);
+                ImGui.InputTextWithHint("##dutypickersearch", "Search duties...", ref dutyPickerSearch, 64);
+
+                ImGui.BeginChild("##dutypickerlist", new Vector2(0, 220));
+                foreach (var duty in GetAllDuties())
+                {
+                    if (!string.IsNullOrEmpty(dutyPickerSearch) &&
+                        !duty.Name.Contains(dutyPickerSearch, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    if (ImGui.Selectable($"{duty.Name}##duty{duty.Id}"))
+                    {
+                        editDutyId = (int)duty.Id;
+                        dirty      = true;
+                        dutyNameCache[(int)duty.Id] = duty.Name;
+                        SaveIfDirty();
+                        ImGui.CloseCurrentPopup();
+                    }
+                }
+                ImGui.EndChild();
+
+                ImGui.EndPopup();
+            }
         }
-        Styles.PopGoldCombo();
     }
 }

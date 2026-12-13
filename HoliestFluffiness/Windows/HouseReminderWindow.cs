@@ -1,14 +1,13 @@
 using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Windowing;
 using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
 // Lists characters whose private estate is close to auto-demolition, each with a button that logs in
 // and heads home. Rows drop off live as each house is entered; once none are left it says so.
-public sealed class HouseReminderWindow : Window
+public sealed class HouseReminderWindow : HfPopupWindow
 {
     private const float ContentWidth = 420f;
     private const float ButtonWidth  = 90f;
@@ -32,22 +31,10 @@ public sealed class HouseReminderWindow : Window
         RespectCloseHotkey = false;
     }
 
+    // Centred the first time only; after that ImGui remembers where it was left
+    protected override ImGuiCond CenterCondition => ImGuiCond.FirstUseEver;
+
     public override void PreOpenCheck() => IsOpen = handler.IsOpen;
-
-    public override void PreDraw()
-    {
-        // Centred the first time only; after that ImGui remembers where it was left
-        ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.FirstUseEver, new Vector2(0.5f, 0.5f));
-        Styles.PushPopupTheme();
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16, 12));
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
-    }
-
-    public override void PostDraw()
-    {
-        Styles.PopPopupTheme();
-        ImGui.PopStyleVar(2);
-    }
 
     public override void Draw()
     {
@@ -66,10 +53,11 @@ public sealed class HouseReminderWindow : Window
 
         const float btnW = 80f;
         Ui.CenterCursorForWidth(btnW);
-        Styles.PushGreenButton();
-        if (ImGui.Button("OK", new Vector2(btnW, 0)))
-            handler.Close();
-        Styles.PopGreenButton();
+        using (Styles.GreenButton())
+        {
+            if (ImGui.Button("OK", new Vector2(btnW, 0)))
+                handler.Close();
+        }
     }
 
     private void DrawRisks(System.Collections.Generic.IReadOnlyList<HouseRisk> risks)
@@ -106,10 +94,11 @@ public sealed class HouseReminderWindow : Window
         ImGui.Dummy(new Vector2(ContentWidth, 4));
         const float btnW = 80f;
         Ui.CenterCursorForWidth(btnW);
-        Styles.PushGreyButton();
-        if (ImGui.Button("Later", new Vector2(btnW, 0)))
-            handler.Close();
-        Styles.PopGreyButton();
+        using (Styles.GreyButton())
+        {
+            if (ImGui.Button("Later", new Vector2(btnW, 0)))
+                handler.Close();
+        }
         if (ImGui.IsItemHovered())
             Ui.Tooltip("Close the reminder. It comes back on the next game start, or from the Database settings.");
     }
@@ -130,11 +119,12 @@ public sealed class HouseReminderWindow : Window
         ImGui.TableSetColumnIndex(2);
         ImGui.PushID(rec.Key);
         ImGui.BeginDisabled(busy != null);
-        Styles.PushBlueButton();
-        var label = isCurrent ? "Go home" : "Log in";
-        if (ImGui.Button(label, new Vector2(ButtonWidth, ImGui.GetTextLineHeightWithSpacing() * 2)))
-            goHome(rec);
-        Styles.PopBlueButton();
+        using (Styles.BlueButton())
+        {
+            var label = isCurrent ? "Go home" : "Log in";
+            if (ImGui.Button(label, new Vector2(ButtonWidth, ImGui.GetTextLineHeightWithSpacing() * 2)))
+                goHome(rec);
+        }
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             Ui.Tooltip(busy ?? (isCurrent

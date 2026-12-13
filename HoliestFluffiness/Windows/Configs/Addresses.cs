@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 
 namespace HoliestFluffiness.Windows;
 
@@ -130,11 +131,11 @@ public partial class ConfigWindow
 
     private void DrawAddButton()
     {
-        Styles.PushGreenButton();
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
-        if (ImGui.Button("Add address##addradd")) OpenAddAddress();
-        ImGui.PopStyleVar();
-        Styles.PopGreenButton();
+        using (Styles.GreenButton())
+        using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 4f))
+        {
+            if (ImGui.Button("Add address##addradd")) OpenAddAddress();
+        }
     }
 
     private void DrawAddressModal()
@@ -150,66 +151,71 @@ public partial class ConfigWindow
         ImGui.SetNextWindowSize(new Vector2(300, 0), ImGuiCond.Always);
         // The config window pushes zero padding for its own layout, which the popup would inherit.
         // Padding is captured at Begin, so it can be popped right after.
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16, 14));
-        bool open = ImGui.BeginPopupModal(AddressModalId, ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoTitleBar);
-        ImGui.PopStyleVar();
+        bool open;
+        using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(16, 14)))
+        {
+            open = ImGui.BeginPopupModal(AddressModalId, ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoTitleBar);
+        }
         if (!open) return;
 
         Ui.GoldText(editingAddressId == null ? "New address" : "Edit address");
         ImGui.Dummy(new Vector2(0, 2));
 
         var width = ImGui.GetContentRegionAvail().X;
-        PushInput();
-
-        Ui.DimmedText("Name");
-        ImGui.SetNextItemWidth(width);
-        if (ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
-        bool submit = ImGui.InputTextWithHint("##addrname", "e.g. Home", ref addressName, 64, ImGuiInputTextFlags.EnterReturnsTrue);
-
-        Ui.DimmedText("District");
-        ImGui.SetNextItemWidth(width);
-        if (ImGui.BeginCombo("##addrdistrict", AddressDistricts[Math.Clamp(addressDistrict, 0, AddressDistricts.Length - 1)]))
+        bool submit;
+        using (InputStyle())
         {
-            for (int i = 0; i < AddressDistricts.Length; i++)
-                if (ImGui.Selectable(AddressDistricts[i], i == addressDistrict))
-                    addressDistrict = i;
-            ImGui.EndCombo();
+
+            Ui.DimmedText("Name");
+            ImGui.SetNextItemWidth(width);
+            if (ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
+            submit = ImGui.InputTextWithHint("##addrname", "e.g. Home", ref addressName, 64, ImGuiInputTextFlags.EnterReturnsTrue);
+
+            Ui.DimmedText("District");
+            ImGui.SetNextItemWidth(width);
+            if (ImGui.BeginCombo("##addrdistrict", AddressDistricts[Math.Clamp(addressDistrict, 0, AddressDistricts.Length - 1)]))
+            {
+                for (int i = 0; i < AddressDistricts.Length; i++)
+                    if (ImGui.Selectable(AddressDistricts[i], i == addressDistrict))
+                        addressDistrict = i;
+                ImGui.EndCombo();
+            }
+
+            Ui.DimmedText("Ward (1-30)");
+            ImGui.SetNextItemWidth(width);
+            if (ImGui.InputInt("##addrward", ref addressWard))
+                addressWard = Math.Clamp(addressWard, 1, 30);
+
+            Ui.DimmedText("Plot (1-60, 31+ is the subdivision)");
+            ImGui.SetNextItemWidth(width);
+            if (ImGui.InputInt("##addrplot", ref addressPlot))
+                addressPlot = Math.Clamp(addressPlot, 1, 60);
         }
-
-        Ui.DimmedText("Ward (1-30)");
-        ImGui.SetNextItemWidth(width);
-        if (ImGui.InputInt("##addrward", ref addressWard))
-            addressWard = Math.Clamp(addressWard, 1, 30);
-
-        Ui.DimmedText("Plot (1-60, 31+ is the subdivision)");
-        ImGui.SetNextItemWidth(width);
-        if (ImGui.InputInt("##addrplot", ref addressPlot))
-            addressPlot = Math.Clamp(addressPlot, 1, 60);
-
-        PopInput();
 
         if (addressError != null)
         {
-            ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColRed);
-            ImGui.TextWrapped(addressError);
-            ImGui.PopStyleColor();
+            using (ImRaii.PushColor(ImGuiCol.Text, Theme.ColRed))
+            {
+                ImGui.TextWrapped(addressError);
+            }
         }
 
         ImGui.Dummy(new Vector2(0, 4));
         var btnW = (width - ImGui.GetStyle().ItemSpacing.X) / 2f;
-        PushButton();
-        if (ImGui.Button(editingAddressId == null ? "Add##addrsave" : "Save##addrsave", new Vector2(btnW, 0)) || submit)
+        using (ButtonStyle())
         {
-            SaveAddressForm();
-            if (addressError == null) ImGui.CloseCurrentPopup();
+            if (ImGui.Button(editingAddressId == null ? "Add##addrsave" : "Save##addrsave", new Vector2(btnW, 0)) || submit)
+            {
+                SaveAddressForm();
+                if (addressError == null) ImGui.CloseCurrentPopup();
+            }
+            ImGui.SameLine();
+            if (ImGui.Button("Cancel##addrcancel", new Vector2(btnW, 0)) || ImGui.IsKeyPressed(ImGuiKey.Escape))
+            {
+                ResetAddressForm();
+                ImGui.CloseCurrentPopup();
+            }
         }
-        ImGui.SameLine();
-        if (ImGui.Button("Cancel##addrcancel", new Vector2(btnW, 0)) || ImGui.IsKeyPressed(ImGuiKey.Escape))
-        {
-            ResetAddressForm();
-            ImGui.CloseCurrentPopup();
-        }
-        PopButton();
 
         ImGui.EndPopup();
     }
@@ -223,10 +229,11 @@ public partial class ConfigWindow
                 a =>
                 {
                     if (!lifestreamOn) { ImGui.TextUnformatted(a.Name); return; }
-                    ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColGold);
-                    if (ImGui.Selectable($"{a.Name}##addrgo{a.Id}", false, ImGuiSelectableFlags.None))
-                        onTravelToAddress(a);
-                    ImGui.PopStyleColor();
+                    using (ImRaii.PushColor(ImGuiCol.Text, Theme.ColGold))
+                    {
+                        if (ImGui.Selectable($"{a.Name}##addrgo{a.Id}", false, ImGuiSelectableFlags.None))
+                            onTravelToAddress(a);
+                    }
                     if (ImGui.IsItemHovered()) Ui.Tooltip($"Teleport to {a.Label}");
                 }),
             new("District", 1, ImGuiTableColumnFlags.None, 0,
@@ -243,15 +250,17 @@ public partial class ConfigWindow
                 null,
                 a =>
                 {
-                    PushButton();
-                    if (ImGui.SmallButton($"Edit##addredit{a.Id}")) OpenEditAddress(a);
-                    ImGui.SameLine();
-                    bool armed = ImGui.GetIO().KeyCtrl;
-                    ImGui.PushStyleColor(ImGuiCol.Text, armed ? Theme.ColRed : Theme.ColWhiteDim);
-                    if (ImGui.SmallButton($"X##addrdel{a.Id}") && armed) onDelete(a.Id);
-                    ImGui.PopStyleColor();
-                    if (ImGui.IsItemHovered()) Ui.Tooltip("Hold Ctrl and click to delete this address");
-                    PopButton();
+                    using (ButtonStyle())
+                    {
+                        if (ImGui.SmallButton($"Edit##addredit{a.Id}")) OpenEditAddress(a);
+                        ImGui.SameLine();
+                        bool armed = ImGui.GetIO().KeyCtrl;
+                        using (ImRaii.PushColor(ImGuiCol.Text, armed ? Theme.ColRed : Theme.ColWhiteDim))
+                        {
+                            if (ImGui.SmallButton($"X##addrdel{a.Id}") && armed) onDelete(a.Id);
+                        }
+                        if (ImGui.IsItemHovered()) Ui.Tooltip("Hold Ctrl and click to delete this address");
+                    }
                 }),
         ];
     }
@@ -272,9 +281,10 @@ public partial class ConfigWindow
         if (!lifestreamOn)
         {
             SectionRow();
-            ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColRed);
-            ImGui.TextUnformatted("Lifestream is not loaded, so teleporting is unavailable.");
-            ImGui.PopStyleColor();
+            using (ImRaii.PushColor(ImGuiCol.Text, Theme.ColRed))
+            {
+                ImGui.TextUnformatted("Lifestream is not loaded, so teleporting is unavailable.");
+            }
         }
 
         DrawTableToolbar(ref addressFilter, "##addrfilter", LoadAddresses, "Refresh##addrrefresh", "##addrtable", DrawAddButton);

@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Utility;
-using Dalamud.Interface.Windowing;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using HoliestFluffiness.Handlers;
@@ -12,7 +12,7 @@ using HoliestFluffiness.Handlers;
 namespace HoliestFluffiness.Windows;
 
 // /hdebug: what is eating the frame, the CPU and the memory. Sampling only runs while this window is open.
-public sealed partial class ProcessMonitorWindow : Window
+public sealed partial class ProcessMonitorWindow : HfWindow
 {
     private readonly Configuration         config;
     private readonly ProcessMonitorHandler handler;
@@ -52,29 +52,19 @@ public sealed partial class ProcessMonitorWindow : Window
     }
 
 
+    // Tabs follow the gold accent
+    private protected override UiScope PushFrameStyle() => Styles.WindowTheme()
+        .Push(ImGuiCol.Tab,           Styles.Themed(Theme.ColPrimary, ImGuiCol.Tab))
+        .Push(ImGuiCol.TabHovered,    Styles.Themed(Theme.ColGoldMid, ImGuiCol.TabHovered))
+        .Push(ImGuiCol.TabActive,     Styles.Themed(Theme.ColGoldSub, ImGuiCol.TabActive))
+        .Push(ImGuiCol.TableRowBgAlt, Styles.Themed(new Vector4(1, 1, 1, 0.025f), ImGuiCol.TableRowBgAlt));
+
     public override void OnOpen()  => handler.Start();
     public override void OnClose()
     {
         handler.Stop();
         frozenPlugins = null;
     }
-
-    public override void PreDraw()
-    {
-        Styles.PushWindowTheme();
-        // Tabs follow the gold accent; the count stays fixed whatever the theme says
-        ImGui.PushStyleColor(ImGuiCol.Tab,         Styles.Themed(Theme.ColPrimary, ImGuiCol.Tab));
-        ImGui.PushStyleColor(ImGuiCol.TabHovered,  Styles.Themed(Theme.ColGoldMid, ImGuiCol.TabHovered));
-        ImGui.PushStyleColor(ImGuiCol.TabActive,   Styles.Themed(Theme.ColGoldSub, ImGuiCol.TabActive));
-        ImGui.PushStyleColor(ImGuiCol.TableRowBgAlt, Styles.Themed(new Vector4(1, 1, 1, 0.025f), ImGuiCol.TableRowBgAlt));
-    }
-
-    public override void PostDraw()
-    {
-        ImGui.PopStyleColor(4);
-        Styles.PopWindowTheme();
-    }
-
 
     // Scrolling tables fill the space left, but never shrink below a header plus 5 rows; on a short
     // window the window itself scrolls to reach them instead of the table collapsing to nothing.
@@ -181,15 +171,15 @@ public sealed partial class ProcessMonitorWindow : Window
         if (off > 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + off);
         // The button is 2 * pad.Y taller than the text row; lifting it by pad.Y centres it on that row
         ImGui.SetCursorPosY(ImGui.GetCursorPosY() - pad.Y);
-        Styles.PushGoldButton();
-        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, pad);
-        if (ImGui.Button(copyLabel))
+        using (Styles.GoldButton())
+        using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, pad))
         {
-            ImGui.SetClipboardText(BuildReport());
-            Toasts.Show("hdebug", "Report copied to clipboard", Toasts.ShortSec);
+            if (ImGui.Button(copyLabel))
+            {
+                ImGui.SetClipboardText(BuildReport());
+                Toasts.Show("hdebug", "Report copied to clipboard", Toasts.ShortSec);
+            }
         }
-        ImGui.PopStyleVar();
-        Styles.PopGoldButton();
         if (ImGui.IsItemHovered())
             Ui.Tooltip("Copies a text summary (FPS, plugins, spikes, CPU/GPU/VRAM, memory) ready to paste into Discord.");
     }
@@ -350,30 +340,34 @@ public sealed partial class ProcessMonitorWindow : Window
         }
 
         ImGui.SetNextItemWidth(200 * ImGuiHelpers.GlobalScale);
-        Styles.PushSearchInput();
-        ImGui.InputTextWithHint("##hdbgSearch", "Search", ref pluginSearch, 100);
-        Styles.PopSearchInput();
+        using (Styles.SearchInput())
+        {
+            ImGui.InputTextWithHint("##hdbgSearch", "Search", ref pluginSearch, 100);
+        }
         ImGui.SameLine();
-        Styles.PushGoldCheckbox();
-        if (ImGui.Checkbox("Hide idle", ref hideIdlePlugins)) { config.HdebugHideIdlePlugins = hideIdlePlugins; config.Save(); }
-        ImGui.SameLine();
-        if (ImGui.Checkbox("Hide self", ref hideSelf)) { config.HdebugHideSelf = hideSelf; config.Save(); }
-        Styles.PopGoldCheckbox();
+        using (Styles.GoldCheckbox())
+        {
+            if (ImGui.Checkbox("Hide idle", ref hideIdlePlugins)) { config.HdebugHideIdlePlugins = hideIdlePlugins; config.Save(); }
+            ImGui.SameLine();
+            if (ImGui.Checkbox("Hide self", ref hideSelf)) { config.HdebugHideSelf = hideSelf; config.Save(); }
+        }
         if (ImGui.IsItemHovered())
             Ui.Tooltip("Hides this plugin, whose draw time includes this window itself.");
         ImGui.SameLine();
-        Styles.PushGreyButton();
-        if (ImGui.Button("Reset peaks")) handler.ResetStats();
-        Styles.PopGreyButton();
+        using (Styles.GreyButton())
+        {
+            if (ImGui.Button("Reset peaks")) handler.ResetStats();
+        }
         if (ImGui.IsItemHovered())
             Ui.Tooltip("Clears Dalamud's draw and update history, so peaks from loading screens or plugin startup drop out.");
 
         ImGui.SameLine();
         var frozen = frozenPlugins != null;
-        if (frozen) Styles.PushBlueButton(); else Styles.PushGreyButton();
-        if (ImGui.Button(frozen ? "Unfreeze##hdbgFreeze" : "Freeze##hdbgFreeze"))
-            frozenPlugins = frozen ? null : handler.Plugins;
-        if (frozen) Styles.PopBlueButton(); else Styles.PopGreyButton();
+        using (frozen ? Styles.BlueButton() : Styles.GreyButton())
+        {
+            if (ImGui.Button(frozen ? "Unfreeze##hdbgFreeze" : "Freeze##hdbgFreeze"))
+                frozenPlugins = frozen ? null : handler.Plugins;
+        }
         if (ImGui.IsItemHovered())
             Ui.Tooltip(frozen ? "Table is frozen. Click to resume live numbers."
                                     : "Holds the table still so the numbers stop jumping while you read them.");
@@ -407,24 +401,20 @@ public sealed partial class ProcessMonitorWindow : Window
         ImGui.TableSetupColumn("Textures", ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.PreferSortDescending, 1f);
         ImGui.TableSetupColumn("Trend",    ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.PreferSortDescending, 1.1f);
 
-        Styles.PushTableHeader();
         // Manual header row so each header can carry a tooltip with that column's totals
-        ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
-        PluginTotals? totals = null;
-        for (var i = 0; i <= PCTrend; i++)
+        var hoveredHeader = -1;
+        using (Styles.TableHeader())
         {
-            if (!ImGui.TableSetColumnIndex(i)) continue;
-            ImGui.TableHeader(ImGui.TableGetColumnName(i));
-            if (ImGui.IsItemHovered())
+            ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
+            for (var i = 0; i <= PCTrend; i++)
             {
-                totals ??= ComputeTotals(plugins, frameMs);
-                // Pop the header text colour for the tooltip so its body is not all gold
-                Styles.PopTableHeader();
-                HeaderTooltip(i, totals.Value);
-                Styles.PushTableHeader();
+                if (!ImGui.TableSetColumnIndex(i)) continue;
+                ImGui.TableHeader(ImGui.TableGetColumnName(i));
+                if (ImGui.IsItemHovered()) hoveredHeader = i;
             }
         }
-        Styles.PopTableHeader();
+        // After the header colours are popped, so the tooltip body is not all gold
+        if (hoveredHeader >= 0) HeaderTooltip(hoveredHeader, ComputeTotals(plugins, frameMs));
 
         var specs = ImGui.TableGetSortSpecs();
         int col = PCTotal; var asc = false;
@@ -570,11 +560,11 @@ public sealed partial class ProcessMonitorWindow : Window
 
         float lo = data.Min(), hi = data.Max();
         var pad = Math.Max(0.5f, (hi - lo) * 0.2f);
-        ImGui.PushStyleColor(ImGuiCol.PlotLines, Theme.ColPlot);
-        ImGui.PushStyleColor(ImGuiCol.FrameBg, Vector4.Zero);
-        ImGui.PlotLines($"##trend{p.InternalName}", data, data.Length, growth, Math.Max(0, lo - pad), hi + pad,
-                        new Vector2(ImGui.GetContentRegionAvail().X, ImGui.GetTextLineHeight()));
-        ImGui.PopStyleColor(2);
+        using (ImRaii.PushColor(ImGuiCol.PlotLines, Theme.ColPlot).Push(ImGuiCol.FrameBg, Vector4.Zero))
+        {
+            ImGui.PlotLines($"##trend{p.InternalName}", data, data.Length, growth, Math.Max(0, lo - pad), hi + pad,
+                            new Vector2(ImGui.GetContentRegionAvail().X, ImGui.GetTextLineHeight()));
+        }
     }
 
     private static void PluginTooltip(PluginStatRow p)
@@ -644,9 +634,10 @@ public sealed partial class ProcessMonitorWindow : Window
         if (all.Count == 0) { Ui.DimmedText("Reading installed plugins..."); return; }
 
         ImGui.SetNextItemWidth(200 * ImGuiHelpers.GlobalScale);
-        Styles.PushSearchInput();
-        ImGui.InputTextWithHint("##hdbgSrcSearch", "Search name, author or repo", ref sourceSearch, 100);
-        Styles.PopSearchInput();
+        using (Styles.SearchInput())
+        {
+            ImGui.InputTextWithHint("##hdbgSrcSearch", "Search name, author or repo", ref sourceSearch, 100);
+        }
 
         // One entry per InternalName in the main sections, preferring the loaded copy
         var groups     = all.GroupBy(s => s.InternalName).ToList();
@@ -683,51 +674,49 @@ public sealed partial class ProcessMonitorWindow : Window
 
         if (!ImGui.BeginChild("##hdbgSrcScroll", Vector2.Zero)) { ImGui.EndChild(); return; }
 
-        ImGui.PushStyleColor(ImGuiCol.Header,        Styles.Themed(Theme.ColPrimary, ImGuiCol.Header));
-        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Styles.Themed(Theme.ColGoldSub, ImGuiCol.HeaderHovered));
-        ImGui.PushStyleColor(ImGuiCol.HeaderActive,  Styles.Themed(Theme.ColGoldMid, ImGuiCol.HeaderActive));
-
-        var open = config.HdebugSrcOfficialOpen;
-        SourceSection("Official", official, false, ref open,
-                      "Installed from Dalamud's main repo. These go through Dalamud's review.");
-        if (open != config.HdebugSrcOfficialOpen) { config.HdebugSrcOfficialOpen = open; config.Save(); }
-
-        open = config.HdebugSrcThirdPartyOpen;
-        SourceSection("Third-party", thirdParty, true, ref open,
-                      "Installed from custom repos added in Dalamud's settings. Not reviewed by Dalamud.");
-        if (open != config.HdebugSrcThirdPartyOpen) { config.HdebugSrcThirdPartyOpen = open; config.Save(); }
-
-        if (dev.Count > 0)
+        using (ImRaii.PushColor(ImGuiCol.Header,        Styles.Themed(Theme.ColPrimary, ImGuiCol.Header)).Push(ImGuiCol.HeaderHovered, Styles.Themed(Theme.ColGoldSub, ImGuiCol.HeaderHovered)).Push(ImGuiCol.HeaderActive,  Styles.Themed(Theme.ColGoldMid, ImGuiCol.HeaderActive)))
         {
-            open = config.HdebugSrcDevOpen;
-            SourceSection("Dev", dev, false, ref open, "Loaded from a local folder (dev plugin locations).");
-            if (open != config.HdebugSrcDevOpen) { config.HdebugSrcDevOpen = open; config.Save(); }
-        }
 
-        if (duplicates.Count > 0)
-        {
-            open = config.HdebugSrcDuplicatesOpen;
-            SourceSection("Duplicates", duplicates, true, ref open,
-                          "Plugins installed from more than one source. Only one copy can be loaded; the rest just take up space.",
-                          duplicates.Select(d => d.InternalName).Distinct().Count());
-            if (open != config.HdebugSrcDuplicatesOpen) { config.HdebugSrcDuplicatesOpen = open; config.Save(); }
-        }
+            var open = config.HdebugSrcOfficialOpen;
+            SourceSection("Official", official, false, ref open,
+                          "Installed from Dalamud's main repo. These go through Dalamud's review.");
+            if (open != config.HdebugSrcOfficialOpen) { config.HdebugSrcOfficialOpen = open; config.Save(); }
 
-        if (handler.Listings is { } listings)
-        {
-            open = config.HdebugSrcOverlapOpen;
-            OverlapSection(listings, all, ref open);
-            if (open != config.HdebugSrcOverlapOpen) { config.HdebugSrcOverlapOpen = open; config.Save(); }
-        }
+            open = config.HdebugSrcThirdPartyOpen;
+            SourceSection("Third-party", thirdParty, true, ref open,
+                          "Installed from custom repos added in Dalamud's settings. Not reviewed by Dalamud.");
+            if (open != config.HdebugSrcThirdPartyOpen) { config.HdebugSrcThirdPartyOpen = open; config.Save(); }
 
-        if (unused is { Count: > 0 })
-        {
-            open = config.HdebugSrcUnusedReposOpen;
-            UnusedRepoSection(unused, ref open);
-            if (open != config.HdebugSrcUnusedReposOpen) { config.HdebugSrcUnusedReposOpen = open; config.Save(); }
-        }
+            if (dev.Count > 0)
+            {
+                open = config.HdebugSrcDevOpen;
+                SourceSection("Dev", dev, false, ref open, "Loaded from a local folder (dev plugin locations).");
+                if (open != config.HdebugSrcDevOpen) { config.HdebugSrcDevOpen = open; config.Save(); }
+            }
 
-        ImGui.PopStyleColor(3);
+            if (duplicates.Count > 0)
+            {
+                open = config.HdebugSrcDuplicatesOpen;
+                SourceSection("Duplicates", duplicates, true, ref open,
+                              "Plugins installed from more than one source. Only one copy can be loaded; the rest just take up space.",
+                              duplicates.Select(d => d.InternalName).Distinct().Count());
+                if (open != config.HdebugSrcDuplicatesOpen) { config.HdebugSrcDuplicatesOpen = open; config.Save(); }
+            }
+
+            if (handler.Listings is { } listings)
+            {
+                open = config.HdebugSrcOverlapOpen;
+                OverlapSection(listings, all, ref open);
+                if (open != config.HdebugSrcOverlapOpen) { config.HdebugSrcOverlapOpen = open; config.Save(); }
+            }
+
+            if (unused is { Count: > 0 })
+            {
+                open = config.HdebugSrcUnusedReposOpen;
+                UnusedRepoSection(unused, ref open);
+                if (open != config.HdebugSrcUnusedReposOpen) { config.HdebugSrcUnusedReposOpen = open; config.Save(); }
+            }
+        }
         ImGui.EndChild();
     }
 
@@ -871,13 +860,14 @@ public sealed partial class ProcessMonitorWindow : Window
                              "Handy for spotting repos that only mirror what another repo has.");
         if (!open) return;
 
-        Styles.PushGoldCheckbox();
-        if (ImGui.Checkbox("Installed only##srcOverlapInst", ref installedOnly))
+        using (Styles.GoldCheckbox())
         {
-            config.HdebugSrcOverlapInstalledOnly = installedOnly;
-            config.Save();
+            if (ImGui.Checkbox("Installed only##srcOverlapInst", ref installedOnly))
+            {
+                config.HdebugSrcOverlapInstalledOnly = installedOnly;
+                config.Save();
+            }
         }
-        Styles.PopGoldCheckbox();
         if (ImGui.IsItemHovered()) Ui.Tooltip("Only show overlaps for plugins you have installed.");
 
         if (covered.Count > 0)
@@ -1066,9 +1056,10 @@ public sealed partial class ProcessMonitorWindow : Window
             Ui.DimmedText($"{plugins.Count} plugin{(plugins.Count == 1 ? "" : "s")}, {have} installed");
             foreach (var p in plugins.Take(RepoTooltipMax))
             {
-                ImGui.PushStyleColor(ImGuiCol.Text, installedNames.Contains(p.InternalName) ? Theme.ColWhite : Theme.ColWhiteDim);
-                ImGui.BulletText(p.Name);
-                ImGui.PopStyleColor();
+                using (ImRaii.PushColor(ImGuiCol.Text, installedNames.Contains(p.InternalName) ? Theme.ColWhite : Theme.ColWhiteDim))
+                {
+                    ImGui.BulletText(p.Name);
+                }
             }
             if (plugins.Count > RepoTooltipMax) Ui.DimmedText($"...and {plugins.Count - RepoTooltipMax} more");
         }
@@ -1094,9 +1085,10 @@ public sealed partial class ProcessMonitorWindow : Window
         var threads = handler.Threads;
         if (threads.Count == 0) { Ui.DimmedText("Sampling threads..."); return; }
 
-        Styles.PushGoldCheckbox();
-        if (ImGui.Checkbox("Hide idle", ref hideIdleThreads)) { config.HdebugHideIdleThreads = hideIdleThreads; config.Save(); }
-        Styles.PopGoldCheckbox();
+        using (Styles.GoldCheckbox())
+        {
+            if (ImGui.Checkbox("Hide idle", ref hideIdleThreads)) { config.HdebugHideIdleThreads = hideIdleThreads; config.Save(); }
+        }
         ImGui.SameLine();
         Ui.DimmedText($"{threads.Count} threads, 100% = one full core");
 
@@ -1173,19 +1165,22 @@ public sealed partial class ProcessMonitorWindow : Window
     private void DrawSpikes()
     {
         ImGui.SetNextItemWidth(170 * ImGuiHelpers.GlobalScale);
-        Styles.PushGoldSlider();
-        ImGui.SliderFloat("##spikeThr", ref handler.SpikeThresholdMs, 10f, 200f, "over %.0f ms");
-        // Save once the drag ends, not on every frame of it
-        if (ImGui.IsItemDeactivatedAfterEdit()) { config.HdebugSpikeThresholdMs = handler.SpikeThresholdMs; config.Save(); }
-        Styles.PopGoldSlider();
+        using (Styles.GoldSlider())
+        {
+            ImGui.SliderFloat("##spikeThr", ref handler.SpikeThresholdMs, 10f, 200f, "over %.0f ms");
+            // Save once the drag ends, not on every frame of it
+            if (ImGui.IsItemDeactivatedAfterEdit()) { config.HdebugSpikeThresholdMs = handler.SpikeThresholdMs; config.Save(); }
+        }
         ImGui.SameLine();
-        Styles.PushGoldCheckbox();
-        if (ImGui.Checkbox("Ignore loading screens", ref handler.IgnoreLoading)) { config.HdebugIgnoreLoading = handler.IgnoreLoading; config.Save(); }
-        Styles.PopGoldCheckbox();
+        using (Styles.GoldCheckbox())
+        {
+            if (ImGui.Checkbox("Ignore loading screens", ref handler.IgnoreLoading)) { config.HdebugIgnoreLoading = handler.IgnoreLoading; config.Save(); }
+        }
         ImGui.SameLine();
-        Styles.PushGreyButton();
-        if (ImGui.Button("Clear")) handler.ClearSpikes();
-        Styles.PopGreyButton();
+        using (Styles.GreyButton())
+        {
+            if (ImGui.Button("Clear")) handler.ClearSpikes();
+        }
 
         var typical = handler.TypicalFrameMs();
         Ui.DimmedTextWrapped($"A spike is a frame over {handler.SpikeThresholdMs:F0} ms that is also at least twice the typical frame " +
@@ -1195,9 +1190,10 @@ public sealed partial class ProcessMonitorWindow : Window
         if (ft.Length > 1)
         {
             var max = Math.Max(handler.SpikeThresholdMs * 1.5f, ft.Max() * 1.1f);
-            ImGui.PushStyleColor(ImGuiCol.PlotLines, Theme.ColPlot);
-            ImGui.PlotLines("##frametimes", ft, ft.Length, "", 0f, max, new Vector2(ImGui.GetContentRegionAvail().X, 60 * ImGuiHelpers.GlobalScale));
-            ImGui.PopStyleColor();
+            using (ImRaii.PushColor(ImGuiCol.PlotLines, Theme.ColPlot))
+            {
+                ImGui.PlotLines("##frametimes", ft, ft.Length, "", 0f, max, new Vector2(ImGui.GetContentRegionAvail().X, 60 * ImGuiHelpers.GlobalScale));
+            }
             var min = ImGui.GetItemRectMin();
             var mx  = ImGui.GetItemRectMax();
             var y   = mx.Y - (mx.Y - min.Y) * (handler.SpikeThresholdMs / max);
@@ -1224,36 +1220,36 @@ public sealed partial class ProcessMonitorWindow : Window
         ImGui.TableSetupColumn("Biggest cause", ImGuiTableColumnFlags.WidthStretch, 2.4f);
         Styles.TableHeadersRow();
 
-        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Styles.Themed(Theme.ColGoldSub, ImGuiCol.HeaderHovered));
-        ImGui.PushStyleColor(ImGuiCol.HeaderActive,  Styles.Themed(Theme.ColGoldMid, ImGuiCol.HeaderActive));
-        for (var i = 0; i < spikes.Count; i++)
+        using (ImRaii.PushColor(ImGuiCol.HeaderHovered, Styles.Themed(Theme.ColGoldSub, ImGuiCol.HeaderHovered)).Push(ImGuiCol.HeaderActive,  Styles.Themed(Theme.ColGoldMid, ImGuiCol.HeaderActive)))
         {
-            var sp = spikes[i];
-            ImGui.TableNextRow();
-            ImGui.TableSetColumnIndex(0);
-            ImGui.Selectable($"{sp.Time:HH:mm:ss}##spike{i}", false, ImGuiSelectableFlags.SpanAllColumns);
-            var hovered = ImGui.IsItemHovered();
+            for (var i = 0; i < spikes.Count; i++)
+            {
+                var sp = spikes[i];
+                ImGui.TableNextRow();
+                ImGui.TableSetColumnIndex(0);
+                ImGui.Selectable($"{sp.Time:HH:mm:ss}##spike{i}", false, ImGuiSelectableFlags.SpanAllColumns);
+                var hovered = ImGui.IsItemHovered();
 
-            ImGui.TableSetColumnIndex(1);
-            MsColored($"{sp.FrameMs:F1} ms", sp.FrameMs, 33, 100);
-            ImGui.TableSetColumnIndex(2);
-            MsColored($"{sp.PluginsMs:F1} ms", sp.PluginsMs, 5, 16);
-            ImGui.TableSetColumnIndex(3);
-            Ui.DimmedText($"{sp.OtherMs:F1} ms");
+                ImGui.TableSetColumnIndex(1);
+                MsColored($"{sp.FrameMs:F1} ms", sp.FrameMs, 33, 100);
+                ImGui.TableSetColumnIndex(2);
+                MsColored($"{sp.PluginsMs:F1} ms", sp.PluginsMs, 5, 16);
+                ImGui.TableSetColumnIndex(3);
+                Ui.DimmedText($"{sp.OtherMs:F1} ms");
 
-            ImGui.TableSetColumnIndex(4);
-            var top = sp.Plugins.Count > 0 ? sp.Plugins[0] : default;
-            var topMs = top.Name != null ? top.Draw + top.Upd : 0;
-            if (sp.CapWaitMs > topMs && sp.CapWaitMs > sp.OtherMs)
-                Ui.DimmedText($"FPS cap idle {sp.CapWaitMs:F1} ms (lower cap, not load)");
-            else if (sp.OtherMs > topMs)
-                Ui.DimmedText("Game, GPU or Dalamud (not a plugin)");
-            else
-                ImGui.TextUnformatted($"{top.Name}  {topMs:F1} ms ({(top.Draw >= top.Upd ? "draw" : "update")})");
+                ImGui.TableSetColumnIndex(4);
+                var top = sp.Plugins.Count > 0 ? sp.Plugins[0] : default;
+                var topMs = top.Name != null ? top.Draw + top.Upd : 0;
+                if (sp.CapWaitMs > topMs && sp.CapWaitMs > sp.OtherMs)
+                    Ui.DimmedText($"FPS cap idle {sp.CapWaitMs:F1} ms (lower cap, not load)");
+                else if (sp.OtherMs > topMs)
+                    Ui.DimmedText("Game, GPU or Dalamud (not a plugin)");
+                else
+                    ImGui.TextUnformatted($"{top.Name}  {topMs:F1} ms ({(top.Draw >= top.Upd ? "draw" : "update")})");
 
-            if (hovered) SpikeTooltip(sp);
+                if (hovered) SpikeTooltip(sp);
+            }
         }
-        ImGui.PopStyleColor(2);
         ImGui.EndTable();
     }
 
@@ -1472,9 +1468,10 @@ public sealed partial class ProcessMonitorWindow : Window
         Ui.SameLineRight(last);
         ImGui.TextUnformatted(last);
 
-        ImGui.PushStyleColor(ImGuiCol.PlotLines, Theme.ColPlot);
-        ImGui.PlotLines($"##{label}", data, data.Length, "", min, max, new Vector2(ImGui.GetContentRegionAvail().X, 50 * ImGuiHelpers.GlobalScale));
-        ImGui.PopStyleColor();
+        using (ImRaii.PushColor(ImGuiCol.PlotLines, Theme.ColPlot))
+        {
+            ImGui.PlotLines($"##{label}", data, data.Length, "", min, max, new Vector2(ImGui.GetContentRegionAvail().X, 50 * ImGuiHelpers.GlobalScale));
+        }
     }
 
     private static string Bytes(long b) => TextFormat.Bytes(b);

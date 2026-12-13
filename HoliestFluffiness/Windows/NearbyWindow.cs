@@ -4,16 +4,16 @@ using System.Linq;
 using System.Numerics;
 using System.Text.RegularExpressions;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Interface.Utility;
-using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
 using Dalamud.Utility;
 using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
-public sealed class NearbyWindow : Window
+public sealed class NearbyWindow : HfThemedWindow
 {
     private readonly Configuration   config;
     private readonly NearbyHandler   handler;
@@ -70,19 +70,6 @@ public sealed class NearbyWindow : Window
         if (config.NearbyHideInCombat && condition[ConditionFlag.InCombat]) return false;
         if (config.NearbyHideInDuty && Conditions.IsBoundByDuty(condition)) return false;
         return true;
-    }
-
-    public override void PreDraw()
-    {
-        Styles.PushWindowTheme();
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
-    }
-
-    public override void PostDraw()
-    {
-        Styles.PopWindowTheme();
-        ImGui.PopStyleVar(2);
     }
 
     public override void Draw()
@@ -142,27 +129,29 @@ public sealed class NearbyWindow : Window
         ImGui.TableSetupColumn("World", ImGuiTableColumnFlags.WidthStretch, 2f);
         ImGui.TableSetupColumn("FC",    ImGuiTableColumnFlags.WidthStretch, 1f);
 
-        Styles.PushTableHeader();
-        ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
+        int leftmostIdx;
+        using (Styles.TableHeader())
+        {
+            ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
 
-        var leftmostIdx = ConfigTable.LeftmostVisibleColumn(5);
+            leftmostIdx = ConfigTable.LeftmostVisibleColumn(5);
 
-        ImGui.TableSetColumnIndex(0);
-        if (leftmostIdx == 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-        ImGui.TableHeader("Name");
-        ImGui.TableSetColumnIndex(1);
-        if (leftmostIdx == 1) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-        ImGui.TableHeader("Job");
-        ImGui.TableSetColumnIndex(2);
-        if (leftmostIdx == 2) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-        ImGui.TableHeader("Lv");
-        ImGui.TableSetColumnIndex(3);
-        if (leftmostIdx == 3) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-        ImGui.TableHeader("World");
-        ImGui.TableSetColumnIndex(4);
-        if (leftmostIdx == 4) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-        ImGui.TableHeader("FC");
-        Styles.PopTableHeader();
+            ImGui.TableSetColumnIndex(0);
+            if (leftmostIdx == 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
+            ImGui.TableHeader("Name");
+            ImGui.TableSetColumnIndex(1);
+            if (leftmostIdx == 1) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
+            ImGui.TableHeader("Job");
+            ImGui.TableSetColumnIndex(2);
+            if (leftmostIdx == 2) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
+            ImGui.TableHeader("Lv");
+            ImGui.TableSetColumnIndex(3);
+            if (leftmostIdx == 3) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
+            ImGui.TableHeader("World");
+            ImGui.TableSetColumnIndex(4);
+            if (leftmostIdx == 4) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
+            ImGui.TableHeader("FC");
+        }
 
         // The handler swaps these list references on update, so reference equality detects changes
         if (!ReferenceEquals(cachedNearbySource, handler.NearbyPlayers) ||
@@ -223,15 +212,14 @@ public sealed class NearbyWindow : Window
                     : Theme.ColWhite;
 
             // Selectable (not a hover-rect) spans every column, so it also blocks window-drag on the row
-            ImGui.PushStyleColor(ImGuiCol.Header,        isPinned ? Theme.ColGoldMid : isCrossHovered ? Theme.ColGoldSub : Vector4.Zero);
-            ImGui.PushStyleColor(ImGuiCol.HeaderHovered, isPinned ? Theme.ColGoldMid : Theme.ColGoldSub);
-            ImGui.PushStyleColor(ImGuiCol.HeaderActive,  Theme.ColGoldMid);
-            ImGui.PushStyleColor(ImGuiCol.Text,          col);
-            var clicked = ImGui.Selectable(
-                $"{(isTargeter ? $"+ {p.Name}" : p.Name)}##row{p.GameObjectId}",
-                isPinned || isCrossHovered,
-                ImGuiSelectableFlags.SpanAllColumns);
-            ImGui.PopStyleColor(4);
+            bool clicked;
+            using (ImRaii.PushColor(ImGuiCol.Header,        isPinned ? Theme.ColGoldMid : isCrossHovered ? Theme.ColGoldSub : Vector4.Zero).Push(ImGuiCol.HeaderHovered, isPinned ? Theme.ColGoldMid : Theme.ColGoldSub).Push(ImGuiCol.HeaderActive,  Theme.ColGoldMid).Push(ImGuiCol.Text,          col))
+            {
+                clicked = ImGui.Selectable(
+                    $"{(isTargeter ? $"+ {p.Name}" : p.Name)}##row{p.GameObjectId}",
+                    isPinned || isCrossHovered,
+                    ImGuiSelectableFlags.SpanAllColumns);
+            }
 
             var rowHovered = ImGui.IsItemHovered();
 
@@ -346,40 +334,36 @@ public sealed class NearbyWindow : Window
         var hasActive   = handler.CurrentTargeters.Count > 0;
 
         ImGui.SetCursorPosX(margin);
-        if (useRegex) Styles.PushGoldButton(); else Styles.PushGreyButton();
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
-        if (ImGui.Button(regexLabel))
-            useRegex = !useRegex;
-        ImGui.PopStyleVar();
-        ImGui.PopStyleColor(4);
+        using (useRegex ? Styles.GoldButton() : Styles.GreyButton())
+        using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 4f))
+        {
+            if (ImGui.Button(regexLabel))
+                useRegex = !useRegex;
+        }
         if (ImGui.IsItemHovered())
             Ui.Tooltip(useRegex ? "Regex search (click to disable)" : "Plain text search (click to enable regex)");
 
         ImGui.SameLine(0f, regexGap);
-        Styles.PushSearchInput();
-        if (!cachedRegexValid) ImGui.PushStyleColor(ImGuiCol.Border, Theme.ColRed);
-        var searchW = ImGui.GetContentRegionAvail().X - margin
-                      - (showHistory ? historyBtnW + ImGui.GetStyle().ItemSpacing.X : 0f);
-        ImGui.SetNextItemWidth(searchW);
-        ImGui.InputTextWithHint("##nearbysearch", $"Search... ({handler.NearbyPlayers.Count} nearby)", ref searchText, 64);
-        if (!cachedRegexValid)
+        using (Styles.SearchInput().Push(ImGuiCol.Border, Theme.ColRed, !cachedRegexValid))
         {
-            ImGui.PopStyleColor();
-            if (ImGui.IsItemHovered()) Ui.Tooltip("Invalid regex pattern");
+            var searchW = ImGui.GetContentRegionAvail().X - margin
+                          - (showHistory ? historyBtnW + ImGui.GetStyle().ItemSpacing.X : 0f);
+            ImGui.SetNextItemWidth(searchW);
+            ImGui.InputTextWithHint("##nearbysearch", $"Search... ({handler.NearbyPlayers.Count} nearby)", ref searchText, 64);
         }
-        Styles.PopSearchInput();
+        if (!cachedRegexValid && ImGui.IsItemHovered()) Ui.Tooltip("Invalid regex pattern");
 
         if (showHistory)
         {
             ImGui.SameLine();
 
             var isActive = historyOpen || hasActive;
-            if (isActive) Styles.PushGoldButton(); else Styles.PushGreyButton();
-            ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
-            if (ImGui.Button(historyLabel))
-                ToggleHistory();
-            ImGui.PopStyleVar();
-            ImGui.PopStyleColor(4);
+            using (isActive ? Styles.GoldButton() : Styles.GreyButton())
+            using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 4f))
+            {
+                if (ImGui.Button(historyLabel))
+                    ToggleHistory();
+            }
         }
     }
 
@@ -412,19 +396,6 @@ public sealed class NearbyWindow : Window
         ImGui.SetNextWindowPos(new Vector2(mainPos.X + mainSize.X + 2, mainPos.Y), ImGuiCond.Always);
         ImGui.SetNextWindowSize(new Vector2(275, mainSize.Y), ImGuiCond.Always);
 
-        if (Theme.UseCustom)
-        {
-            ImGui.PushStyleColor(ImGuiCol.WindowBg,      Theme.Fade(Theme.ColSecondary));
-            ImGui.PushStyleColor(ImGuiCol.Text,          Theme.ColWhite);
-            ImGui.PushStyleColor(ImGuiCol.ScrollbarBg,   Theme.Fade(Theme.ColHighlight));
-            ImGui.PushStyleColor(ImGuiCol.ScrollbarGrab, Theme.ColGoldSub);
-        }
-        else
-        {
-            ImGui.PushStyleColor(ImGuiCol.WindowBg, Theme.Fade(ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg]));
-        }
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(10, 10));
-
         const ImGuiWindowFlags flags =
             ImGuiWindowFlags.NoTitleBar    |
             ImGuiWindowFlags.NoResize      |
@@ -432,12 +403,17 @@ public sealed class NearbyWindow : Window
             ImGuiWindowFlags.NoSavedSettings |
             ImGuiWindowFlags.NoFocusOnAppearing;
 
-        if (ImGui.Begin("##nearbyhistorypanel", flags))
-            DrawHistoryPanel();
-        ImGui.End();
-
-        ImGui.PopStyleColor(Theme.UseCustom ? 4 : 1);
-        ImGui.PopStyleVar(1);
+        var custom = Theme.UseCustom;
+        using (ImRaii.PushColor(ImGuiCol.WindowBg, Theme.Fade(custom ? Theme.ColSecondary : ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg]))
+                     .Push(ImGuiCol.Text,          Theme.ColWhite,                   custom)
+                     .Push(ImGuiCol.ScrollbarBg,   Theme.Fade(Theme.ColHighlight),   custom)
+                     .Push(ImGuiCol.ScrollbarGrab, Theme.ColGoldSub,                 custom))
+        using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, UiConst.PanelPadding))
+        {
+            if (ImGui.Begin("##nearbyhistorypanel", flags))
+                DrawHistoryPanel();
+            ImGui.End();
+        }
     }
 
     // ── History panel content ─────────────────────────────────────────────────
@@ -491,13 +467,11 @@ public sealed class NearbyWindow : Window
 
         var clearW = ImGui.CalcTextSize("Clear history").X + ImGui.GetStyle().FramePadding.X * 2 + 16;
         ImGui.SetCursorPosX((ImGui.GetContentRegionAvail().X - clearW) * 0.5f);
-        ImGui.PushStyleColor(ImGuiCol.Button,        Theme.ColGoldSub);
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, Theme.ColGoldMid);
-        ImGui.PushStyleColor(ImGuiCol.ButtonActive,  Theme.ColGold);
-        ImGui.PushStyleColor(ImGuiCol.Text,          Theme.ColGold);
-        if (ImGui.Button("Clear history##histclear", new Vector2(clearW, 0)))
-            handler.ClearTargeterHistory();
-        ImGui.PopStyleColor(4);
+        using (ImRaii.PushColor(ImGuiCol.Button,        Theme.ColGoldSub).Push(ImGuiCol.ButtonHovered, Theme.ColGoldMid).Push(ImGuiCol.ButtonActive,  Theme.ColGold).Push(ImGuiCol.Text,          Theme.ColGold))
+        {
+            if (ImGui.Button("Clear history##histclear", new Vector2(clearW, 0)))
+                handler.ClearTargeterHistory();
+        }
     }
 
     private void DrawTargeterRow(Targeter t, bool isHistory)
@@ -534,9 +508,11 @@ public sealed class NearbyWindow : Window
 
     private void DrawContextMenu(string name, string world, ulong gameObjectId, bool forTargeter)
     {
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(8, 6));
-        bool open = ImGui.BeginPopup($"##ctx{gameObjectId}");
-        ImGui.PopStyleVar();
+        bool open;
+        using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(8, 6)))
+        {
+            open = ImGui.BeginPopup($"##ctx{gameObjectId}");
+        }
         if (!open) return;
 
         ImGui.TextDisabled($"{name} @ {world}");

@@ -4,7 +4,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text.RegularExpressions;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Windowing;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using HoliestFluffiness.Handlers;
@@ -13,7 +13,7 @@ namespace HoliestFluffiness.Windows;
 
 // Docks to the right of the native ward menu and lists every plot captured this session (in-memory only).
 // Capture is passive; Sweep and row clicks (Lifestream /li) only ever run from an explicit user action.
-public sealed class WardInfoWindow : Window
+public sealed class WardInfoWindow : HfWindow
 {
     private readonly Configuration config;
     private readonly WardInfoHandler handler;
@@ -87,26 +87,10 @@ public sealed class WardInfoWindow : Window
         if (config.WardInfoWindowEnabled) standaloneOpen = true;
     }
 
-    public override unsafe void PreOpenCheck()
+    private protected override UiScope PushFrameStyle() => Styles.WindowTheme();
+
+    protected override unsafe void BeforeBegin()
     {
-        var addonOpen = config.WardInfoWindowEnabled && GetAddon() != null;
-
-        // Require a real open-to-closed transition; standaloneOpen is set before IsOpen catches up, so checking it alone would undo the open.
-        if (wasOpen && !IsOpen && !addonOpen) standaloneOpen = false;
-
-        IsOpen = addonOpen || standaloneOpen;
-        wasOpen = IsOpen;
-    }
-
-    // Docked: locks to the native menu's right edge and height each frame, without close/pin chrome. Otherwise a normal window.
-    // Uses WindowNode, not RootNode (invisible margin), and Addons.GetNodePosition for the full parent-chain scale.
-    // Our auto-sweep-all or Lifestream is driving the character; don't dock or accept input.
-    private bool IsBusy => handler.IsAutoSweeping || apartmentSweep.IsRunning || isLifestreamBusy();
-
-    public override unsafe void PreDraw()
-    {
-        Styles.PushWindowTheme();
-
         // Don't dock while busy; it would reshape the window and hide its close button mid-automation.
         var addon = GetAddon();
         docked = !IsBusy && addon != null && addon->WindowNode != null;
@@ -131,7 +115,21 @@ public sealed class WardInfoWindow : Window
         }
     }
 
-    public override void PostDraw() => Styles.PopWindowTheme();
+    public override unsafe void PreOpenCheck()
+    {
+        var addonOpen = config.WardInfoWindowEnabled && GetAddon() != null;
+
+        // Require a real open-to-closed transition; standaloneOpen is set before IsOpen catches up, so checking it alone would undo the open.
+        if (wasOpen && !IsOpen && !addonOpen) standaloneOpen = false;
+
+        IsOpen = addonOpen || standaloneOpen;
+        wasOpen = IsOpen;
+    }
+
+    // Docked: locks to the native menu's right edge and height each frame, without close/pin chrome. Otherwise a normal window.
+    // Uses WindowNode, not RootNode (invisible margin), and Addons.GetNodePosition for the full parent-chain scale.
+    // Our auto-sweep-all or Lifestream is driving the character; don't dock or accept input.
+    private bool IsBusy => handler.IsAutoSweeping || apartmentSweep.IsRunning || isLifestreamBusy();
 
     public override void Draw()
     {
@@ -166,8 +164,7 @@ public sealed class WardInfoWindow : Window
 
         ImGui.Dummy(new Vector2(0, 4));
 
-        ImGui.BeginDisabled(busy);
-        try
+        using (ImRaii.Disabled(busy))
         {
             // "All indexes" only makes sense standalone; docked follows a single ward.
             var showAll = !docked && allIndexesSelected;
@@ -239,10 +236,6 @@ public sealed class WardInfoWindow : Window
                 ConfigTable.DrawDataTable("##wardinfotable", columns, ref rowsBuf,
                     stableTieBreak: r => (r.WardNumber * 100) + r.PlotIndex,
                     filter: Filter);
-        }
-        finally
-        {
-            ImGui.EndDisabled();
         }
     }
 
@@ -323,26 +316,22 @@ public sealed class WardInfoWindow : Window
 
         UpdateSearchRegex();
 
-        if (useRegex) Styles.PushGoldButton(); else Styles.PushGreyButton();
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
-        if (ImGui.Button(regexLabel))
-            useRegex = !useRegex;
-        ImGui.PopStyleVar();
-        ImGui.PopStyleColor(4);
+        using (useRegex ? Styles.GoldButton() : Styles.GreyButton())
+        using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 4f))
+        {
+            if (ImGui.Button(regexLabel))
+                useRegex = !useRegex;
+        }
         if (ImGui.IsItemHovered())
             Ui.Tooltip(useRegex ? "Regex search (click to disable)" : "Plain text search (click to enable regex)");
 
         ImGui.SameLine(0f, regexGap);
-        Styles.PushSearchInput();
-        if (!cachedSearchRegexValid) ImGui.PushStyleColor(ImGuiCol.Border, Theme.ColRed);
-        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
-        ImGui.InputTextWithHint("##wardinfosearch", "Search owner/FC...", ref search, 64);
-        if (!cachedSearchRegexValid)
+        using (Styles.SearchInput().Push(ImGuiCol.Border, Theme.ColRed, !cachedSearchRegexValid))
         {
-            ImGui.PopStyleColor();
-            if (ImGui.IsItemHovered()) Ui.Tooltip("Invalid regex pattern");
+            ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
+            ImGui.InputTextWithHint("##wardinfosearch", "Search owner/FC...", ref search, 64);
         }
-        Styles.PopSearchInput();
+        if (!cachedSearchRegexValid && ImGui.IsItemHovered()) Ui.Tooltip("Invalid regex pattern");
     }
 
     // Recompiled only when the pattern or the regex toggle actually changes, not every frame.
@@ -400,13 +389,11 @@ public sealed class WardInfoWindow : Window
     private void DrawHideOwnedButton()
     {
         var label = hideOwned ? "Show all##wardinfohideowned" : "Hide owned##wardinfohideowned";
-        ImGui.PushStyleColor(ImGuiCol.Button,        Theme.ColGoldSub);
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, Theme.ColGoldMid);
-        ImGui.PushStyleColor(ImGuiCol.ButtonActive,  Theme.ColGold);
-        ImGui.PushStyleColor(ImGuiCol.Text,          Theme.ColGold);
-        if (ImGui.Button(label))
-            hideOwned = !hideOwned;
-        ImGui.PopStyleColor(4);
+        using (ImRaii.PushColor(ImGuiCol.Button,        Theme.ColGoldSub).Push(ImGuiCol.ButtonHovered, Theme.ColGoldMid).Push(ImGuiCol.ButtonActive,  Theme.ColGold).Push(ImGuiCol.Text,          Theme.ColGold))
+        {
+            if (ImGui.Button(label))
+                hideOwned = !hideOwned;
+        }
     }
 
     // Tenant is per-ward, so this effectively filters wards. Multi-select: each checkbox is independent.
@@ -562,13 +549,13 @@ public sealed class WardInfoWindow : Window
         var district = DistrictName(r.TerritoryTypeId);
         var isLastClicked = lastClickedPlot == (r.WorldId, r.TerritoryTypeId, r.WardNumber, r.PlotIndex);
 
-        ImGui.PushStyleColor(ImGuiCol.Header,        isLastClicked ? Theme.ColGoldMid : Vector4.Zero);
-        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Theme.ColGoldSub);
-        ImGui.PushStyleColor(ImGuiCol.HeaderActive,  Theme.ColGoldMid);
-        var clicked = ImGui.Selectable(
-            $"{r.WardNumber + 1}##row{r.WorldId}_{r.TerritoryTypeId}_{r.WardNumber}_{r.PlotIndex}",
-            isLastClicked, ImGuiSelectableFlags.SpanAllColumns);
-        ImGui.PopStyleColor(3);
+        bool clicked;
+        using (ImRaii.PushColor(ImGuiCol.Header,        isLastClicked ? Theme.ColGoldMid : Vector4.Zero).Push(ImGuiCol.HeaderHovered, Theme.ColGoldSub).Push(ImGuiCol.HeaderActive,  Theme.ColGoldMid))
+        {
+            clicked = ImGui.Selectable(
+                $"{r.WardNumber + 1}##row{r.WorldId}_{r.TerritoryTypeId}_{r.WardNumber}_{r.PlotIndex}",
+                isLastClicked, ImGuiSelectableFlags.SpanAllColumns);
+        }
 
         if (ImGui.IsItemHovered())
             Ui.Tooltip($"{world}, {district}, Ward {r.WardNumber + 1} ({TenantTag(r.Tenant)}), Plot {r.PlotIndex + 1}");

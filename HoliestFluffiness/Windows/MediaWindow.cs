@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Textures.TextureWraps;
-using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
 using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
-public class MediaWindow : Window, IDisposable
+public class MediaWindow : HfPopupWindow, IDisposable
 {
     private const float BtnW         = 44f;
     private const float Width        = 260f;
@@ -53,25 +53,17 @@ public class MediaWindow : Window, IDisposable
         RespectCloseHotkey = true;
     }
 
-    public override void PreDraw()
+    // Like Nearby, ImGui saves the position; centring only applies before anything has been saved
+    protected override ImGuiCond CenterCondition => ImGuiCond.FirstUseEver;
+
+    protected override void BeforeBegin()
     {
         // The ### suffix keeps the window identity fixed while the visible title follows the player
         var song = media.Current;
         WindowName = song is { Title.Length: > 0 }
             ? $"{(song.IsPlaying ? "Playing" : "Paused")} in {song.AppName}###MediaPopup"
             : "Media###MediaPopup";
-
-        // Like Nearby, ImGui saves the position; centring only applies before anything has been saved
-        ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.FirstUseEver, new Vector2(0.5f, 0.5f));
-        Styles.PushPopupTheme();
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16, 12));
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
-    }
-
-    public override void PostDraw()
-    {
-        Styles.PopPopupTheme();
-        ImGui.PopStyleVar(2);
+        base.BeforeBegin();
     }
 
     public override void Draw()
@@ -120,12 +112,14 @@ public class MediaWindow : Window, IDisposable
     private void DrawVolume(float shown, float width)
     {
         var percent = shown * 100f;
-        Styles.PushGoldSlider();
-        ImGui.SetNextItemWidth(width);
-        // Empty format hides the slider's own text; the percentage is drawn outlined on top instead,
-        // the same as the timeline
-        var changed = ImGui.SliderFloat("##hfmediavolume", ref percent, 0f, 100f, "", ImGuiSliderFlags.AlwaysClamp);
-        Styles.PopGoldSlider();
+        bool changed;
+        using (Styles.GoldSlider())
+        {
+            ImGui.SetNextItemWidth(width);
+            // Empty format hides the slider's own text; the percentage is drawn outlined on top instead,
+            // the same as the timeline
+            changed = ImGui.SliderFloat("##hfmediavolume", ref percent, 0f, 100f, "", ImGuiSliderFlags.AlwaysClamp);
+        }
 
         var min   = ImGui.GetItemRectMin();
         var label = $"{MathF.Round(percent)}%";
@@ -276,13 +270,9 @@ public class MediaWindow : Window, IDisposable
 
         // Gold fill to match the rest of the plugin; the time is drawn with an outline on top so it
         // stays readable over both the gold and the dark part of the bar
-        if (Theme.UseCustom)
-        {
-            ImGui.PushStyleColor(ImGuiCol.PlotHistogram, Theme.ColGold);
-            ImGui.PushStyleColor(ImGuiCol.FrameBg,       Theme.ColGoldSub);
-        }
-        ImGui.ProgressBar(fraction, size, "");
-        if (Theme.UseCustom) ImGui.PopStyleColor(2);
+        using (ImRaii.PushColor(ImGuiCol.PlotHistogram, Theme.ColGold, Theme.UseCustom)
+                     .Push(ImGuiCol.FrameBg, Theme.ColGoldSub, Theme.UseCustom))
+            ImGui.ProgressBar(fraction, size, "");
 
         var labelSize = ImGui.CalcTextSize(label);
         OverlayDraw.DrawTextShadowed(ImGui.GetWindowDrawList(), label, pos + (size - labelSize) / 2f, 2);
@@ -314,22 +304,25 @@ public class MediaWindow : Window, IDisposable
     {
         var size = new Vector2(BtnW, 0);
 
-        Styles.PushGreyButton();
-        if (ImGui.Button("<<##hfmediaprev", size))
-            media.Send(MediaAction.Previous);
-        Styles.PopGreyButton();
+        using (Styles.GreyButton())
+        {
+            if (ImGui.Button("<<##hfmediaprev", size))
+                media.Send(MediaAction.Previous);
+        }
 
         ImGui.SameLine(0, 8f);
         // Green while playing, gold while paused, so the state reads at a glance
-        if (song.IsPlaying) Styles.PushGreenButton(); else Styles.PushGoldButton();
-        if (ImGui.Button((song.IsPlaying ? "II" : ">") + "##hfmediatoggle", size))
-            media.Send(MediaAction.TogglePlayPause);
-        if (song.IsPlaying) Styles.PopGreenButton(); else Styles.PopGoldButton();
+        using (song.IsPlaying ? Styles.GreenButton() : Styles.GoldButton())
+        {
+            if (ImGui.Button((song.IsPlaying ? "II" : ">") + "##hfmediatoggle", size))
+                media.Send(MediaAction.TogglePlayPause);
+        }
 
         ImGui.SameLine(0, 8f);
-        Styles.PushGreyButton();
-        if (ImGui.Button(">>##hfmedianext", size))
-            media.Send(MediaAction.Next);
-        Styles.PopGreyButton();
+        using (Styles.GreyButton())
+        {
+            if (ImGui.Button(">>##hfmedianext", size))
+                media.Send(MediaAction.Next);
+        }
     }
 }

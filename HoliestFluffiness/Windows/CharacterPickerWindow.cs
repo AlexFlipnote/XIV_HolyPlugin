@@ -3,11 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 
 namespace HoliestFluffiness.Windows;
 
-public class CharacterPickerWindow : Window
+public class CharacterPickerWindow : HfPopupWindow
 {
     private List<CharacterRecord> records = [];
     private string search = "";
@@ -47,23 +48,6 @@ public class CharacterPickerWindow : Window
         IsOpen        = true;
     }
 
-    public override void PreDraw()
-    {
-        // forceCenter=true on first Show() so re-opens always land on center even within the same session
-        ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), forceCenter ? ImGuiCond.Always : ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
-        forceCenter = false;
-        Styles.PushWindowTheme();
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
-        ImGui.PushStyleVar(ImGuiStyleVar.CellPadding,   new Vector2(8, 5));
-    }
-
-    public override void PostDraw()
-    {
-        Styles.PopWindowTheme();
-        ImGui.PopStyleVar(3);
-    }
-
     private List<TableColumn<CharacterRecord>> BuildColumns(Action<CharacterRecord> onPick)
     {
         return
@@ -74,15 +58,14 @@ public class CharacterPickerWindow : Window
                 r => r.LastSeen,
                 r =>
                 {
-                    ImGui.PushStyleColor(ImGuiCol.Header,        Theme.ColGoldSub);
-                    ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Theme.ColGoldSub);
-                    ImGui.PushStyleColor(ImGuiCol.HeaderActive,  Theme.ColGoldMid);
-                    ImGui.PushStyleColor(ImGuiCol.Text,          Theme.ColWhiteDim);
-                    bool clicked = ImGui.Selectable(
-                        $"{r.LastSeen.ToLocalTime():yyyy-MM-dd HH:mm}##pick{r.Key}",
-                        false,
-                        ImGuiSelectableFlags.SpanAllColumns);
-                    ImGui.PopStyleColor(4);
+                    bool clicked;
+                    using (ImRaii.PushColor(ImGuiCol.Header,        Theme.ColGoldSub).Push(ImGuiCol.HeaderHovered, Theme.ColGoldSub).Push(ImGuiCol.HeaderActive,  Theme.ColGoldMid).Push(ImGuiCol.Text,          Theme.ColWhiteDim))
+                    {
+                        clicked = ImGui.Selectable(
+                            $"{r.LastSeen.ToLocalTime():yyyy-MM-dd HH:mm}##pick{r.Key}",
+                            false,
+                            ImGuiSelectableFlags.SpanAllColumns);
+                    }
                     if (clicked) onPick(r);
                 }),
             new("Name", 1, ImGuiTableColumnFlags.None, col1Width,
@@ -93,6 +76,20 @@ public class CharacterPickerWindow : Window
                 r => Ui.DimmedText(r.WorldSlot)),
         ];
     }
+
+    // forceCenter=true on first Show() so re-opens always land on center even within the same session
+    protected override ImGuiCond CenterCondition => forceCenter ? ImGuiCond.Always : ImGuiCond.Appearing;
+
+    protected override void BeforeBegin()
+    {
+        base.BeforeBegin();
+        forceCenter = false;
+    }
+
+    private protected override UiScope PushFrameStyle() => Styles.WindowTheme()
+        .PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding)
+        .PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero)
+        .PushStyle(ImGuiStyleVar.CellPadding,   UiConst.CellPadding);
 
     public override void Draw()
     {
@@ -130,9 +127,10 @@ public class CharacterPickerWindow : Window
         const float margin = 30f;
         ImGui.SetCursorPosX(margin);
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - margin);
-        Styles.PushSearchInput();
-        ImGui.InputTextWithHint("##pickersearch", "Search...", ref search, 128);
-        Styles.PopSearchInput();
+        using (Styles.SearchInput())
+        {
+            ImGui.InputTextWithHint("##pickersearch", "Search...", ref search, 128);
+        }
 
         if (picked != null)
         {

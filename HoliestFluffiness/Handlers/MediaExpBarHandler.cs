@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using Dalamud.Plugin.Services;
@@ -226,30 +227,29 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
 
         ImGui.SetNextWindowPos(min);
         ImGui.SetNextWindowSize(max - min);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding,    Vector2.Zero);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize,    Vector2.One);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
-        if (ImGui.Begin("##HFMediaExpBarClick", blocked ? ClickAreaFlags | ImGuiWindowFlags.NoInputs : ClickAreaFlags))
+        using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding,    Vector2.Zero).Push(ImGuiStyleVar.WindowMinSize,    Vector2.One).Push(ImGuiStyleVar.WindowBorderSize, 0f))
         {
-            if (canSeek) DrawSeekArea(song, seekMin, seekMax);
-            else scrubbing = false;
-
-            hoveredButton = -1;
-            for (var i = 0; showButtons && i < Buttons.Length; i++)
+            if (ImGui.Begin("##HFMediaExpBarClick", blocked ? ClickAreaFlags | ImGuiWindowFlags.NoInputs : ClickAreaFlags))
             {
-                if (HitArea(ButtonIds[i], buttonRects[i].Min, buttonRects[i].Max, out var hovered))
-                    media.Send(Buttons[i]);
-                if (hovered) hoveredButton = i;
+                if (canSeek) DrawSeekArea(song, seekMin, seekMax);
+                else scrubbing = false;
+
+                hoveredButton = -1;
+                for (var i = 0; showButtons && i < Buttons.Length; i++)
+                {
+                    if (HitArea(ButtonIds[i], buttonRects[i].Min, buttonRects[i].Max, out var hovered))
+                        media.Send(Buttons[i]);
+                    if (hovered) hoveredButton = i;
+                }
+
+                if (showVolume) DrawVolume(song, volumeMin, volumeMax, trackStart, scale);
+                else volumeDragging = volumeHovered = false;
+
+                for (var i = 0; clickAction != null && i < textRects.Length; i++)
+                    if (textShown[i] && HitArea(TextIds[i], textRects[i].Min, textRects[i].Max, out _)) clickAction();
             }
-
-            if (showVolume) DrawVolume(song, volumeMin, volumeMax, trackStart, scale);
-            else volumeDragging = volumeHovered = false;
-
-            for (var i = 0; clickAction != null && i < textRects.Length; i++)
-                if (textShown[i] && HitArea(TextIds[i], textRects[i].Min, textRects[i].Max, out _)) clickAction();
+            ImGui.End();
         }
-        ImGui.End();
-        ImGui.PopStyleVar(3);
         return true;
     }
 
@@ -266,9 +266,10 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         else if (hovered)
         {
             // The overlay runs with no window padding, which the tooltip would otherwise inherit
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, TooltipPadding);
-            Ui.Tooltip(TextFormat.Clock(song.Duration * fraction));
-            ImGui.PopStyleVar();
+            using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, TooltipPadding))
+            {
+                Ui.Tooltip(TextFormat.Clock(song.Duration * fraction));
+            }
         }
 
         if (scrubbing && ImGui.IsItemDeactivated())

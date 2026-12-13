@@ -3,14 +3,13 @@ using System.Linq;
 using System.Numerics;
 using System.Text.RegularExpressions;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
 
 namespace HoliestFluffiness.Windows;
 
 // Docks an "Add to addresses" button under the estate placard, which opens the add modal pre-filled
 // with the plot's district, ward and plot. Above rather than beside, so it never covers the lottery panel.
-public sealed class EstateQuickAddWindow : Window
+public sealed class EstateQuickAddWindow : HfWindow
 {
     private readonly Configuration config;
     private readonly CharacterDb characterDb;
@@ -54,6 +53,19 @@ public sealed class EstateQuickAddWindow : Window
     private bool Enabled =>
         config.CharactersDbEnabled && config.AddressesEnabled && config.AddressQuickAddEnabled;
 
+    private protected override UiScope PushFrameStyle() => Styles.WindowTheme();
+
+    protected override unsafe void BeforeBegin()
+    {
+        var addon = Addons.GetVisibleAddon(AddonNames.HousingSignBoard);
+        if (addon == null || addon->WindowNode == null) return;
+
+        var win = &addon->WindowNode->AtkResNode;
+        var topLeft = Addons.GetNodePosition(win);
+        // Pivot at the bottom-left, so the window sits right on top of the placard whatever its height
+        ImGui.SetNextWindowPos(topLeft, ImGuiCond.Always, new Vector2(0, 1));
+    }
+
     public override unsafe void PreOpenCheck()
     {
         var addon = Enabled ? Addons.GetVisibleAddon(AddonNames.HousingSignBoard) : null;
@@ -83,21 +95,6 @@ public sealed class EstateQuickAddWindow : Window
         IsOpen = plot != null;
     }
 
-    public override unsafe void PreDraw()
-    {
-        Styles.PushWindowTheme();
-
-        var addon = Addons.GetVisibleAddon(AddonNames.HousingSignBoard);
-        if (addon == null || addon->WindowNode == null) return;
-
-        var win = &addon->WindowNode->AtkResNode;
-        var topLeft = Addons.GetNodePosition(win);
-        // Pivot at the bottom-left, so the window sits right on top of the placard whatever its height
-        ImGui.SetNextWindowPos(topLeft, ImGuiCond.Always, new Vector2(0, 1));
-    }
-
-    public override void PostDraw() => Styles.PopWindowTheme();
-
     public override void Draw()
     {
         if (plot == null) return;
@@ -107,17 +104,19 @@ public sealed class EstateQuickAddWindow : Window
             ImGui.AlignTextToFramePadding();
             Ui.GoldText($"Already added as \"{saved.Name}\"");
             ImGui.SameLine();
-            Styles.PushGoldButton();
-            if (ImGui.Button("Edit##hfestatequickedit"))
-                onEdit(saved.Id);
-            Styles.PopGoldButton();
+            using (Styles.GoldButton())
+            {
+                if (ImGui.Button("Edit##hfestatequickedit"))
+                    onEdit(saved.Id);
+            }
             return;
         }
 
-        Styles.PushGreenButton();
-        if (ImGui.Button("Add to addresses##hfestatequickadd"))
-            onAdd(plot.District, plot.Ward, plot.Plot);
-        Styles.PopGreenButton();
+        using (Styles.GreenButton())
+        {
+            if (ImGui.Button("Add to addresses##hfestatequickadd"))
+                onAdd(plot.District, plot.Ward, plot.Plot);
+        }
     }
 
     private static EstatePlot? Parse(string text)

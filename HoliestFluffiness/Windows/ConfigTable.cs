@@ -106,20 +106,22 @@ internal static class ConfigTable
             }
         }
 
-        Styles.PushTableHeader();
-        ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
-
-        var leftmostIdx = LeftmostVisibleColumn(columns.Count);
-
-        for (int i = 0; i < columns.Count; i++)
+        int leftmostIdx;
+        using (Styles.TableHeader())
         {
-            var col = columns[i];
-            ImGui.TableSetColumnIndex(i);
-            if (i == leftmostIdx)
-                ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-            ImGui.TableHeader(col.Flags.HasFlag(ImGuiTableColumnFlags.NoHeaderLabel) ? "" : col.Label);
+            ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
+
+            leftmostIdx = LeftmostVisibleColumn(columns.Count);
+
+            for (int i = 0; i < columns.Count; i++)
+            {
+                var col = columns[i];
+                ImGui.TableSetColumnIndex(i);
+                if (i == leftmostIdx)
+                    ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
+                ImGui.TableHeader(col.Flags.HasFlag(ImGuiTableColumnFlags.NoHeaderLabel) ? "" : col.Label);
+            }
         }
-        Styles.PopTableHeader();
 
         var sortSpecs = ImGui.TableGetSortSpecs();
         bool rowsSwapped = !lastSortedRows.TryGetValue(tableId, out var lastRows) || !ReferenceEquals(lastRows, rows);
@@ -167,19 +169,21 @@ public partial class ConfigWindow
     {
         SectionRow();
         ImGui.SetNextItemWidth(180f);
-        PushInput();
-        ImGui.InputText(filterId, ref filter, 128);
-        PopInput();
-        ImGui.SameLine();
-        PushButton();
-        if (ImGui.Button(refreshId)) onRefresh();
-        if (tableId != null)
+        using (InputStyle())
         {
-            ImGui.SameLine();
-            if (ImGui.Button($"Reset widths##{tableId}")) ConfigTable.RequestWidthReset(tableId);
-            if (ImGui.IsItemHovered()) Ui.Tooltip("Put every column back to its default width. Hidden columns and column order stay as they are.");
+            ImGui.InputText(filterId, ref filter, 128);
         }
-        PopButton();
+        ImGui.SameLine();
+        using (ButtonStyle())
+        {
+            if (ImGui.Button(refreshId)) onRefresh();
+            if (tableId != null)
+            {
+                ImGui.SameLine();
+                if (ImGui.Button($"Reset widths##{tableId}")) ConfigTable.RequestWidthReset(tableId);
+                if (ImGui.IsItemHovered()) Ui.Tooltip("Put every column back to its default width. Hidden columns and column order stay as they are.");
+            }
+        }
         if (trailing != null) { ImGui.SameLine(); trailing(); }
 
         ImGui.Dummy(new Vector2(0, 2));

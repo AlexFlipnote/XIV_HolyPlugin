@@ -1,11 +1,11 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Windowing;
+using Dalamud.Interface.Utility.Raii;
 using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
-public sealed class FpsChartWindow : Window
+public sealed class FpsChartWindow : HfWindow
 {
     private readonly ServerInfoHandler handler;
 
@@ -23,9 +23,7 @@ public sealed class FpsChartWindow : Window
     }
 
 
-    public override void PreDraw() => Styles.PushChartWindowTheme();
-
-    public override void PostDraw() => Styles.PopChartWindowTheme();
+    private protected override UiScope PushFrameStyle() => Styles.ChartWindowTheme();
 
     public override void Draw()
     {
@@ -54,8 +52,9 @@ public sealed class FpsChartWindow : Window
         var plotSize = ImGui.GetContentRegionAvail();
         var scaleMax = cachedMax > 0 ? cachedMax * 1.15f : 60f;
 
-        ImGui.PushStyleColor(ImGuiCol.PlotLines, Theme.ColPlot);
-        ImGui.PlotLines("##fps", data, data.Length, "", 0f, scaleMax, plotSize);
-        ImGui.PopStyleColor(1);
+        using (ImRaii.PushColor(ImGuiCol.PlotLines, Theme.ColPlot))
+        {
+            ImGui.PlotLines("##fps", data, data.Length, "", 0f, scaleMax, plotSize);
+        }
     }
 }

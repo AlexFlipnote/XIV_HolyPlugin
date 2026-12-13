@@ -1,12 +1,12 @@
 using System.Net;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Windowing;
+using Dalamud.Interface.Utility.Raii;
 using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
-public sealed class PingChartWindow : Window
+public sealed class PingChartWindow : HfWindow
 {
     private readonly ServerInfoHandler handler;
 
@@ -25,9 +25,7 @@ public sealed class PingChartWindow : Window
     }
 
 
-    public override void PreDraw() => Styles.PushChartWindowTheme();
-
-    public override void PostDraw() => Styles.PopChartWindowTheme();
+    private protected override UiScope PushFrameStyle() => Styles.ChartWindowTheme();
 
     public override void Draw()
     {
@@ -81,8 +79,9 @@ public sealed class PingChartWindow : Window
         var plotSize = ImGui.GetContentRegionAvail();
         var scaleMax = max > 0 ? max * 1.3f : 200f;
 
-        ImGui.PushStyleColor(ImGuiCol.PlotLines, Theme.ColPlot);
-        ImGui.PlotLines("##ping", data, data.Length, "", 0f, scaleMax, plotSize);
-        ImGui.PopStyleColor(1);
+        using (ImRaii.PushColor(ImGuiCol.PlotLines, Theme.ColPlot))
+        {
+            ImGui.PlotLines("##ping", data, data.Length, "", 0f, scaleMax, plotSize);
+        }
     }
 }

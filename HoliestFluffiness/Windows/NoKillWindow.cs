@@ -2,11 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Windowing;
 
 namespace HoliestFluffiness.Windows;
 
-public class NoKillWindow : Window
+public class NoKillWindow : HfPopupWindow
 {
 
     private int interceptCount;
@@ -29,20 +28,6 @@ public class NoKillWindow : Window
         autoLoginWorld  = world;
         interceptLog    = log;
         IsOpen = true;
-    }
-
-    public override void PreDraw()
-    {
-        ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
-        Styles.PushPopupTheme();
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16, 12));
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
-    }
-
-    public override void PostDraw()
-    {
-        Styles.PopPopupTheme();
-        ImGui.PopStyleVar(2);
     }
 
     public override void Draw()
@@ -72,9 +57,10 @@ public class NoKillWindow : Window
 
         const float btnW = 80f;
         Ui.CenterCursorForWidth(btnW);
-        Styles.PushGoldButton();
-        if (ImGui.Button("OK", new Vector2(btnW, 0)))
-            IsOpen = false;
-        Styles.PopGoldButton();
+        using (Styles.GoldButton())
+        {
+            if (ImGui.Button("OK", new Vector2(btnW, 0)))
+                IsOpen = false;
+        }
     }
 }

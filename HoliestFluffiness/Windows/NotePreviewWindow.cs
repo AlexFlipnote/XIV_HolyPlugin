@@ -2,11 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Windowing;
 
 namespace HoliestFluffiness.Windows;
 
-public class NotePreviewWindow : Window
+public class NotePreviewWindow : HfWindow
 {
     private const string IdSuffix = "###HFNotePreview";
 
@@ -93,9 +92,7 @@ public class NotePreviewWindow : Window
         UpdateTitle();
     }
 
-    public override void PreDraw() => Styles.PushChartWindowTheme();
-
-    public override void PostDraw() => Styles.PopChartWindowTheme();
+    private protected override UiScope PushFrameStyle() => Styles.ChartWindowTheme();
 
     public override void Draw()
     {
@@ -145,18 +142,20 @@ public class NotePreviewWindow : Window
         var rowW      = ImGui.GetFrameHeight() * 2 + pageTextW + ImGui.GetStyle().ItemSpacing.X * 2;
         Ui.CenterCursorForWidth(rowW);
 
-        Styles.PushGoldButton();
-        if (ImGui.ArrowButton("##noteprev", ImGuiDir.Left)) PrevPage();
-        Styles.PopGoldButton();
+        using (Styles.GoldButton())
+        {
+            if (ImGui.ArrowButton("##noteprev", ImGuiDir.Left)) PrevPage();
+        }
 
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(pageText);
 
         ImGui.SameLine();
-        Styles.PushGoldButton();
-        if (ImGui.ArrowButton("##notenext", ImGuiDir.Right)) NextPage();
-        Styles.PopGoldButton();
+        using (Styles.GoldButton())
+        {
+            if (ImGui.ArrowButton("##notenext", ImGuiDir.Right)) NextPage();
+        }
     }
 
     private void PrevPage()

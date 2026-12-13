@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
@@ -33,10 +34,11 @@ public partial class ConfigWindow
         }
         else if (lifestreamOn)
         {
-            ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColGold);
-            if (ImGui.Selectable($"{rec.Name}##sel{rec.Key}", false, ImGuiSelectableFlags.None))
-                onSwitchCharacter(rec.Name, rec.World);
-            ImGui.PopStyleColor();
+            using (ImRaii.PushColor(ImGuiCol.Text, Theme.ColGold))
+            {
+                if (ImGui.Selectable($"{rec.Name}##sel{rec.Key}", false, ImGuiSelectableFlags.None))
+                    onSwitchCharacter(rec.Name, rec.World);
+            }
             if (ImGui.IsItemHovered())
                 Ui.Tooltip($"Click to switch to {rec.Name} on {rec.World}");
         }
@@ -133,17 +135,19 @@ public partial class ConfigWindow
             null,
             r =>
             {
-                PushButton();
-                if (ImGui.SmallButton($"~##{r.Rec.Key}")) onReset(r.Rec.Key);
-                if (ImGui.IsItemHovered()) Ui.Tooltip("Clear cached data for this character, it refills on next login");
-                ImGui.SameLine(0, 2);
-                // Ctrl gate so a stray click can't wipe a row
-                bool armed = ImGui.GetIO().KeyCtrl;
-                ImGui.PushStyleColor(ImGuiCol.Text, armed ? Theme.ColRed : Theme.ColWhiteDim);
-                if (ImGui.SmallButton($"X##{r.Rec.Key}") && armed) onDelete(r.Rec.Key);
-                ImGui.PopStyleColor();
-                if (ImGui.IsItemHovered()) Ui.Tooltip("Hold Ctrl and click to delete this character from the database");
-                PopButton();
+                using (ButtonStyle())
+                {
+                    if (ImGui.SmallButton($"~##{r.Rec.Key}")) onReset(r.Rec.Key);
+                    if (ImGui.IsItemHovered()) Ui.Tooltip("Clear cached data for this character, it refills on next login");
+                    ImGui.SameLine(0, 2);
+                    // Ctrl gate so a stray click can't wipe a row
+                    bool armed = ImGui.GetIO().KeyCtrl;
+                    using (ImRaii.PushColor(ImGuiCol.Text, armed ? Theme.ColRed : Theme.ColWhiteDim))
+                    {
+                        if (ImGui.SmallButton($"X##{r.Rec.Key}") && armed) onDelete(r.Rec.Key);
+                    }
+                    if (ImGui.IsItemHovered()) Ui.Tooltip("Hold Ctrl and click to delete this character from the database");
+                }
             }));
 
         return columns;
