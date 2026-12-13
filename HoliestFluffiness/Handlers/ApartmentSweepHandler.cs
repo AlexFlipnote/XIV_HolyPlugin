@@ -258,7 +258,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         Result              = null;
         found.Clear();
 
-        log.Debug("[HF] ApartmentSweep: started for {District:l} on world {World} (aethernet {Apt}/{Sub}).",
+        log.Debug("ApartmentSweep: started for {District:l} on world {World} (aethernet {Apt}/{Sub}).",
             District, worldId, apartmentAethernetId, apartmentSubAethernetId);
 
         // The button lives on the docked ward menu panel, so the menu is normally open already.
@@ -284,7 +284,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         StopEverything();
         stage  = Stage.None;
         Status = "";
-        log.Debug("[HF] ApartmentSweep: cancelled at building {Index}.", BuildingIndex);
+        log.Debug("ApartmentSweep: cancelled at building {Index}.", BuildingIndex);
     }
 
     public void ClearResult()
@@ -464,7 +464,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         }
         catch (Exception ex)
         {
-            log.Warning(ex, "[HF] ApartmentSweep: HousingAethernetTeleportById failed.");
+            log.Warning(ex, "ApartmentSweep: HousingAethernetTeleportById failed.");
             FailRoute("Lifestream aethernet IPC failed");
             return;
         }
@@ -575,7 +575,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         var done = path != null ? leadInPathIndex >= path.Length : leadIn.Done!(player.Position);
         if (done || StageTimedOut(LeadInTimeout))
         {
-            if (!done) log.Debug("[HF] ApartmentSweep: {LeadIn:l} lead-in timed out; carrying on.", leadIn.Name);
+            if (!done) log.Debug("ApartmentSweep: {LeadIn:l} lead-in timed out; carrying on.", leadIn.Name);
             if (path == null) GameCommands.StopAutoMove();
             leadIn = null;
             EnterStage(afterArrival);
@@ -616,7 +616,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         if (StageTimedOut(StepTimeout)) { FailRoute("the apartment entrance menu never opened"); return; }
         if (DateTime.UtcNow - stageStartedAt < TimeSpan.FromMilliseconds(500)) return;
 
-        if (Addons.TryGetOpenSelectMenu(gameGui, out _, out _)) { EnterStage(Stage.SelectGoToApartment); return; }
+        if (Addons.TryGetOpenSelectMenu(out _, out _)) { EnterStage(Stage.SelectGoToApartment); return; }
         if (!ReadyForAction(ClickInterval)) return;
         if (!Player.TryGetLocal(objectTable, out var player)) return;
 
@@ -646,7 +646,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         var now = DateTime.UtcNow;
         if (StageTimedOut(RoomListTimeout))
         {
-            log.Warning("[HF] ApartmentSweep: {District:l} W{Ward} {Division:l}: room list never finished loading; skipping.",
+            log.Warning("ApartmentSweep: {District:l} W{Ward} {Division:l}: room list never finished loading; skipping.",
                 District, CurrentWard, Division);
             if (++consecutiveFailures >= MaxConsecutiveFailures) { FinishFailed("the room list never finished loading"); return; }
             AdvanceBuilding();
@@ -664,7 +664,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         {
             if (expectedSection > 0 && now - lastActionAt > SectionRetryDelay)
             {
-                log.Debug("[HF] ApartmentSweep: floor {Floor} request didn't take, re-sending.", expectedSection + 1);
+                log.Debug("ApartmentSweep: floor {Floor} request didn't take, re-sending.", expectedSection + 1);
                 Addons.FireIntCallback(addon, 1, expectedSection);
                 lastActionAt = now;
             }
@@ -689,7 +689,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
             if (firstVacant < 0) firstVacant = i;
         }
 
-        log.Debug("[HF] ApartmentSweep: {District:l} W{Ward} {Division:l} floor {Section}/{Sections}: {Rooms} rooms, {Vacant} vacant.",
+        log.Debug("ApartmentSweep: {District:l} W{Ward} {Division:l} floor {Section}/{Sections}: {Rooms} rooms, {Vacant} vacant.",
             District, CurrentWard, Division, section + 1, sectionCount, roomCount, vacant);
 
         // Keep reading the remaining floors even after a hit, so the report covers the whole building.
@@ -753,7 +753,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         if (!Player.TryGetLocal(objectTable, out var player)) return;
 
         // A walk-in exit has opened its menu: stop here and answer it.
-        if (Addons.TryGetOpenSelectMenu(gameGui, out _, out _)) { EnterStage(Stage.TalkWardExit); return; }
+        if (Addons.TryGetOpenSelectMenu(out _, out _)) { EnterStage(Stage.TalkWardExit); return; }
 
         // Lock on during the last leg (earlier legs can pass other NPCs) and talk as soon as it's in reach.
         var path = wardExitRoute!.Path;
@@ -810,7 +810,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
             return;
         }
 
-        if (Addons.TryGetOpenSelectMenu(gameGui, out var menu, out var entries))
+        if (Addons.TryGetOpenSelectMenu(out var menu, out var entries))
         {
             var index = entries.FindIndex(e => e.Contains(GoToSpecifiedWardText, StringComparison.OrdinalIgnoreCase));
             if (index < 0 || !ReadyForAction(RetryInterval)) return;
@@ -854,7 +854,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     {
         if (StageTimedOut(StepTimeout)) { FailRoute($"the '{entryText}' menu entry never appeared"); return; }
         if (!ReadyForAction(RetryInterval)) return;
-        if (!Addons.TryGetOpenSelectMenu(gameGui, out var addon, out var entries)) return;
+        if (!Addons.TryGetOpenSelectMenu(out var addon, out var entries)) return;
 
         var index = entries.FindIndex(e => e.Contains(entryText, StringComparison.OrdinalIgnoreCase));
         if (index < 0) return;
@@ -885,7 +885,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         }
         catch (Exception ex)
         {
-            log.Warning(ex, "[HF] ApartmentSweep: GoToHousingAddress failed.");
+            log.Warning(ex, "ApartmentSweep: GoToHousingAddress failed.");
             FinishFailed("Could not reach Lifestream. Is it installed and loaded?");
             return;
         }
@@ -940,7 +940,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         if (lead == null || !pointWalker.IsAvailable) return false;
         if (FindNearest(player.Position, o => o.ObjectKind == ObjectKind.EventObj && o.BaseId == ApartmentEntranceDataId) == null) return false;
 
-        log.Debug("[HF] ApartmentSweep: taking over from Lifestream for the {LeadIn:l} lead-in.", lead.Name);
+        log.Debug("ApartmentSweep: taking over from Lifestream for the {LeadIn:l} lead-in.", lead.Name);
         AbortLifestream();
         leadIn          = lead;
         leadInPathIndex = 0;
@@ -954,7 +954,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     // Retry this building through Lifestream, which can reach it from anywhere.
     private void FailRoute(string reason)
     {
-        log.Warning("[HF] ApartmentSweep: {District:l} W{Ward} {Division:l}: {Reason} ({Stage}); retrying via Lifestream.",
+        log.Warning("ApartmentSweep: {District:l} W{Ward} {Division:l}: {Reason} ({Stage}); retrying via Lifestream.",
             District, CurrentWard, Division, reason, stage);
         if (++consecutiveFailures >= MaxConsecutiveFailures) { FinishFailed(reason); return; }
         EnterLifestreamTravel();
@@ -963,7 +963,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     // Lifestream itself couldn't reach this building either: skip it.
     private void FailLifestream(string reason)
     {
-        log.Warning("[HF] ApartmentSweep: {District:l} W{Ward} {Division:l}: {Reason}; skipping.",
+        log.Warning("ApartmentSweep: {District:l} W{Ward} {Division:l}: {Reason}; skipping.",
             District, CurrentWard, Division, reason);
         if (++consecutiveFailures >= MaxConsecutiveFailures) { FinishFailed(reason); return; }
 
@@ -983,7 +983,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         stage  = Stage.None;
         Status = "";
         Result = new ApartmentSweepResult(outcome, District, found.ToArray(), checkedCount, error);
-        log.Debug("[HF] ApartmentSweep: finished: {Outcome} after {Checked} buildings, {Found} found.", outcome, checkedCount, found.Count);
+        log.Debug("ApartmentSweep: finished: {Outcome} after {Checked} buildings, {Found} found.", outcome, checkedCount, found.Count);
     }
 
     private void StopEverything()
@@ -996,7 +996,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
 
     private void CloseLingeringMenus()
     {
-        if (Addons.TryGetOpenSelectMenu(gameGui, out var menu, out _)) menu->Close(true);
+        if (Addons.TryGetOpenSelectMenu(out var menu, out _)) menu->Close(true);
         CloseAddon(AddonNames.HousingSelectBlock);
         CloseAddon(AddonNames.MansionSelectRoom);
     }
@@ -1035,7 +1035,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
             walkCheckPos = player.Position;
             if (moved < WalkStallDistance && !condition[ConditionFlag.Jumping])
             {
-                log.Debug("[HF] ApartmentSweep: not moving towards {Target:l}; restarting the walk.", target.Name.TextValue);
+                log.Debug("ApartmentSweep: not moving towards {Target:l}; restarting the walk.", target.Name.TextValue);
                 walkStarted = false;
                 return;
             }
@@ -1110,7 +1110,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     private void AbortLifestream()
     {
         try { pluginInterface.GetIpcSubscriber<object>(LifestreamIpc.Abort).InvokeAction(); }
-        catch (Exception ex) { log.Warning(ex, "[HF] ApartmentSweep: Lifestream.Abort failed."); }
+        catch (Exception ex) { log.Warning(ex, "ApartmentSweep: Lifestream.Abort failed."); }
         GameCommands.StopAutoMove();
     }
 
@@ -1130,7 +1130,8 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
 
     private AtkUnitBase* GetAddon(string name)
     {
-        var addon = (AtkUnitBase*)gameGui.GetAddonByName(name).Address;
+        // IsVisible only, looser than Addons.GetVisibleAddon. Kept since the sweep was tuned live against it.
+        var addon = Addons.GetAddon(name);
         return addon != null && addon->IsVisible ? addon : null;
     }
 
@@ -1149,7 +1150,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         stage = Stage.None;
         framework.Update -= OnUpdate;
         clientState.Logout -= OnLogout;
-        addonLifecycle.UnregisterListener(AddonEvent.PostSetup, AddonNames.MansionSelectRoom, OnRoomListSetup);
+        addonLifecycle.UnregisterListener(OnRoomListSetup);
     }
 }
 

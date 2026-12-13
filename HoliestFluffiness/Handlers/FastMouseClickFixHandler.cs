@@ -1,5 +1,5 @@
 using System;
-using System.Runtime.InteropServices;
+using Dalamud.Memory;
 using Dalamud.Plugin.Services;
 
 namespace HoliestFluffiness.Handlers;
@@ -10,11 +10,6 @@ public sealed class FastMouseClickFixHandler : IDisposable
 {
     private static readonly byte[] OriginalBytes = [0xEB, 0x3F];
     private static readonly byte[] PatchedBytes  = [0x90, 0x90];
-
-    private const uint PAGE_EXECUTE_READWRITE = 0x40;
-
-    [DllImport("kernel32.dll")]
-    private static extern bool VirtualProtect(nint lpAddress, nuint dwSize, uint flNewProtect, out uint lpflOldProtect);
 
     private readonly Configuration config;
     private readonly IPluginLog log;
@@ -39,7 +34,7 @@ public sealed class FastMouseClickFixHandler : IDisposable
         catch (Exception ex)
         {
             FeatureFaults.Report("FastMouseClickFix", ex, disabled: true);
-            log.Warning(ex, "[HF] FastMouseClickFix: sig scan failed.");
+            log.Warning(ex, "FastMouseClickFix: sig scan failed.");
         }
     }
 
@@ -63,7 +58,7 @@ public sealed class FastMouseClickFixHandler : IDisposable
         if (WriteBytes(address, PatchedBytes))
             patched = true;
         else
-            log.Warning("[HF] FastMouseClickFix: patch write failed.");
+            log.Warning("FastMouseClickFix: patch write failed.");
     }
 
     private void DisableInternal()
@@ -73,13 +68,20 @@ public sealed class FastMouseClickFixHandler : IDisposable
         patched = false;
     }
 
+    // Code pages are read/execute only, so open them for the write and put the old protection back
     private static bool WriteBytes(nint address, byte[] bytes)
     {
-        if (!VirtualProtect(address, (nuint)bytes.Length, PAGE_EXECUTE_READWRITE, out var oldProtect))
+        try
+        {
+            MemoryHelper.ChangePermission(address, bytes.Length, MemoryProtection.ExecuteReadWrite, out var oldProtect);
+            MemoryHelper.WriteRaw(address, bytes);
+            MemoryHelper.ChangePermission(address, bytes.Length, oldProtect, out _);
+            return true;
+        }
+        catch (Exception)
+        {
             return false;
-        Marshal.Copy(bytes, 0, address, bytes.Length);
-        VirtualProtect(address, (nuint)bytes.Length, oldProtect, out _);
-        return true;
+        }
     }
 
     public void Dispose() => DisableInternal();

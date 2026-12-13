@@ -148,7 +148,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
     private bool TryDrawOverlay()
     {
         if (!overriding || timeNode == null || Song is not { } song) return false;
-        var addon = Addons.GetVisibleAddon(gameGui, AddonNames.Exp);
+        var addon = Addons.GetVisibleAddon(AddonNames.Exp);
         if (addon == null) return false;
 
         var scale    = addon->Scale;
@@ -1087,11 +1087,9 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
 
     public void Dispose()
     {
-        addonLifecycle.UnregisterListener(AddonEvent.PostUpdate,          AddonNames.Exp, OnUpdate);
-        addonLifecycle.UnregisterListener(AddonEvent.PostRequestedUpdate, AddonNames.Exp, OnRequestedUpdate);
-        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize,         AddonNames.Exp, OnFinalize);
+        addonLifecycle.UnregisterListener(OnUpdate, OnRequestedUpdate, OnFinalize);
 
-        var addon = (AtkUnitBase*)gameGui.GetAddonByName(AddonNames.Exp).Address;
+        var addon = Addons.GetAddon(AddonNames.Exp);
         if (addon == null) return;
         if (overriding) Restore(addon);
         DestroyNodes(addon);

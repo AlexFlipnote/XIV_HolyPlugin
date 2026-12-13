@@ -97,7 +97,7 @@ public sealed unsafe class ClientTweaksHandler : IDisposable
     {
         framework.RunOnTick(() =>
         {
-            var unitBase = (AtkUnitBase*)AtkStage.Instance()->RaptureAtkUnitManager->GetAddonByName(addon);
+            var unitBase = Addons.GetAddon(addon);
             if (unitBase != null) SetFocusYes((nint)unitBase, yesButtonId, yesHoldButtonId, checkBoxId);
         }, delayTicks: delay);
     }
@@ -184,7 +184,7 @@ public sealed unsafe class ClientTweaksHandler : IDisposable
     public void RestoreHotbarLock() => SetHotbarLockVisible(ActionBar(), true);
 
     private static AtkUnitBase* ActionBar() =>
-        (AtkUnitBase*)AtkStage.Instance()->RaptureAtkUnitManager->GetAddonByName(AddonNames.ActionBar);
+        Addons.GetAddon(AddonNames.ActionBar);
 
     // Node 21 on the main hotbar is the lock toggle
     private static void SetHotbarLockVisible(AtkUnitBase* addon, bool visible)
@@ -197,9 +197,7 @@ public sealed unsafe class ClientTweaksHandler : IDisposable
     public void Dispose()
     {
         framework.Update -= OnFrameworkUpdate;
-        addonLifecycle.UnregisterListener(AddonEvent.PostSetup,           AddonNames.ActionBar, OnActionBarUpdate);
-        addonLifecycle.UnregisterListener(AddonEvent.PostRequestedUpdate, AddonNames.ActionBar, OnActionBarUpdate);
-        addonLifecycle.UnregisterListener(AddonEvent.PostSetup, AlwaysYesAddons, OnAlwaysYesSetup);
+        addonLifecycle.UnregisterListener(OnActionBarUpdate, OnAlwaysYesSetup);
 
         if (config.HotbarLockHidden)
             RestoreHotbarLock();

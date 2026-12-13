@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
@@ -80,11 +79,31 @@ internal static class Addons
         return true;
     }
 
-    // The named addon, or null when it is missing or not actually on screen
-    internal static unsafe AtkUnitBase* GetVisibleAddon(IGameGui gameGui, string name)
+    // The named addon whether shown or not, or null when it isn't loaded. Same lookup IGameGui does,
+    // without needing the service, and safe before the stage exists.
+    internal static unsafe AtkUnitBase* GetAddon(string name)
     {
-        var addon = (AtkUnitBase*)gameGui.GetAddonByName(name).Address;
+        var stage = AtkStage.Instance();
+        if (stage == null || stage->RaptureAtkUnitManager == null) return null;
+        return stage->RaptureAtkUnitManager->GetAddonByName(name);
+    }
+
+    internal static unsafe T* GetAddon<T>(string name) where T : unmanaged => (T*)GetAddon(name);
+
+    // The named addon, or null when it is missing or not actually on screen
+    internal static unsafe AtkUnitBase* GetVisibleAddon(string name)
+    {
+        var addon = GetAddon(name);
         return addon != null && IsAddonVisible(addon) ? addon : null;
+    }
+
+    // Pointer-free checks, usable from safe code such as framework-thread lambdas
+    internal static unsafe bool IsAddonVisible(string name) => GetVisibleAddon(name) != null;
+
+    internal static unsafe bool IsAddonReady(string name)
+    {
+        var addon = GetAddon(name);
+        return addon != null && addon->IsReady;
     }
 
     internal static unsafe bool IsAddonVisible(AtkUnitBase* addon)
@@ -147,9 +166,9 @@ internal static class Addons
     // Choice popups are SelectIconString when any entry has an icon (e.g. a city aetheryte menu),
     // else SelectString; same PopupMenu at different offsets. EntryCount > 0 marks the open one,
     // since IsAddonVisible is unreliable for these.
-    internal static unsafe bool TryGetOpenSelectMenu(IGameGui gameGui, out AtkUnitBase* addon, out List<string> entries)
+    internal static unsafe bool TryGetOpenSelectMenu(out AtkUnitBase* addon, out List<string> entries)
     {
-        var selectString = (AddonSelectString*)gameGui.GetAddonByName(AddonNames.SelectString).Address;
+        var selectString = GetAddon<AddonSelectString>(AddonNames.SelectString);
         if (selectString != null && selectString->PopupMenu.PopupMenu.EntryCount > 0)
         {
             addon   = (AtkUnitBase*)selectString;
@@ -157,7 +176,7 @@ internal static class Addons
             return true;
         }
 
-        var selectIconString = (AddonSelectIconString*)gameGui.GetAddonByName(AddonNames.SelectIconString).Address;
+        var selectIconString = GetAddon<AddonSelectIconString>(AddonNames.SelectIconString);
         if (selectIconString != null && selectIconString->PopupMenu.PopupMenu.EntryCount > 0)
         {
             addon   = (AtkUnitBase*)selectIconString;

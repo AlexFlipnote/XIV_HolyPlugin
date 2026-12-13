@@ -20,7 +20,6 @@ public sealed class NearbyWindow : Window
     private readonly IObjectTable    objectTable;
     private readonly ITargetManager  targetManager;
     private readonly ICondition      condition;
-    private readonly ICommandManager commandManager;
     private readonly IGameGui        gameGui;
     private readonly IClientState    clientState;
 
@@ -44,7 +43,7 @@ public sealed class NearbyWindow : Window
 
     public NearbyWindow(
         Configuration config, NearbyHandler handler, IObjectTable objectTable,
-        ITargetManager targetManager, ICondition condition, ICommandManager commandManager, IGameGui gameGui, IClientState clientState)
+        ITargetManager targetManager, ICondition condition, IGameGui gameGui, IClientState clientState)
         : base("Nearby Players##HFNearby")
     {
         this.config         = config;
@@ -52,7 +51,6 @@ public sealed class NearbyWindow : Window
         this.objectTable    = objectTable;
         this.targetManager  = targetManager;
         this.condition      = condition;
-        this.commandManager = commandManager;
         this.gameGui        = gameGui;
         this.clientState    = clientState;
 

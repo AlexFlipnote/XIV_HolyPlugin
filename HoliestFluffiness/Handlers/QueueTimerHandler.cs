@@ -69,7 +69,7 @@ public sealed unsafe class QueueTimerHandler : IDisposable
                 // The dialog opening is not lined up with the server cadence, so only gaps between two refreshes count
                 if (refreshCount >= 2 && ms >= MinIntervalMs && (shortestIntervalMs == 0 || ms < shortestIntervalMs))
                     shortestIntervalMs = ms;
-                log.Debug("[HF] Queue refresh #{Count} after {Ms} ms: {Text}", refreshCount, ms, node->NodeText.ToString());
+                log.Debug("Queue refresh #{Count} after {Ms} ms: {Text}", refreshCount, ms, node->NodeText.ToString());
             }
             baseText = current.ToArray();
             if (!stale || !sinceRefresh.IsRunning) sinceRefresh.Restart();
@@ -119,7 +119,6 @@ public sealed unsafe class QueueTimerHandler : IDisposable
 
     public void Dispose()
     {
-        addonLifecycle.UnregisterListener(AddonEvent.PostUpdate,  AddonNames.SelectOk, OnUpdate);
-        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize, AddonNames.SelectOk, OnClose);
+        addonLifecycle.UnregisterListener(OnUpdate, OnClose);
     }
 }

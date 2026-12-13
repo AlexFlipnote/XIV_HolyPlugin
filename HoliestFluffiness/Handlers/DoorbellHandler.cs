@@ -178,7 +178,7 @@ public sealed class DoorbellHandler : IDisposable
             SoundEngine.PlayConfigured(soundPath, defaultRel, vol);
         if (chat)
         {
-            var player  = objectTable[0] as IPlayerCharacter;
+            var player  = objectTable.LocalPlayer;
             var name    = player?.Name.TextValue ?? "Firstname Lastname";
             var worldId = player?.HomeWorld.RowId ?? 0;
             PrintChat(name, worldId, text);

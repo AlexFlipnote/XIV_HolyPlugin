@@ -1,7 +1,6 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
@@ -15,8 +14,7 @@ public class AccessoryHandler(Configuration configuration, IChatGui chatGui, IFr
     {
         if (!configuration.AccessoryEnabled) return false;
 
-        bool alreadyEquipped = false;
-        await framework.RunOnFrameworkThread(() => { alreadyEquipped = IsEquipped(); });
+        var alreadyEquipped = await framework.RunOnFrameworkThread(IsEquipped);
 
         if (alreadyEquipped)
         {
@@ -26,18 +24,12 @@ public class AccessoryHandler(Configuration configuration, IChatGui chatGui, IFr
 
         if (configuration.AccessoryInventory >= 1 || configuration.AccessoryInventoryMin >= 1)
         {
-            bool whitelisted = false;
-            await framework.RunOnFrameworkThread(() =>
-            {
-                if (objectTable[0] is not IPlayerCharacter player) return;
-                var key = Player.CharacterKey(player);
-                whitelisted = configuration.AccessoryWhitelist.Contains(key);
-            });
+            var whitelisted = await framework.RunOnFrameworkThread(() =>
+                objectTable.LocalPlayer is { } player && configuration.AccessoryWhitelist.Contains(Player.CharacterKey(player)));
 
             if (!whitelisted)
             {
-                int freeSlots = 0;
-                await framework.RunOnFrameworkThread(() => { freeSlots = GetFreeInventorySlots(); });
+                var freeSlots = await framework.RunOnFrameworkThread(GetFreeInventorySlots);
 
                 if (configuration.AccessoryInventory >= 1 && freeSlots <= configuration.AccessoryInventory)
                 {
@@ -65,16 +57,14 @@ public class AccessoryHandler(Configuration configuration, IChatGui chatGui, IFr
         var deadline = Environment.TickCount64 + timeoutMs;
         while (Environment.TickCount64 < deadline)
         {
-            bool equipped = false;
-            await framework.RunOnFrameworkThread(() => { equipped = IsEquipped(); });
-            if (equipped) return;
+            if (await framework.RunOnFrameworkThread(IsEquipped)) return;
             await Task.Delay(250, token);
         }
     }
 
     private unsafe bool IsEquipped()
     {
-        if (objectTable[0] is not IPlayerCharacter pc) return false;
+        if (objectTable.LocalPlayer is not { } pc) return false;
         var bchara = (BattleChara*)pc.Address;
         return bchara->OrnamentData.OrnamentObject != null;
     }

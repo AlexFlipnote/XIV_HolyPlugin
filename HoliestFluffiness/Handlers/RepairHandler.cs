@@ -51,17 +51,17 @@ public sealed unsafe class RepairHandler : IDisposable
         {
             var fnAddr = sigScanner.ScanText(Sigs.LoadIconByID);
             loadIcon = Marshal.GetDelegateForFunctionPointer<LoadIconByIdDelegate>(fnAddr);
-            log.Debug($"[HF] Repair: LoadIconByID at 0x{fnAddr:X16}");
+            log.Debug("Repair: LoadIconByID at 0x{Address:X16}", fnAddr);
         }
         catch (Exception ex)
         {
             FeatureFaults.Report("Repair", ex, disabled: false);
-            log.Warning(ex, "[HF] Repair: LoadIconByID sig failed.");
+            log.Warning(ex, "Repair: LoadIconByID sig failed.");
         }
 
         receiveEventHook = Hooks.TryCreateFromSignature<ReceiveEventDelegate>(
             Sigs.ReceiveEvent, OnReceiveEvent, gameInterop, log,
-            "[HF] Repair: ReceiveEvent hook failed; hover tooltip disabled.");
+            "Repair: ReceiveEvent hook failed; hover tooltip disabled.");
 
         addonLifecycle.RegisterListener(AddonEvent.PostRequestedUpdate, AddonNames.StatusCustom2, OnRequestedUpdate);
         addonLifecycle.RegisterListener(AddonEvent.PostUpdate,          AddonNames.StatusCustom2, OnPostUpdate);
@@ -161,7 +161,7 @@ public sealed unsafe class RepairHandler : IDisposable
             container->NodeFlags ^= NodeFlags.Visible;
 
         try { loadIcon(comp, isCritical ? IconCritical : IconLow); }
-        catch (Exception ex) { log.Warning(ex, "[HF] Repair: loadIcon failed."); return; }
+        catch (Exception ex) { log.Warning(ex, "Repair: loadIcon failed."); return; }
 
         SetTimerText(comp, 2, lowestPct, isCritical);
         HideSubNode(comp, 0);
@@ -221,13 +221,10 @@ public sealed unsafe class RepairHandler : IDisposable
         if (node == null) return;
         if (!node->IsVisible()) node->NodeFlags ^= NodeFlags.Visible;
 
-        Span<byte> buf = stackalloc byte[8];
-        var len = Encoding.UTF8.GetBytes($"{pct:F0}%", buf);
-        buf[len] = 0;
         // Null when this slot is not actually a text node
         var textNode = node->GetAsAtkTextNode();
         if (textNode == null) return;
-        textNode->SetText(buf[..(len + 1)]);
+        textNode->SetText($"{pct:F0}%");
 
         textNode->TextColor = new ByteColor { R = 0xFF, G = 0xFF, B = 0xFF, A = 0xFF };
         textNode->EdgeColor = critical
@@ -261,8 +258,7 @@ public sealed unsafe class RepairHandler : IDisposable
 
     public void Dispose()
     {
-        addonLifecycle.UnregisterListener(AddonEvent.PostRequestedUpdate, AddonNames.StatusCustom2, OnRequestedUpdate);
-        addonLifecycle.UnregisterListener(AddonEvent.PostUpdate,          AddonNames.StatusCustom2, OnPostUpdate);
+        addonLifecycle.UnregisterListener(OnRequestedUpdate, OnPostUpdate);
         if (tooltipShown) AtkStage.Instance()->TooltipManager.HideTooltip(cachedAddonId);
         receiveEventHook?.Dispose();
         Marshal.FreeHGlobal(tooltipMemory);

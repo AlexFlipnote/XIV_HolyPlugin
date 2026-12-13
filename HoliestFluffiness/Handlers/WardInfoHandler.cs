@@ -106,7 +106,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
         // AgentHousingPortal::ReadPacket(this, packet); ClientStructs resolves it, so no sig of our own
         wardInfoHook = Hooks.TryCreate<HandleHousingWardInfoDelegate>(
             (nint)AgentHousingPortal.MemberFunctionPointers.ReadPacket, OnHousingWardInfo, gameInterop, log,
-            "[HF] WardInfo: AgentHousingPortal.ReadPacket hook failed; ward capture disabled.");
+            "WardInfo: AgentHousingPortal.ReadPacket hook failed; ward capture disabled.");
 
         framework.Update  += OnUpdate;
         clientState.Login  += OnLogin;
@@ -143,12 +143,12 @@ public sealed unsafe class WardInfoHandler : IDisposable
             LastLandIdent = info.LandIdent;
             lastLandIdentAt = DateTime.UtcNow;
             Version++;
-            log.Debug("[HF] WardInfo: captured ward {Ward} territory {Territory} world {World}",
+            log.Debug("WardInfo: captured ward {Ward} territory {Territory} world {World}",
                 info.LandIdent.WardNumber, info.LandIdent.TerritoryTypeId, info.LandIdent.WorldId);
         }
         catch (Exception ex)
         {
-            log.Warning(ex, "[HF] WardInfo: failed to parse HousingWardInfo blob.");
+            log.Warning(ex, "WardInfo: failed to parse HousingWardInfo blob.");
         }
     }
 
@@ -214,12 +214,12 @@ public sealed unsafe class WardInfoHandler : IDisposable
         var addon = GetAddon();
         if (addon == null)
         {
-            log.Debug("[HF] WardInfo: sweep aborted, addon closed.");
+            log.Debug("WardInfo: sweep aborted, addon closed.");
             IsSweeping = false;
             // The menu closed under us from outside the automation; stop rather than guess
             if (IsAutoSweeping)
             {
-                log.Debug("[HF] WardInfo: auto-sweep-all aborted, menu closed unexpectedly.");
+                log.Debug("WardInfo: auto-sweep-all aborted, menu closed unexpectedly.");
                 IsAutoSweeping = false;
             }
             return;
@@ -247,7 +247,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
 
         if (sweepMissStreak >= ConsecutiveMissLimit || sweepNextIndex >= GameConstants.WardsPerDistrict)
         {
-            log.Debug("[HF] WardInfo: sweep finished after {Count} wards.", SweptCount);
+            log.Debug("WardInfo: sweep finished after {Count} wards.", SweptCount);
             IsSweeping = false;
             if (IsAutoSweeping) AdvanceAutoSweepDistrict();
             return;
@@ -292,7 +292,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
             autoSweepOrder.Insert(0, local);
             autoSweepDistrictIndex = 0;
             autoSweepLocalStart    = true;
-            log.Debug("[HF] WardInfo: auto-sweep-all starting with {District} from the nearby aetheryte, no teleport.", local);
+            log.Debug("WardInfo: auto-sweep-all starting with {District} from the nearby aetheryte, no teleport.", local);
             EnterAutoSweepStage(AutoSweepStage.ApproachAetheryte);
             return;
         }
@@ -332,7 +332,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
         autoSweepDistrictIndex++;
         if (autoSweepDistrictIndex >= autoSweepOrder.Count)
         {
-            log.Debug("[HF] WardInfo: auto-sweep-all finished.");
+            log.Debug("WardInfo: auto-sweep-all finished.");
             IsAutoSweeping = false;
             autoSweepStage = AutoSweepStage.None;
             return;
@@ -347,7 +347,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
         if (DateTime.UtcNow - autoSweepStageStartedAt < AutoSweepSettleDelay) return;
 
         var district = autoSweepOrder[autoSweepDistrictIndex];
-        log.Debug("[HF] WardInfo: auto-sweep-all teleporting to {District}'s gateway.", district);
+        log.Debug("WardInfo: auto-sweep-all teleporting to {District}'s gateway.", district);
         Telepo.Instance()->Teleport(HousingDistricts.GatewayAetheryteIds[district], 0);
         autoSweepSawBetweenAreas = false;
         EnterAutoSweepStage(AutoSweepStage.WaitForZoneChange);
@@ -366,7 +366,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
 
         if (autoSweepLocalStart)
         {
-            log.Warning("[HF] WardInfo: auto-sweep-all - {District}: {Reason} at the nearby aetheryte; teleporting instead.",
+            log.Warning("WardInfo: auto-sweep-all - {District}: {Reason} at the nearby aetheryte; teleporting instead.",
                 district, reason);
             autoSweepLocalStart = false;
             GameCommands.StopAutoMove();
@@ -375,7 +375,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
             return;
         }
 
-        log.Warning("[HF] WardInfo: auto-sweep-all - {District}: {Reason}; skipping.", district, reason);
+        log.Warning("WardInfo: auto-sweep-all - {District}: {Reason}; skipping.", district, reason);
         AdvanceAutoSweepDistrict();
     }
 
@@ -455,7 +455,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
         // Let /automove drift stop before the first interact attempt
         if (DateTime.UtcNow - autoSweepStageStartedAt < AutoSweepSettleDelay) return;
 
-        if (Addons.TryGetOpenSelectMenu(gameGui, out _, out _))
+        if (Addons.TryGetOpenSelectMenu(out _, out _))
         {
             EnterAutoSweepStage(AutoSweepStage.SelectResidentialDistrict);
             return;
@@ -480,7 +480,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
     // Teleporting with a SelectString or HousingSelectBlock still open is unreliable; always runs before teleporting
     private void CloseLingeringAutoSweepMenus()
     {
-        if (Addons.TryGetOpenSelectMenu(gameGui, out var selectMenu, out _))
+        if (Addons.TryGetOpenSelectMenu(out var selectMenu, out _))
             selectMenu->Close(true);
 
         var housing = GetAddon();
@@ -501,9 +501,9 @@ public sealed unsafe class WardInfoHandler : IDisposable
         if (DateTime.UtcNow - autoSweepLastActionAt < AutoSweepRetryInterval) return;
         autoSweepLastActionAt = DateTime.UtcNow;
 
-        if (!Addons.TryGetOpenSelectMenu(gameGui, out var addon, out var entries))
+        if (!Addons.TryGetOpenSelectMenu(out var addon, out var entries))
         {
-            log.Debug("[HF] WardInfo: auto-sweep-all - waiting for a menu with '{Entry}'; none open right now.", entryText);
+            log.Debug("WardInfo: auto-sweep-all - waiting for a menu with '{Entry}'; none open right now.", entryText);
             return;
         }
 
@@ -525,13 +525,13 @@ public sealed unsafe class WardInfoHandler : IDisposable
 
         if (index < 0)
         {
-            log.Debug("[HF] WardInfo: auto-sweep-all - menu open but '{Entry}' not among: {Entries}",
+            log.Debug("WardInfo: auto-sweep-all - menu open but '{Entry}' not among: {Entries}",
                 entryText, string.Join(" | ", entries));
             return; // stale popup mid-transition, or not open yet; keep waiting
         }
 
         Addons.FireIntCallback(addon, index);
-        log.Debug("[HF] WardInfo: auto-sweep-all - clicked '{Entry}' (index {Index}).", entryText, index);
+        log.Debug("WardInfo: auto-sweep-all - clicked '{Entry}' (index {Index}).", entryText, index);
 
         EnterAutoSweepStage(nextStage);
     }
@@ -572,14 +572,14 @@ public sealed unsafe class WardInfoHandler : IDisposable
         }
         catch (Exception ex)
         {
-            log.Warning(ex, "[HF] WardInfo: FireCallback failed for ward index {Index}.", wardNumber);
+            log.Warning(ex, "WardInfo: FireCallback failed for ward index {Index}.", wardNumber);
             return false;
         }
     }
 
     private AtkUnitBase* GetAddon()
     {
-        return Addons.GetVisibleAddon(gameGui, AddonNames.HousingSelectBlock);
+        return Addons.GetVisibleAddon(AddonNames.HousingSelectBlock);
     }
 
     public void Dispose()

@@ -122,7 +122,7 @@ public sealed class HouseReminderHandler : IDisposable
         }
         catch (Exception ex)
         {
-            log.Warning(ex, "[HF] House reminder: visit check failed.");
+            log.Warning(ex, "House reminder: visit check failed.");
         }
 
         if (!autoShown && autoShowAtMs != 0 && now >= autoShowAtMs)
@@ -159,7 +159,7 @@ public sealed class HouseReminderHandler : IDisposable
             if (!loggedUnmatchedHouse)
             {
                 loggedUnmatchedHouse = true;
-                log.Debug("[HF] House reminder: inside {Here:X16}, own house is {Owned:X16}, not a match.",
+                log.Debug("House reminder: inside {Here:X16}, own house is {Owned:X16}, not a match.",
                     here.Id, owned.Id);
             }
             return;
@@ -169,7 +169,7 @@ public sealed class HouseReminderHandler : IDisposable
         var key      = Player.CharacterKey(player);
         var previous = characterDb.GetAllHouseVisits().FirstOrDefault(v => v.Key == key && v.House == label);
         characterDb.SetHouseVisit(key, label, DateTime.UtcNow);
-        log.Debug("[HF] House reminder: {Key} entered {House}, demolition timer reset.", key, label);
+        log.Debug("House reminder: {Key} entered {House}, demolition timer reset.", key, label);
 
         if (configuration.HouseReminderEnabled)
             Toasts.Show("House visit recorded", VisitToastMessage(label, previous?.LastVisit));

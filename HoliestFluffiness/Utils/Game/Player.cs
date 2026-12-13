@@ -33,10 +33,10 @@ internal static class Player
 
     internal static bool IsAfk(IPlayerCharacter player) => player.OnlineStatus.RowId == AfkOnlineStatus;
 
-    // Local player is always slot 0; false means not logged in or mid-transition
+    // False means not logged in or mid-transition
     internal static bool TryGetLocal(IObjectTable objectTable, [NotNullWhen(true)] out IPlayerCharacter? player)
     {
-        player = objectTable[0] as IPlayerCharacter;
+        player = objectTable.LocalPlayer;
         return player != null;
     }
 }

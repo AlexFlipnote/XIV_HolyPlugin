@@ -98,7 +98,7 @@ internal static class HousingDistricts
 
     internal static byte? PlotSize(IDataManager dataManager, short territoryTypeId, int plotIndex)
     {
-        var row = dataManager.GetExcelSheet<HousingLandSet>()?.GetRowOrDefault(ToLandSetId(territoryTypeId));
+        var row = dataManager.GetExcelSheet<HousingLandSet>().GetRowOrDefault(ToLandSetId(territoryTypeId));
         if (row is null || plotIndex < 0 || plotIndex >= row.Value.LandSet.Count) return null;
         return row.Value.LandSet[plotIndex].PlotSize;
     }

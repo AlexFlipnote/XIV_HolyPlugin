@@ -56,7 +56,7 @@ public sealed class EstateQuickAddWindow : Window
 
     public override unsafe void PreOpenCheck()
     {
-        var addon = Enabled ? Addons.GetVisibleAddon(gameGui, AddonNames.HousingSignBoard) : null;
+        var addon = Enabled ? Addons.GetVisibleAddon(AddonNames.HousingSignBoard) : null;
         var now   = Environment.TickCount64;
         if (addon == null)
         {
@@ -87,7 +87,7 @@ public sealed class EstateQuickAddWindow : Window
     {
         Styles.PushWindowTheme();
 
-        var addon = Addons.GetVisibleAddon(gameGui, AddonNames.HousingSignBoard);
+        var addon = Addons.GetVisibleAddon(AddonNames.HousingSignBoard);
         if (addon == null || addon->WindowNode == null) return;
 
         var win = &addon->WindowNode->AtkResNode;

@@ -37,11 +37,11 @@ public sealed unsafe class LoginEnhancementHandler : IDisposable
 
         charaSelectHook = Hooks.TryCreate<UpdateCharaSelectDelegate>(
             (nint)AgentLobby.MemberFunctionPointers.UpdateCharaSelectDisplay, CharaSelectDetour, gameInterop, log,
-            "[HF] LoginEnhancement: UpdateCharaSelectDisplay hook failed.");
+            "LoginEnhancement: UpdateCharaSelectDisplay hook failed.");
 
         loginWaitHook = Hooks.TryCreate<OpenLoginWaitDelegate>(
             (nint)AgentLobby.MemberFunctionPointers.OpenLoginWaitDialog, LoginWaitDetour, gameInterop, log,
-            "[HF] LoginEnhancement: OpenLoginWaitDialog hook failed.");
+            "LoginEnhancement: OpenLoginWaitDialog hook failed.");
     }
 
     // ── Skip logo ─────────────────────────────────────────────────────────────
@@ -56,7 +56,7 @@ public sealed unsafe class LoginEnhancementHandler : IDisposable
             Addons.FireIntCallback(addon, 0);
             addon->Hide(false, false, 1);
         }
-        catch (Exception ex) { log.Warning(ex, "[HF] LoginEnhancement: skip logo failed."); }
+        catch (Exception ex) { log.Warning(ex, "LoginEnhancement: skip logo failed."); }
     }
 
     // ── Track selected character territory (for preload) ──────────────────────
@@ -73,7 +73,7 @@ public sealed unsafe class LoginEnhancementHandler : IDisposable
             if (entry != null)
                 _currentTerritoryType = entry->ClientSelectData.TerritoryType;
         }
-        catch (Exception ex) { log.Debug(ex, "[HF] LoginEnhancement: chara select detour failed."); }
+        catch (Exception ex) { log.Debug(ex, "LoginEnhancement: chara select detour failed."); }
         return retVal;
     }
 
@@ -84,7 +84,7 @@ public sealed unsafe class LoginEnhancementHandler : IDisposable
         loginWaitHook!.Original(self, position);
         if (!config.PreloadTerritory) return;
         try { PreloadCurrentTerritory(); }
-        catch (Exception ex) { log.Debug(ex, "[HF] LoginEnhancement: preload territory failed."); }
+        catch (Exception ex) { log.Debug(ex, "LoginEnhancement: preload territory failed."); }
     }
 
     private void PreloadCurrentTerritory()
@@ -95,7 +95,7 @@ public sealed unsafe class LoginEnhancementHandler : IDisposable
         if (HousingDistricts.InteriorToOutdoor.TryGetValue(territoryId, out var outdoor))
             territoryId = outdoor;
 
-        var ttRow = dataManager.GetExcelSheet<TerritoryType>()?.GetRowOrDefault(territoryId);
+        var ttRow = dataManager.GetExcelSheet<TerritoryType>().GetRowOrDefault(territoryId);
         if (ttRow == null) return;
 
         var bg = ttRow.Value.Bg.ToString();
@@ -107,7 +107,7 @@ public sealed unsafe class LoginEnhancementHandler : IDisposable
 
     public void Dispose()
     {
-        addonLifecycle.UnregisterListener(AddonEvent.PostSetup, AddonNames.Logo, OnLogoSetup);
+        addonLifecycle.UnregisterListener(OnLogoSetup);
         charaSelectHook?.Dispose();
         loginWaitHook?.Dispose();
     }

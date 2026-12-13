@@ -81,7 +81,7 @@ public class RaiseCleanseOverlay : HfOverlayWindow
     {
         if (objectTable.LocalPlayer is not { } me) return;
 
-        var party = (AddonPartyList*)gameGui.GetAddonByName(AddonNames.PartyList).Address;
+        var party = Addons.GetAddon<AddonPartyList>(AddonNames.PartyList);
         var hud   = AgentHUD.Instance();
         if (party == null || hud == null || !Addons.IsAddonVisible(&party->AtkUnitBase)) return;
         var drawList = ImGui.GetWindowDrawList();

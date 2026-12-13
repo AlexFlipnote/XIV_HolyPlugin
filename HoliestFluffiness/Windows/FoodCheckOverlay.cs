@@ -29,7 +29,7 @@ public class FoodCheckOverlay : HfOverlayWindow
 
     public override unsafe void Draw()
     {
-        var pParty   = (AddonPartyList*)gameGui.GetAddonByName(AddonNames.PartyList).Address;
+        var pParty   = Addons.GetAddon<AddonPartyList>(AddonNames.PartyList);
         var drawList = ImGui.GetWindowDrawList();
 
         foreach (var entry in handler.GetEntries())

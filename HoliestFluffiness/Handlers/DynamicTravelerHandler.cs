@@ -85,7 +85,7 @@ public sealed unsafe class DynamicTravelerHandler : IDisposable
                 broken = true;
                 FeatureFaults.Report("DynamicTraveler", ex, disabled: true);
                 SyncSubscription();
-                log.Warning(ex, "[HF] DynamicTraveler: Dalamud could not write the FC tag (ClientStructs sig broken by a patch); disabled until reload.");
+                log.Warning(ex, "DynamicTraveler: Dalamud could not write the FC tag (ClientStructs sig broken by a patch); disabled until reload.");
                 return;
             }
         }

@@ -49,7 +49,7 @@ public sealed unsafe class ActionFadeHandler : IDisposable
         // feature is on; SetEnabled flips it when the setting changes
         hook = Hooks.TryCreate<AddonActionBarBase.Delegates.UpdateHotbarSlot>(
             (nint)AddonActionBarBase.MemberFunctionPointers.UpdateHotbarSlot, Detour, gameInterop, log,
-            "[HF] Hooking the hotbar slot update failed, action fading is unavailable.",
+            "Hooking the hotbar slot update failed, action fading is unavailable.",
             enable: config.ActionFadeEnabled);
     }
 
@@ -76,7 +76,7 @@ public sealed unsafe class ActionFadeHandler : IDisposable
         }
         catch (Exception ex)
         {
-            log.Error(ex, "[HF] Action fade failed.");
+            log.Error(ex, "Action fade failed.");
         }
         finally
         {
@@ -150,12 +150,9 @@ public sealed unsafe class ActionFadeHandler : IDisposable
     // Puts every slot back to plain white and opaque
     private void ResetAll()
     {
-        var stage = AtkStage.Instance();
-        if (stage == null) return;
-
         foreach (var name in Bars)
         {
-            var bar = (AddonActionBarBase*)stage->RaptureAtkUnitManager->GetAddonByName(name);
+            var bar = Addons.GetAddon<AddonActionBarBase>(name);
             if (bar == null || bar->ActionBarSlotVector.First == null) continue;
 
             // Same nodes Apply paints, so the reset can't miss one

@@ -47,7 +47,7 @@ public sealed class NoKillHandler : IDisposable
         this.log = log;
         hook = Hooks.TryCreateFromSignature<LobbyErrorDelegate>(
             Sigs.LobbyError, Detour, gameInterop, log,
-            "[HF] NoKill: sig scan failed.", enable: config.NoKillEnabled);
+            "NoKill: sig scan failed.", enable: config.NoKillEnabled);
     }
 
     public void SetEnabled(bool enabled)
@@ -66,14 +66,14 @@ public sealed class NoKillHandler : IDisposable
         var t1   = Marshal.ReadByte(p3);
         var v4   = ((t1 & 0xF) > 0) ? (uint)Marshal.ReadInt32(p3 + 8) : 0;
         var v4_16 = (ushort)v4;
-        log.Debug($"[HF] NoKill: LobbyError t1:{t1} v4:{v4_16}");
+        log.Debug("NoKill: LobbyError t1:{T1} v4:{V4}", t1, v4_16);
 
         if (v4 > 0)
         {
             InterceptCount++;
             interceptLog.Add(DateTime.Now);
             try { OnLobbyError?.Invoke(v4_16 == 0x332C); }
-            catch (Exception ex) { log.Error(ex, "[HF] NoKill: lobby error handler failed."); }
+            catch (Exception ex) { log.Error(ex, "NoKill: lobby error handler failed."); }
             if (v4_16 != 0x332C) // skip auth errors; they require re-login anyway
                 Marshal.WriteInt64(p3 + 8, 0x3E80); // server connection lost
         }

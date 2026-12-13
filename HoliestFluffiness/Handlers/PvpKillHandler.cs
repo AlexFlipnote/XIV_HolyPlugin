@@ -115,7 +115,7 @@ public sealed unsafe class PvpKillHandler : IDisposable
         // Off unless the feature is on and we are in PvP; OnUpdate flips it
         actorControlHook = Hooks.TryCreate<ActorControlDelegate>(
             (nint)PacketDispatcher.MemberFunctionPointers.HandleActorControlPacket, OnActorControl, gameInterop, log,
-            "[HF] PvpKill: actor-control hook failed, the kill announcer is unavailable", enable: false);
+            "PvpKill: actor-control hook failed, the kill announcer is unavailable", enable: false);
 
         framework.Update += OnUpdate;
     }
@@ -161,7 +161,7 @@ public sealed unsafe class PvpKillHandler : IDisposable
         if (category != DeathCategory) return;
 
         try { OnDeath(entityId, p1); }
-        catch (Exception ex) { log.Warning(ex, "[HF] PvpKill: death packet handling failed"); }
+        catch (Exception ex) { log.Warning(ex, "PvpKill: death packet handling failed"); }
     }
 
     private void OnDeath(uint victimId, uint killerId)

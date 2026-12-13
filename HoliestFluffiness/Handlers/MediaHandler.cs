@@ -203,7 +203,7 @@ public sealed class MediaHandler : IDisposable
                 }
                 catch (Exception ex)
                 {
-                    log.Warning(ex, "[HF] Media: poll failed");
+                    log.Warning(ex, "Media: poll failed");
                     wait = 5000;
                 }
             }
@@ -259,7 +259,7 @@ public sealed class MediaHandler : IDisposable
         var hr = WinRt.GetActivationFactory(ManagerClass, ManagerStaticsId, out var statics);
         if (!WinRt.Succeeded(hr))
         {
-            log.Info($"[HF] Media: session manager unavailable (0x{hr:X8}), media controls disabled.");
+            log.Info("Media: session manager unavailable (0x{Hr:X8}), media controls disabled.", hr);
             return false;
         }
 
@@ -269,7 +269,7 @@ public sealed class MediaHandler : IDisposable
             hr = WinRt.GetPointer(statics, RequestManagerSlot, out operation);
             if (WinRt.Succeeded(hr) && WinRt.Await(operation, RequestTimeoutMs, out manager) && manager != 0)
                 return true;
-            log.Info($"[HF] Media: session manager request failed (0x{hr:X8}), media controls disabled.");
+            log.Info("Media: session manager request failed (0x{Hr:X8}), media controls disabled.", hr);
             return false;
         }
         finally
@@ -717,6 +717,6 @@ public sealed class MediaHandler : IDisposable
         if (thread.Join(3000))
             wake.Dispose();
         else
-            log.Warning("[HF] Media: worker did not stop within 3s");
+            log.Warning("Media: worker did not stop within 3s");
     }
 }

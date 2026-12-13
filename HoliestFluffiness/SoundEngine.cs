@@ -81,7 +81,7 @@ internal static class SoundEngine
                 };
                 Start(input);
             }
-            catch (Exception ex) { log?.Warning(ex, $"[HF] SoundEngine: failed to play '{path}'"); }
+            catch (Exception ex) { log?.Warning(ex, "SoundEngine: failed to play {Path}", path); }
         });
     }
 
@@ -125,7 +125,7 @@ internal static class SoundEngine
     // A sound added while the device was draining its last buffer would otherwise wait for the next one
     private static void OnStopped(object? sender, StoppedEventArgs e)
     {
-        if (e.Exception != null) log?.Warning(e.Exception, "[HF] SoundEngine: playback stopped with an error");
+        if (e.Exception != null) log?.Warning(e.Exception, "SoundEngine: playback stopped with an error");
         lock (gate)
         {
             if (mixer == null || output == null || !ReferenceEquals(sender, output)) return;

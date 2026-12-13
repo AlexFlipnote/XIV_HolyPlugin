@@ -64,7 +64,7 @@ public sealed unsafe class CombatHitHandler : IDisposable
 
         screenLogHook = Hooks.TryCreate<AddToScreenLogDelegate>(
             (nint)BattleLog.MemberFunctionPointers.AddToScreenLogWithScreenLogKind, OnScreenLog, gameInterop, log,
-            "[HF] CombatHit: screen-log hook failed, damage crits still work but heal-crit ownership will not");
+            "CombatHit: screen-log hook failed, damage crits still work but heal-crit ownership will not");
     }
 
     private void OnScreenLog(BattleChara* target, BattleChara* source, int kind,
@@ -134,7 +134,7 @@ public sealed unsafe class CombatHitHandler : IDisposable
             catch (InvalidOperationException ex)
             {
                 FeatureFaults.Report("CombatHitPreview", ex, disabled: false);
-                log.Warning(ex, "[HF] CombatHit: test fly text unavailable (ClientStructs sig broken by a patch).");
+                log.Warning(ex, "CombatHit: test fly text unavailable (ClientStructs sig broken by a patch).");
             }
         }
     }

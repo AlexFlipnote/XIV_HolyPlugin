@@ -45,7 +45,7 @@ public class ReadyCheckHandler : IDisposable
         {
             endHook = Hooks.TryCreate<EndReadyCheckDelegate>(
                 (nint)AgentReadyCheck.MemberFunctionPointers.EndReadyCheck, OnEnd, gameInterop, log,
-                "[HF] ReadyCheck: EndReadyCheck hook failed, overlay will not clear on its own.");
+                "ReadyCheck: EndReadyCheck hook failed, overlay will not clear on its own.");
         }
         framework.Update += OnUpdate;
     }
@@ -203,7 +203,7 @@ public class ReadyCheckHandler : IDisposable
             }
             data = result;
         }
-        catch (Exception e) { log.Debug($"ReadyCheck ProcessRegular: {e}"); }
+        catch (Exception e) { log.Debug(e, "ReadyCheck: reading the regular party failed"); }
     }
 
     private unsafe void ProcessCrossWorld()
@@ -222,7 +222,7 @@ public class ReadyCheckHandler : IDisposable
             }
             data = result;
         }
-        catch (Exception e) { log.Debug($"ReadyCheck ProcessCrossWorld: {e}"); }
+        catch (Exception e) { log.Debug(e, "ReadyCheck: reading the cross-world party failed"); }
     }
 
     public unsafe void Simulate()

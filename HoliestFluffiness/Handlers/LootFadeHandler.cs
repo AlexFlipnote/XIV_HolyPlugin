@@ -56,7 +56,6 @@ public sealed unsafe class LootFadeHandler : IDisposable
 
     public void Dispose()
     {
-        addonLifecycle.UnregisterListener(AddonEvent.PostUpdate,  AddonNames.NotificationLoot, OnUpdate);
-        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize, AddonNames.NotificationLoot, OnFinalize);
+        addonLifecycle.UnregisterListener(OnUpdate, OnFinalize);
     }
 }

@@ -304,7 +304,7 @@ public sealed class WardInfoWindow : Window
     private string DistrictName(short territoryTypeId) => HousingDistricts.FromTerritoryId((ushort)territoryTypeId) ?? $"Territory {territoryTypeId}";
 
     private string WorldName(short worldId) =>
-        dataManager.GetExcelSheet<Lumina.Excel.Sheets.World>()?.GetRowOrDefault((uint)worldId)?.Name.ToString() ?? "?";
+        dataManager.GetExcelSheet<Lumina.Excel.Sheets.World>().GetRowOrDefault((uint)worldId)?.Name.ToString() ?? "?";
 
     private string DistrictLabel(short worldId, short territoryTypeId, bool withCount = false)
     {
@@ -626,6 +626,6 @@ public sealed class WardInfoWindow : Window
 
     private unsafe AtkUnitBase* GetAddon()
     {
-        return Addons.GetVisibleAddon(gameGui, AddonNames.HousingSelectBlock);
+        return Addons.GetVisibleAddon(AddonNames.HousingSelectBlock);
     }
 }

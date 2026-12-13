@@ -258,7 +258,7 @@ public sealed class NotesWindow : Window
     private string DutyName(int dutyId)
     {
         if (dutyNameCache.TryGetValue(dutyId, out var cached)) return cached;
-        var name = dataManager.GetExcelSheet<ContentFinderCondition>()?.GetRowOrDefault((uint)dutyId)?.Name.ExtractText();
+        var name = dataManager.GetExcelSheet<ContentFinderCondition>().GetRowOrDefault((uint)dutyId)?.Name.ExtractText();
         var resolved = string.IsNullOrEmpty(name) ? $"Duty #{dutyId}" : name;
         dutyNameCache[dutyId] = resolved;
         return resolved;

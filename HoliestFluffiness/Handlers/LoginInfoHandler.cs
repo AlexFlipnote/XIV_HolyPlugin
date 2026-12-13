@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.Text;
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Plugin.Services;
@@ -236,13 +235,8 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
 
     private async Task<bool> IsOnDifferentWorldAsync()
     {
-        bool different = false;
-        await framework.RunOnFrameworkThread(() =>
-        {
-            if (objectTable[0] is IPlayerCharacter pc)
-                different = pc.HomeWorld.RowId != pc.CurrentWorld.RowId;
-        });
-        return different;
+        return await framework.RunOnFrameworkThread(() =>
+            objectTable.LocalPlayer is { } pc && pc.HomeWorld.RowId != pc.CurrentWorld.RowId);
     }
 
     // FC info is unreliable while visiting another world (same underlying issue as being bound by a
@@ -493,7 +487,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
 
         await framework.RunOnFrameworkThread(() =>
         {
-            if (objectTable[0] is not IPlayerCharacter pc) return;
+            if (objectTable.LocalPlayer is not { } pc) return;
 
             var name  = pc.Name.TextValue;
             var world = Player.WorldName(pc);
@@ -516,10 +510,8 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
         token.ThrowIfCancellationRequested();
 
         // Tag and name both go blank while bound by a duty, so report unconfirmed and keep the cache
-        bool boundByDuty = false;
-        await framework.RunOnFrameworkThread(() =>
-            boundByDuty = Conditions.IsBoundByDuty(condition));
-        if (boundByDuty) return new FcRead(null, Confirmed: false);
+        if (await framework.RunOnFrameworkThread(() => Conditions.IsBoundByDuty(condition)))
+            return new FcRead(null, Confirmed: false);
 
         var attempts = instant ? 1 : 10;
         string tag = string.Empty, name = string.Empty;
@@ -533,7 +525,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
 
             await framework.RunOnFrameworkThread(() =>
             {
-                if (objectTable[0] is IPlayerCharacter pc)
+                if (objectTable.LocalPlayer is { } pc)
                 {
                     havePc     = true;
                     tag        = pc.CompanyTag.ToString();
@@ -620,16 +612,10 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
     private async Task<string?> CollectHouseLocationAsync(CancellationToken token, EstateType type, bool allowApartment)
     {
         token.ThrowIfCancellationRequested();
-        string? result = null;
-        await framework.RunOnFrameworkThread(() =>
-        {
-            unsafe
-            {
-                result = HouseLabel(HousingManager.GetOwnedHouseId(type), allowApartment);
-            }
-        });
-        return result;
+        return await framework.RunOnFrameworkThread(() => HouseLabel(OwnedHouseId(type), allowApartment));
     }
+
+    private static unsafe HouseId OwnedHouseId(EstateType type) => HousingManager.GetOwnedHouseId(type);
 
     // The label stored in CharacterRecord.PrivateHouse/FcHouse; null when the id is not a real estate
     internal static string? HouseLabel(HouseId id, bool allowApartment)
@@ -710,15 +696,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
     // if we opened it.
     private async Task OpenFcWindowBrieflyAsync(CancellationToken token)
     {
-        bool alreadyOpen = false;
-        await framework.RunOnFrameworkThread(() =>
-        {
-            unsafe
-            {
-                var addon = GetFcWindowAddon();
-                alreadyOpen = addon != null && Addons.IsAddonVisible(addon);
-            }
-        });
+        var alreadyOpen = await framework.RunOnFrameworkThread(() => Addons.IsAddonVisible(AddonNames.FreeCompany));
 
         if (!alreadyOpen)
             await framework.RunOnFrameworkThread(() => GameCommands.Execute(FcWindowOpenCommand));
@@ -727,16 +705,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
         {
             token.ThrowIfCancellationRequested();
 
-            bool ready = false;
-            await framework.RunOnFrameworkThread(() =>
-            {
-                unsafe
-                {
-                    var addon = GetFcWindowAddon();
-                    ready = addon != null && addon->IsReady;
-                }
-            });
-            if (ready) break;
+            if (await framework.RunOnFrameworkThread(() => Addons.IsAddonReady(AddonNames.FreeCompany))) break;
 
             await Task.Delay(200, token);
         }
@@ -772,7 +741,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
     }
 
     private static unsafe AtkUnitBase* GetFcWindowAddon() =>
-        (AtkUnitBase*)AtkStage.Instance()->RaptureAtkUnitManager->GetAddonByName(AddonNames.FreeCompany);
+        Addons.GetAddon(AddonNames.FreeCompany);
 
     private async Task<string?> CollectInventoryAsync(CancellationToken token)
     {

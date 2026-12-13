@@ -54,11 +54,11 @@ public sealed unsafe class PointWalker : IDisposable
         catch (Exception ex)
         {
             FeatureFaults.Report("PointWalker", ex, disabled: true);
-            log.Warning(ex, "[HF] PointWalker: input check sigs not found; walking to points is disabled.");
+            log.Warning(ex, "PointWalker: input check sigs not found; walking to points is disabled.");
         }
 
         walkHook = Hooks.TryCreateFromSignature<RMIWalkDelegate>(Sigs.RMIWalk, WalkDetour, gameInterop, log,
-            "[HF] PointWalker: RMIWalk hook failed; walking to points is disabled.", enable: false);
+            "PointWalker: RMIWalk hook failed; walking to points is disabled.", enable: false);
     }
 
     private void WalkDetour(void* self, float* sumLeft, float* sumForward, float* sumTurnLeft,

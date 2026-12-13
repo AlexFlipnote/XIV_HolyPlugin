@@ -2,7 +2,6 @@ using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
-using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Plugin.Services;
 using GameFramework = FFXIVClientStructs.FFXIV.Client.System.Framework.Framework;
 
@@ -66,7 +65,7 @@ public sealed class FpsLimiterHandler : IDisposable
         {
             var inactive = gameFw->WindowInactive;
             // The object table hands out a wrapper per lookup; only pay for it when the AFK cap needs it
-            var afk      = config.FpsLimitAfkEnabled && objectTable[0] is IPlayerCharacter pc && Player.IsAfk(pc);
+            var afk      = config.FpsLimitAfkEnabled && objectTable.LocalPlayer is { } pc && Player.IsAfk(pc);
 
             if (inactive && config.FpsLimitBackgroundEnabled)
                 target = Math.Clamp(config.FpsLimitBackgroundTarget, MinBackgroundFps, MaxBackgroundFps);

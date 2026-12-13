@@ -45,7 +45,7 @@ public sealed unsafe class DrawSheatheHandler : IDisposable
 
         hook = Hooks.TryCreate<SetUnsheathedDelegate>(
             (nint)WeaponState.MemberFunctionPointers.SetUnsheathed, OnSetUnsheathed, gameInterop, log,
-            "[HF] DrawSheathe: failed to hook SetUnsheathed, feature disabled.");
+            "DrawSheathe: failed to hook SetUnsheathed, feature disabled.");
 
         framework.Update += OnFrameworkUpdate;
     }

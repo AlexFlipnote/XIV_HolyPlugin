@@ -1,6 +1,5 @@
 using System;
 using System.Threading;
-using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.UI;
 
@@ -72,19 +71,19 @@ public sealed class AntiAfkHandler : IDisposable
                     if (m == null) return;
                     maxTimer = Math.Max(m->AfkTimer, Math.Max(m->ContentInputTimer, m->InputTimer));
                     if (config.AntiAfkRespectManualAfk)
-                        manualAfk = objectTable[0] is IPlayerCharacter pc && Player.IsAfk(pc);
+                        manualAfk = objectTable.LocalPlayer is { } pc && Player.IsAfk(pc);
                 }).GetAwaiter().GetResult();
 
                 if (manualAfk)
                 {
-                    log.Debug("[HF] AntiAfk paused: player manually AFK");
+                    log.Debug("AntiAfk paused: player manually AFK");
                     token.WaitHandle.WaitOne(5000);
                     continue;
                 }
 
                 if (maxTimer > effectiveLimit)
                 {
-                    log.Debug($"[HF] AntiAfk: keypress at {maxTimer:F1}s (Limit: {effectiveLimit:F1}s)");
+                    log.Debug("AntiAfk: keypress at {Timer:F1}s (limit {Limit:F1}s)", maxTimer, effectiveLimit);
                     NativeMethods.SendMessage(windowHandle, NativeMethods.WM_KEYDOWN, LControl, 0);
                     Thread.Sleep(50);
                     NativeMethods.SendMessage(windowHandle, NativeMethods.WM_KEYUP, LControl, 0);
@@ -96,7 +95,7 @@ public sealed class AntiAfkHandler : IDisposable
                     float timeUntilLimit = effectiveLimit - maxTimer;
                     int sleepMs = (int)Math.Clamp(timeUntilLimit * 500, 1000, 10000);
 
-                    log.Verbose($"[HF] AntiAfk sleeping for {sleepMs}ms");
+                    log.Verbose("AntiAfk: sleeping for {Ms} ms", sleepMs);
                     token.WaitHandle.WaitOne(sleepMs);
                 }
             }
@@ -104,7 +103,7 @@ public sealed class AntiAfkHandler : IDisposable
             catch (OperationCanceledException) { return; }
             catch (Exception ex)
             {
-                log.Error(ex, "[HF] AntiAfk error");
+                log.Error(ex, "AntiAfk error");
                 try { token.WaitHandle.WaitOne(5000); } // Safety wait on error
                 catch (ObjectDisposedException) { return; }
             }

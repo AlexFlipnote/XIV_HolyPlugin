@@ -43,11 +43,11 @@ public sealed unsafe class CastBarHandler : IDisposable
 
         teleportHook = Hooks.TryCreate<TeleportDelegate>(
             (nint)Telepo.MemberFunctionPointers.Teleport, TeleportDetour, gameInterop, log,
-            "[HF] CastBar: Teleport hook failed.");
+            "CastBar: Teleport hook failed.");
 
         castBarOpenHook = Hooks.TryCreate<OpenCastBarDelegate>(
             (nint)ActionManager.MemberFunctionPointers.OpenCastBar, OpenCastBarDetour, gameInterop, log,
-            "[HF] CastBar: OpenCastBar hook failed.");
+            "CastBar: OpenCastBar hook failed.");
 
         addonLifecycle.RegisterListener(AddonEvent.PreRefresh, AddonNames.CastBar, OnCastBarPreRefresh);
         clientState.TerritoryChanged += OnTerritoryChanged;
@@ -72,7 +72,7 @@ public sealed unsafe class CastBarHandler : IDisposable
         catch (Exception ex)
         {
             _hasTeleportInfo = false;
-            log.Debug(ex, "[HF] CastBar: teleport detour failed.");
+            log.Debug(ex, "CastBar: teleport detour failed.");
         }
         return teleportHook!.Original(self, aetheryteId, subIndex);
     }
@@ -105,7 +105,7 @@ public sealed unsafe class CastBarHandler : IDisposable
             catch (InvalidOperationException ex)
             {
                 FeatureFaults.Report("CastBar", ex, disabled: false);
-                log.Warning(ex, "[HF] CastBar: StringArrayData.SetValue unresolved (ClientStructs sig broken by a patch).");
+                log.Warning(ex, "CastBar: StringArrayData.SetValue unresolved (ClientStructs sig broken by a patch).");
             }
         }
 
@@ -122,15 +122,15 @@ public sealed unsafe class CastBarHandler : IDisposable
     {
         try
         {
-            var row = dataManager.GetExcelSheet<Aetheryte>()?.GetRowOrDefault(info.AetheryteId);
+            var row = dataManager.GetExcelSheet<Aetheryte>().GetRowOrDefault(info.AetheryteId);
             if (row == null) return null;
 
             if (info.IsApartment)
-                return GameText.Addon(dataManager, 8518);
+                return GameData.AddonText(dataManager, 8518);
 
             if (info.IsSharedHouse)
             {
-                var template = GameText.Addon(dataManager, 8519) ?? "";
+                var template = GameData.AddonText(dataManager, 8519) ?? "";
                 return template
                     .Replace("%1", (info.Ward + 1).ToString())
                     .Replace("%2", (info.Plot + 1).ToString());
@@ -140,7 +140,7 @@ public sealed unsafe class CastBarHandler : IDisposable
         }
         catch (Exception ex)
         {
-            log.Debug(ex, "[HF] CastBar: failed to resolve aetheryte name.");
+            log.Debug(ex, "CastBar: failed to resolve aetheryte name.");
             return null;
         }
     }
@@ -150,7 +150,7 @@ public sealed unsafe class CastBarHandler : IDisposable
     public void Dispose()
     {
         clientState.TerritoryChanged -= OnTerritoryChanged;
-        addonLifecycle.UnregisterListener(AddonEvent.PreRefresh, AddonNames.CastBar, OnCastBarPreRefresh);
+        addonLifecycle.UnregisterListener(OnCastBarPreRefresh);
         teleportHook?.Dispose();
         castBarOpenHook?.Dispose();
     }

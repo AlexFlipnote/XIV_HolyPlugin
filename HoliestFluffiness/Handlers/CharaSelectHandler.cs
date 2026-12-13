@@ -5,7 +5,6 @@ using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
-using FFXIVClientStructs.FFXIV.Component.GUI;
 using Lumina.Excel.Sheets;
 
 namespace HoliestFluffiness.Handlers;
@@ -115,7 +114,7 @@ public sealed class CharaSelectHandler : IDisposable
             catch (Exception ex)
             {
                 // Unobserved task, so without this the auto-login retry fails silently
-                log.Warning(ex, "[HF] CharaSelect: auto-login dismiss failed.");
+                log.Warning(ex, "CharaSelect: auto-login dismiss failed.");
                 return;
             }
             onAutoLogin?.Invoke(name, world);
@@ -125,9 +124,7 @@ public sealed class CharaSelectHandler : IDisposable
     // Looked up fresh, since a pointer kept from setup may be freed if the dialogue closed meanwhile
     private unsafe void DismissDialogueUnsafe(nint expected)
     {
-        var stage = AtkStage.Instance();
-        if (stage == null) return;
-        var addon = stage->RaptureAtkUnitManager->GetAddonByName(AddonNames.Dialogue);
+        var addon = Addons.GetAddon(AddonNames.Dialogue);
         // A different Dialogue opened since setup isn't ours to click
         if (addon == null || (nint)addon != expected || !addon->IsReady) return;
 
@@ -140,9 +137,7 @@ public sealed class CharaSelectHandler : IDisposable
 
     public void Dispose()
     {
-        addonLifecycle.UnregisterListener(AddonEvent.PostSetup,   AddonNames.CharaSelectListMenu, OnCharaSelectList);
-        addonLifecycle.UnregisterListener(AddonEvent.PostRefresh, AddonNames.CharaSelectListMenu, OnCharaSelectList);
-        addonLifecycle.UnregisterListener(AddonEvent.PostSetup,   AddonNames.Dialogue,             OnDialogueSetup);
+        addonLifecycle.UnregisterListener(OnCharaSelectList, OnDialogueSetup);
         Async.CancelAndDispose(ref autoLoginCts);
     }
 }

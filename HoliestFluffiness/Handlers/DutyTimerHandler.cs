@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using System.Text;
 using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using Dalamud.Plugin.Services;
@@ -22,7 +21,7 @@ public sealed unsafe class DutyTimerHandler : IDisposable
         this.config         = config;
         this.addonLifecycle = addonLifecycle;
 
-        timeRemainingLabel = GameText.Addon(dataManager, 2780) ?? "Time remaining";
+        timeRemainingLabel = GameData.AddonText(dataManager, 2780) ?? "Time remaining";
 
         addonLifecycle.RegisterListener(AddonEvent.PostRequestedUpdate, AddonNames.ContentsFinderConfirm, OnConfirmUpdate);
         addonLifecycle.RegisterListener(AddonEvent.PostUpdate,          AddonNames.ContentsFinderReady,   OnReadyUpdate);
@@ -60,11 +59,7 @@ public sealed unsafe class DutyTimerHandler : IDisposable
 
         if (remaining > 0)
         {
-            var text = $"{timeRemainingLabel} ({remaining})";
-            Span<byte> buf = stackalloc byte[Encoding.UTF8.GetMaxByteCount(text.Length) + 1];
-            var len = Encoding.UTF8.GetBytes(text, buf);
-            buf[len] = 0;
-            node->SetText(buf[..(len + 1)]);
+            node->SetText($"{timeRemainingLabel} ({remaining})");
         }
         else
         {
@@ -95,8 +90,6 @@ public sealed unsafe class DutyTimerHandler : IDisposable
 
     public void Dispose()
     {
-        addonLifecycle.UnregisterListener(AddonEvent.PostRequestedUpdate, AddonNames.ContentsFinderConfirm, OnConfirmUpdate);
-        addonLifecycle.UnregisterListener(AddonEvent.PostUpdate,          AddonNames.ContentsFinderReady,   OnReadyUpdate);
-        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize,         AddonNames.ContentsFinderReady,   OnReadyClose);
+        addonLifecycle.UnregisterListener(OnConfirmUpdate, OnReadyUpdate, OnReadyClose);
     }
 }

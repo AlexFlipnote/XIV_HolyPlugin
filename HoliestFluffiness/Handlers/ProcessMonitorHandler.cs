@@ -195,7 +195,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
         catch (Exception ex)
         {
             ReflectionError = ex.Message;
-            log.Warning(ex, "[HF] hdebug: Dalamud internals changed, plugin stats unavailable.");
+            log.Warning(ex, "hdebug: Dalamud internals changed, plugin stats unavailable.");
         }
     }
 
@@ -215,7 +215,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
                 refl.DoStats               = true;
                 refl.FrameworkStatsEnabled = true;
             }
-            catch (Exception ex) { log.Warning(ex, "[HF] hdebug: could not enable Dalamud stats."); }
+            catch (Exception ex) { log.Warning(ex, "hdebug: could not enable Dalamud stats."); }
         }
 
         lastDrawTs = 0;
@@ -260,7 +260,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
                 refl.ResetDrawStats(lp);
             refl.FrameworkStats()?.Clear();
         }
-        catch (Exception ex) { log.Warning(ex, "[HF] hdebug: reset failed."); }
+        catch (Exception ex) { log.Warning(ex, "hdebug: reset failed."); }
         lastPluginRefresh = 0;
     }
 
@@ -389,7 +389,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
                 }
                 rec.Plugins.Sort((a, b) => (b.Draw + b.Upd).CompareTo(a.Draw + a.Upd));
             }
-            catch (Exception ex) { log.Debug(ex, "[HF] hdebug: spike capture failed."); }
+            catch (Exception ex) { log.Debug(ex, "hdebug: spike capture failed."); }
         }
 
         Spikes.Insert(0, rec);
@@ -511,7 +511,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
         }
         catch (Exception e)
         {
-            log.Warning(e, "[HF] hdebug: plugin stat refresh failed.");
+            log.Warning(e, "hdebug: plugin stat refresh failed.");
         }
     }
 
@@ -557,7 +557,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
         }
         catch (Exception e)
         {
-            log.Warning(e, "[HF] hdebug: plugin source refresh failed.");
+            log.Warning(e, "hdebug: plugin source refresh failed.");
         }
     }
 
@@ -604,7 +604,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
         catch (Exception e)
         {
             listingReflectionFailed = true;
-            log.Warning(e, "[HF] hdebug: could not read the repo plugin listings.");
+            log.Warning(e, "hdebug: could not read the repo plugin listings.");
             return null;
         }
     }
@@ -646,7 +646,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
         catch (Exception e)
         {
             repoReflectionFailed = true;
-            log.Warning(e, "[HF] hdebug: could not read the third-party repo list.");
+            log.Warning(e, "hdebug: could not read the third-party repo list.");
             return null;
         }
     }
@@ -684,15 +684,15 @@ internal sealed class ProcessMonitorHandler : IDisposable
     private async Task SampleLoop(CancellationToken token)
     {
         var state = new SamplerState();
-        try { state.Gpu  = new GpuCounters(); } catch (Exception ex) { log.Debug(ex, "[HF] hdebug: GPU counters unavailable."); }
-        try { state.Vram = new VramReader(); }  catch (Exception ex) { log.Debug(ex, "[HF] hdebug: DXGI unavailable."); }
+        try { state.Gpu  = new GpuCounters(); } catch (Exception ex) { log.Debug(ex, "hdebug: GPU counters unavailable."); }
+        try { state.Vram = new VramReader(); }  catch (Exception ex) { log.Debug(ex, "hdebug: DXGI unavailable."); }
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
         try
         {
             do
             {
                 try { SampleOnce(state); }
-                catch (Exception ex) { log.Debug(ex, "[HF] hdebug: sample failed."); }
+                catch (Exception ex) { log.Debug(ex, "hdebug: sample failed."); }
             }
             while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false));
         }
@@ -853,7 +853,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
         if (s.ModuleTick++ % 10 == 0)
         {
             try { s.ModuleBase = s.Scanner.Scan(); }
-            catch (Exception ex) { log.Debug(ex, "[HF] hdebug: module scan failed."); }
+            catch (Exception ex) { log.Debug(ex, "hdebug: module scan failed."); }
         }
         var cpuByMod = new Dictionary<string, (double Cpu, int Count)>(StringComparer.OrdinalIgnoreCase);
         foreach (var t in threads)
@@ -876,7 +876,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
 
         NetSnapshot? net = null;
         try { net = s.Net.Sample(pid, s.HasPrev ? elapsed.TotalSeconds : 0); }
-        catch (Exception ex) { log.Debug(ex, "[HF] hdebug: network sample failed."); }
+        catch (Exception ex) { log.Debug(ex, "hdebug: network sample failed."); }
 
         // Hooks + textures per plugin; both collections are thread-safe on Dalamud's side
         if (refl != null) SampleExtras(m, s);
@@ -970,7 +970,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
             }
             dalamudTex = new() { [""] = (dalCount, dalBytes) };
         }
-        catch (Exception ex) { log.Debug(ex, "[HF] hdebug: extras sample failed."); }
+        catch (Exception ex) { log.Debug(ex, "hdebug: extras sample failed."); }
     }
 
     private static string ResolveStartModule(nint hThread, SamplerState s)

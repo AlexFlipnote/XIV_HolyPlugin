@@ -10,7 +10,6 @@ using System.Threading.Tasks;
 using Dalamud.Game.Gui.Dtr;
 using Dalamud.Plugin.Services;
 using Dalamud.Utility;
-using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using GameFramework = FFXIVClientStructs.FFXIV.Client.System.Framework.Framework;
@@ -160,7 +159,7 @@ public sealed class ServerInfoHandler : IDisposable
 
     private void UpdateDcAddress()
     {
-        var player = objectTable[0] as IPlayerCharacter;
+        var player = objectTable.LocalPlayer;
         var dcId   = player?.CurrentWorld.ValueNullable is { } cw ? DataCenters.IdFor(cw) : (uint?)null;
         if (dcId == null || dcId == lastDcId) return;
         lastDcId = (uint)dcId;
@@ -286,9 +285,7 @@ public sealed class ServerInfoHandler : IDisposable
         var mouse = ImGui.GetIO().MousePos;
         if (mouse.X < min.X || mouse.X > max.X || mouse.Y < min.Y || mouse.Y > max.Y) return;
 
-        var stage = AtkStage.Instance();
-        if (stage == null) return;
-        var addon = stage->RaptureAtkUnitManager->GetAddonByName(AddonNames.Dtr);
+        var addon = Addons.GetAddon(AddonNames.Dtr);
         if (addon == null || !addon->IsVisible) return;
 
         // The entry's text node is the one sitting at the left edge of its bounds
@@ -307,7 +304,7 @@ public sealed class ServerInfoHandler : IDisposable
         var len   = Math.Min(bytes.Length, TooltipBufferSize - 1);
         Marshal.Copy(bytes, 0, tooltipBuffer, len);
         Marshal.WriteByte(tooltipBuffer + len, 0);
-        stage->TooltipManager.ShowTooltip(addon->Id, target, (byte*)tooltipBuffer);
+        AtkStage.Instance()->TooltipManager.ShowTooltip(addon->Id, target, (byte*)tooltipBuffer);
     }
 
     // Called only from the background PingLoop thread
@@ -347,7 +344,7 @@ public sealed class ServerInfoHandler : IDisposable
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    log.Warning(ex, "[HF] Ping failed.");
+                    log.Warning(ex, "Ping failed.");
                     RecordPing(null);
                 }
             }
@@ -372,7 +369,7 @@ public sealed class ServerInfoHandler : IDisposable
             if (!tcpDetectDidError)
             {
                 tcpDetectDidError = true;
-                log.Warning(ex, "[HF] Reading TCP table for server address failed, falling back to DC address.");
+                log.Warning(ex, "Reading TCP table for server address failed, falling back to DC address.");
             }
         }
 

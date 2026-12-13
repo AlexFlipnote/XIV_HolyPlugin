@@ -158,7 +158,7 @@ public sealed class CharacterFolderHandler : IDisposable
         }
         catch (Exception ex)
         {
-            log.Debug(ex, "[HF] Character folder: listing {Path} failed.", path);
+            log.Debug(ex, "Character folder: listing {Path} failed.", path);
         }
 
         detailsCache   = new FolderDetails(count, size, last);
@@ -175,7 +175,7 @@ public sealed class CharacterFolderHandler : IDisposable
         }
         catch (Exception ex)
         {
-            log.Warning(ex, "[HF] Character folder: could not open {Path}.", path);
+            log.Warning(ex, "Character folder: could not open {Path}.", path);
         }
     }
 
@@ -205,7 +205,7 @@ public sealed class CharacterFolderHandler : IDisposable
                     }
                     catch (Exception ex)
                     {
-                        log.Warning(ex, "[HF] Character folder: import into {Target} failed.", target.Key);
+                        log.Warning(ex, "Character folder: import into {Target} failed.", target.Key);
                         failed.Add(target.Name);
                     }
                 }
@@ -250,7 +250,7 @@ public sealed class CharacterFolderHandler : IDisposable
                 Directory.Delete(old, true);
         }
 
-        log.Information("[HF] Character folder: imported {Files} from {Source} into {Target}.",
+        log.Information("Character folder: imported {Files} from {Source} into {Target}.",
             string.Join(", ", files), source.Key, target.Key);
     }
 

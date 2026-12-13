@@ -5,7 +5,6 @@ using Dalamud.Game.Addon.Events.EventDataTypes;
 using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using Dalamud.Game.Chat;
-using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
@@ -80,7 +79,7 @@ public sealed class HousingLotteryHandler : IDisposable
         _resultYesHandle = addonEventManager.AddEvent(
             (nint)addon, (nint)addon->YesButton->OwnerNode,
             AddonEventType.ButtonClick, OnResultYesClicked);
-        log.Debug("[HousingLottery] Result dialog detected, hooked Yes button.");
+        log.Debug("HousingLottery: Result dialog detected, hooked Yes button.");
     }
 
     private void OnAddonFinalize(AddonEvent type, AddonArgs args)
@@ -108,7 +107,7 @@ public sealed class HousingLotteryHandler : IDisposable
         if (bids.Count > 0)
         {
             Notify("Lottery bid removed.");
-            log.Debug("[HousingLottery] Removed bid(s) for {Key} via result dialog Yes.", charKey);
+            log.Debug("HousingLottery: Removed bid(s) for {Key} via result dialog Yes.", charKey);
         }
     }
 
@@ -120,7 +119,7 @@ public sealed class HousingLotteryHandler : IDisposable
         var text = Addons.ReadAtkString(&addon->AtkValues[0]);
         _pendingBidType = text.Contains("free company", StringComparison.OrdinalIgnoreCase)
             ? BidType.FC : BidType.Private;
-        log.Debug("[HousingLottery] Bid confirmation: type={T}", _pendingBidType);
+        log.Debug("HousingLottery: Bid confirmation: type={T}", _pendingBidType);
     }
 
     private void OnAddon(AddonEvent type, AddonArgs args)
@@ -143,7 +142,7 @@ public sealed class HousingLotteryHandler : IDisposable
             _lastBidNum   = bidNum;
             _lastStatus   = status;
 
-            log.Debug("[HousingLottery] status={S} location={L} bidNum={N} type={T}", status, location, bidNum, bidType);
+            log.Debug("HousingLottery: status={S} location={L} bidNum={N} type={T}", status, location, bidNum, bidType);
             ProcessEntry(status, location, bidNum, bidType);
         }
     }
@@ -175,7 +174,7 @@ public sealed class HousingLotteryHandler : IDisposable
             {
                 characterDb.DeleteBid(match.Id);
                 Notify($"Lottery bid removed ({district} W{ward} P{plot}).");
-                log.Debug("[HousingLottery] Removed concluded bid for {Key}", charKey);
+                log.Debug("HousingLottery: Removed concluded bid for {Key}", charKey);
             }
             return;
         }
@@ -198,7 +197,7 @@ public sealed class HousingLotteryHandler : IDisposable
             BidDate      = DateTime.UtcNow,
         });
         Notify($"Lottery bid tracked: {district} W{ward} P{plot} #{bidNum}.");
-        log.Debug("[HousingLottery] Added bid for {Key}: {D} W{W} P{P} #{N}", charKey, district, ward, plot, bidNum);
+        log.Debug("HousingLottery: Added bid for {Key}: {D} W{W} P{P} #{N}", charKey, district, ward, plot, bidNum);
     }
 
     // The local character's key, or false while the home world can't be resolved yet: bids are
@@ -206,7 +205,7 @@ public sealed class HousingLotteryHandler : IDisposable
     private bool TryGetCharKey(out string charKey)
     {
         charKey = "";
-        if (objectTable[0] is not IPlayerCharacter player || string.IsNullOrEmpty(Player.WorldName(player))) return false;
+        if (objectTable.LocalPlayer is not { } player || string.IsNullOrEmpty(Player.WorldName(player))) return false;
         charKey = Player.CharacterKey(player);
         return true;
     }
@@ -245,7 +244,7 @@ public sealed class HousingLotteryHandler : IDisposable
                     BidDate      = DateTime.UtcNow,
                 });
                 Notify($"Lottery bid tracked: {district} W{ward} P{plot} #{bidNum}.");
-                log.Debug("[HousingLottery] Captured from submission message: {D} W{W} P{P} #{N}", district, ward, plot, bidNum);
+                log.Debug("HousingLottery: Captured from submission message: {D} W{W} P{P} #{N}", district, ward, plot, bidNum);
             }
             return;
         }
@@ -261,19 +260,14 @@ public sealed class HousingLotteryHandler : IDisposable
             characterDb.DeleteBid(bid.Id);
 
         Notify("Lottery concluded, bid(s) removed.");
-        log.Debug("[HousingLottery] Removed {Count} bid(s) for {Key} on lottery conclusion message.", bids.Count, charKey);
+        log.Debug("HousingLottery: Removed {Count} bid(s) for {Key} on lottery conclusion message.", bids.Count, charKey);
     }
 
     private static void Notify(string msg) => Toasts.Show("Lottery tracker", msg);
 
     public void Dispose()
     {
-        addonLifecycle.UnregisterListener(AddonEvent.PostSetup,   AddonNames.ContentsInfoDetail, OnAddon);
-        addonLifecycle.UnregisterListener(AddonEvent.PostRefresh, AddonNames.ContentsInfoDetail, OnAddon);
-        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize, AddonNames.ContentsInfoDetail, OnAddonFinalize);
-        addonLifecycle.UnregisterListener(AddonEvent.PostSetup,   AddonNames.SelectYesNoTextScroll, OnBidConfirmSetup);
-        addonLifecycle.UnregisterListener(AddonEvent.PostSetup,   AddonNames.SelectYesno, OnResultYesnoSetup);
-        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize, AddonNames.SelectYesno, OnResultYesnoFinalize);
+        addonLifecycle.UnregisterListener(OnAddon, OnAddonFinalize, OnBidConfirmSetup, OnResultYesnoSetup, OnResultYesnoFinalize);
         if (_resultYesHandle != null) { addonEventManager.RemoveEvent(_resultYesHandle); _resultYesHandle = null; }
         chatGui.ChatMessage -= OnChatMessage;
     }

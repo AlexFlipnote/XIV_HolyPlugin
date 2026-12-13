@@ -22,7 +22,6 @@ using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using HoliestFluffiness.Handlers;
-using Dalamud.Game.ClientState.Objects.SubKinds;
 using HoliestFluffiness.Windows;
 using System.Reflection;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
@@ -283,7 +282,7 @@ public sealed class Plugin : IDalamudPlugin
         titleFont              = PluginInterface.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.Axis, 32f));
         readyCheckHandler.ReadyCheckEnded += foodCheckHandler.Invalidate;
         foodCheckHandler.CountdownStarted += OnCountdownStartedFlash;
-        nearbyWindow           = new NearbyWindow(configuration, nearbyHandler, ObjectTable, TargetManager, Condition, CommandManager, GameGui, ClientState);
+        nearbyWindow           = new NearbyWindow(configuration, nearbyHandler, ObjectTable, TargetManager, Condition, GameGui, ClientState);
         nearbyHandler.ShouldRun    = () => !ClientState.IsPvP && (nearbyWindow.IsOpen || configuration.NearbyDtrEnabled);
         nearbyHandler.DetailWanted = () => nearbyWindow.IsOpen;
         fateListWindow         = new FateListWindow(FateTable, TextureProvider);
@@ -422,7 +421,7 @@ public sealed class Plugin : IDalamudPlugin
             readyCheckHook = Hooks.TryCreate<InitiateReadyCheckDelegate>(
                 (nint)AgentReadyCheck.MemberFunctionPointers.InitiateReadyCheck,
                 OnReadyCheckInitiated, GameInterop, Log,
-                "[HF] ReadyCheck: InitiateReadyCheck hook failed, ready-check overlay disabled.");
+                "ReadyCheck: InitiateReadyCheck hook failed, ready-check overlay disabled.");
         }
 
         Condition.ConditionChange += OnConditionChange;
@@ -661,7 +660,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private void CycleCharacter(int direction, string args = "")
     {
-        if (ObjectTable[0] is not IPlayerCharacter player) { ChatGui.PrintError("[HF] Not logged in."); return; }
+        if (ObjectTable.LocalPlayer is not { } player) { ChatGui.PrintError("[HF] Not logged in."); return; }
 
         var world = Player.WorldName(player);
         if (string.IsNullOrEmpty(world)) { ChatGui.PrintError("[HF] Could not determine home world."); return; }
@@ -688,15 +687,13 @@ public sealed class Plugin : IDalamudPlugin
     {
         var args = $"{rec.World}, {bid.District}, ward {bid.Ward}, plot {bid.Plot}";
 
-        var currentKey = ObjectTable[0] is IPlayerCharacter player
-            ? Player.CharacterKey(player)
-            : null;
+        var currentKey = Player.CurrentKey(ObjectTable);
 
         if (currentKey == rec.Key)
         {
             if (IsAlreadyInBidLocation(bid))
             {
-                Log.Debug("[GoToBid] Already in {D} W{W}, skipping teleport.", bid.District, bid.Ward);
+                Log.Debug("GoToBid: Already in {D} W{W}, skipping teleport.", bid.District, bid.Ward);
                 return;
             }
             InvokeLifestreamTeleport(args);
@@ -712,9 +709,7 @@ public sealed class Plugin : IDalamudPlugin
     // Lifestream parses the destination and retries plot addresses with the current world prepended
     private void GoToDestination(CharacterRecord rec, string destination)
     {
-        var currentKey = ObjectTable[0] is IPlayerCharacter player
-            ? Player.CharacterKey(player)
-            : null;
+        var currentKey = Player.CurrentKey(ObjectTable);
 
         if (currentKey == rec.Key)
         {
@@ -858,7 +853,7 @@ public sealed class Plugin : IDalamudPlugin
         _loginZone         = null;
         loginZoneUntilMs   = Environment.TickCount64 + 60_000;
         switchingCharacter = false;
-        if (ObjectTable[0] is IPlayerCharacter player)
+        if (ObjectTable.LocalPlayer is { } player)
         {
             lastKnownName  = player.Name.TextValue;
             lastKnownWorld = Player.WorldName(player);
@@ -917,7 +912,7 @@ public sealed class Plugin : IDalamudPlugin
 
                 var zone = _loginZone;
                 if (bid != null && zone != null && HousingDistricts.Normalize(zone.District) == HousingDistricts.Normalize(bid.District) && zone.Ward == bid.Ward)
-                    Log.Debug("[GoToBid] Already in {D} W{W} after login, skipping teleport.", bid.District, bid.Ward);
+                    Log.Debug("GoToBid: Already in {D} W{W} after login, skipping teleport.", bid.District, bid.Ward);
                 else
                     await Framework.RunOnFrameworkThread(() => InvokeLifestreamTeleport(tp));
             }
@@ -982,7 +977,7 @@ public sealed class Plugin : IDalamudPlugin
             readyCheckHandler.OnBegin();
             foodCheckHandler.OnReadyCheck();
         }
-        catch (Exception ex) { Log.Error(ex, "[HF] Ready check handler failed."); }
+        catch (Exception ex) { Log.Error(ex, "Ready check handler failed."); }
     }
 
     private void ApplyClientTitle()
@@ -994,7 +989,7 @@ public sealed class Plugin : IDalamudPlugin
     private void UpdateClientTitle()
     {
         if (!configuration.ClientAppendNameOnLogin) { ApplyClientTitle(); return; }
-        if (ObjectTable[0] is not IPlayerCharacter player) { ApplyClientTitle(); return; }
+        if (ObjectTable.LocalPlayer is not { } player) { ApplyClientTitle(); return; }
         var world  = player.CurrentWorld.ValueNullable?.Name.ExtractText() ?? "";
         var prefix = configuration.ClientTitlePrefix.Trim();
         SetWindowText(windowHandle, string.IsNullOrEmpty(prefix)
@@ -1013,7 +1008,7 @@ public sealed class Plugin : IDalamudPlugin
         if (now - lastTitleCheck < 1000) return;
         lastTitleCheck = now;
 
-        var player  = ObjectTable[0] as IPlayerCharacter;
+        var player  = ObjectTable.LocalPlayer;
         var rowId   = player?.CurrentWorld.RowId ?? 0;
         var worldId = rowId != 0 ? (uint?)rowId : null;
         if (worldId == lastTitleWorldId) return;
@@ -1028,8 +1023,7 @@ public sealed class Plugin : IDalamudPlugin
         SetWindowText(windowHandle, originalTitle);
         ClientState.Login  -= OnLogin;
         ClientState.Logout -= OnLogout;
-        AddonLifecycle.UnregisterListener(AddonEvent.PostSetup, AddonNames.TitleMenu,           OnCharaSelectForPicker);
-        AddonLifecycle.UnregisterListener(AddonEvent.PostSetup, AddonNames.CharaSelectListMenu, OnCharaSelectListOpened);
+        AddonLifecycle.UnregisterListener(OnCharaSelectForPicker, OnCharaSelectListOpened);
         ChatGui.ChatMessage -= OnChatMessageFlash;
         ChatGui.ChatMessage -= OnChatMessageZone;
         ChatGui.LogMessage -= OnLogMessageFlash;

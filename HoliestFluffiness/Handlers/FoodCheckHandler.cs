@@ -7,7 +7,6 @@ using Dalamud.Game.ClientState.Statuses;
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Hooking;
 using Dalamud.Plugin.Services;
-using Lumina.Excel.Sheets;
 
 namespace HoliestFluffiness.Handlers;
 
@@ -61,7 +60,7 @@ public class FoodCheckHandler : IDisposable
 
         countdownHook = Hooks.TryCreateFromSignature<CountdownTimerDelegate>(
             Sigs.CountdownTimer, OnCountdownTimer, gameInterop, log,
-            "[HF] FoodCheck: countdown hook failed, countdown trigger will not work.");
+            "FoodCheck: countdown hook failed, countdown trigger will not work.");
     }
 
     public void Dispose()
@@ -125,7 +124,7 @@ public class FoodCheckHandler : IDisposable
                 Invalidate();
             }
         }
-        catch (Exception ex) { log.Debug($"FoodCheck OnFrameworkUpdate: {ex}"); }
+        catch (Exception ex) { log.Debug(ex, "FoodCheck: framework update failed"); }
     }
 
     private void RunCheck(bool ignoreDutyFilter, int clearDelayMs = 30_000)
@@ -178,7 +177,7 @@ public class FoodCheckHandler : IDisposable
         }
 
         // Solo or all party lookups empty, check local player directly
-        if (result.Count == 0 && objectTable[0] is IPlayerCharacter local)
+        if (result.Count == 0 && objectTable.LocalPlayer is { } local)
             result.Add(new FoodCheckEntry(local.Name.TextValue, local.EntityId, 0, ReadWellFed(local.StatusList)));
 
         return result;
@@ -196,15 +195,13 @@ public class FoodCheckHandler : IDisposable
     {
         if (config.FoodCheckScopeAny) return true;
 
-        var territory = dataManager.GetExcelSheet<TerritoryType>()?.GetRow(clientState.TerritoryType);
-        var cfc       = territory?.ContentFinderCondition.ValueNullable;
-        if (cfc == null || cfc.Value.RowId == 0) return false;
+        if (GameData.DutyFor(dataManager, clientState.TerritoryType) is not { } cfc) return false;
 
-        if (config.FoodCheckScopeHighEnd && cfc.Value.HighEndDuty) return true;
+        if (config.FoodCheckScopeHighEnd && cfc.HighEndDuty) return true;
 
         // ContentType 5 (Raids) and 4 (Trials) include normal tiers too, so Savage and Extreme are
         // matched by name; that also covers old content whose HighEndDuty flag was cleared.
-        var name = cfc.Value.Name.ExtractText();
+        var name = cfc.Name.ExtractText();
         if (config.FoodCheckScopeSavage && name.EndsWith("(Savage)")) return true;
         // Extremes use either an "(Extreme)" suffix or an older "the Minstrel's Ballad:" prefix
         if (config.FoodCheckScopeExtreme

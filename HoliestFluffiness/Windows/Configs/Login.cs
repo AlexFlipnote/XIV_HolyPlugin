@@ -3,7 +3,6 @@ using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Game.ClientState.Objects.SubKinds;
 
 namespace HoliestFluffiness.Windows;
 
@@ -292,7 +291,7 @@ public partial class ConfigWindow
         }
 
         SectionRow();
-        var player = objectTable[0] as IPlayerCharacter;
+        var player = objectTable.LocalPlayer;
         ImGui.BeginDisabled(player == null);
         PushButton();
         if (ImGui.Button("+ Add current character"))

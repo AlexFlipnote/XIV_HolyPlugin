@@ -4,7 +4,6 @@ using System.Linq;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.DutyState;
 using Dalamud.Plugin.Services;
-using Lumina.Excel.Sheets;
 
 namespace HoliestFluffiness.Handlers;
 
@@ -52,15 +51,7 @@ public class NotesHandler : IDisposable
     public bool IsInDuty =>
         Conditions.IsBoundByDuty(condition);
 
-    public int? CurrentDutyId
-    {
-        get
-        {
-            var territory = dataManager.GetExcelSheet<TerritoryType>()?.GetRow(clientState.TerritoryType);
-            var cfc       = territory?.ContentFinderCondition.ValueNullable;
-            return cfc is { RowId: > 0 } ? (int)cfc.Value.RowId : null;
-        }
-    }
+    public int? CurrentDutyId => GameData.DutyFor(dataManager, clientState.TerritoryType) is { } duty ? (int)duty.RowId : null;
 
     public string? CurrentCharacterKey => Player.CurrentKey(objectTable);
 

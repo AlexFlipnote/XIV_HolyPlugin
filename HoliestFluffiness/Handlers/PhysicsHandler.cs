@@ -27,7 +27,7 @@ public sealed unsafe class PhysicsHandler : IDisposable
         // ClientStructs resolves BoneSimulator::Update, so no sig of our own
         hook = Hooks.TryCreate<BoneSimulatorUpdateDelegate>(
             (nint)BoneSimulator.MemberFunctionPointers.Update, Detour, gameInterop, log,
-            "[HF] Physics: hook init failed.", enable: false);
+            "Physics: hook init failed.", enable: false);
         if (hook == null) return;
 
         Recalculate();

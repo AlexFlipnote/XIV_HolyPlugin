@@ -51,7 +51,7 @@ public sealed unsafe class RenderingHandler : IDisposable
 
         fadeHook = Hooks.TryCreateFromSignature<FadeDrawDelegate>(
             Sigs.FadeMiddleBackDraw, FadeDetour, gameInterop, log,
-            "[HF] Rendering: skip fade sig scan failed.", enable: config.SkipFadeEnabled);
+            "Rendering: skip fade sig scan failed.", enable: config.SkipFadeEnabled);
 
         framework.Update += OnFrameworkUpdate;
     }

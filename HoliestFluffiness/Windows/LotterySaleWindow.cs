@@ -290,6 +290,6 @@ public sealed class LotterySaleWindow : Window
 
     private unsafe AtkUnitBase* GetAddon()
     {
-        return Addons.GetVisibleAddon(gameGui, AddonNames.HousingSignBoard);
+        return Addons.GetVisibleAddon(AddonNames.HousingSignBoard);
     }
 }
