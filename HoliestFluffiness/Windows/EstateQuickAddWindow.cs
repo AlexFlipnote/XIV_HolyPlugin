@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Numerics;
-using System.Text.RegularExpressions;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
 
@@ -18,9 +17,6 @@ public sealed class EstateQuickAddWindow : HfWindow
     private readonly Action<int> onEdit;
 
 
-    // "Plot 29, 4th Ward, Mist (Medium)"
-    private static readonly Regex LocationRx = new(@"Plot (\d+), (\d+)\w+ Ward, ([^(\r\n]+)", RegexOptions.Compiled);
-
     private sealed record EstatePlot(string District, int Ward, int Plot);
 
     private EstatePlot? plot;
@@ -28,9 +24,7 @@ public sealed class EstateQuickAddWindow : HfWindow
     private int savedVersion = -1;
 
     // The placard fills in over a few frames, so reparse a few times a second while it is open
-    private nint lastParsedAddon;
-    private long nextParseMs;
-    private const long ReparseMs = 250;
+    private readonly AddonPoller poller = new(250);
 
     public EstateQuickAddWindow(Configuration config, CharacterDb characterDb, IGameGui gameGui, Action<string, int, int> onAdd, Action<int> onEdit)
         : base("##HFEstateQuickAdd",
@@ -69,18 +63,14 @@ public sealed class EstateQuickAddWindow : HfWindow
     public override unsafe void PreOpenCheck()
     {
         var addon = Enabled ? Addons.GetVisibleAddon(AddonNames.HousingSignBoard) : null;
-        var now   = Environment.TickCount64;
         if (addon == null)
         {
             plot = null;
-            lastParsedAddon = 0;
+            poller.ShouldRead(null);
         }
-        else if ((nint)addon != lastParsedAddon || now >= nextParseMs)
+        else if (poller.ShouldRead(addon))
         {
-            lastParsedAddon = (nint)addon;
-            nextParseMs     = now + ReparseMs;
-
-            var parsed  = Parse(LotterySaleWindow.ReadAllText(addon));
+            var parsed  = Parse(HousingSignBoard.ReadAllText(addon));
             var version = characterDb.AddressesVersion;
             if (parsed != plot || version != savedVersion)
             {
@@ -121,12 +111,8 @@ public sealed class EstateQuickAddWindow : HfWindow
 
     private static EstatePlot? Parse(string text)
     {
-        var m = LocationRx.Match(text);
-        if (!m.Success) return null;
-
-        var district = HousingDistricts.Normalize(m.Groups[3].Value.Trim());
-        if (!HousingDistricts.TerritoryIds.ContainsKey(district)) return null;
-
-        return new EstatePlot(district, int.Parse(m.Groups[2].Value), int.Parse(m.Groups[1].Value));
+        if (HousingSignBoard.ParseLocation(text) is not { } loc) return null;
+        if (!HousingDistricts.TerritoryIds.ContainsKey(loc.District)) return null;
+        return new EstatePlot(loc.District, loc.Ward, loc.Plot);
     }
 }

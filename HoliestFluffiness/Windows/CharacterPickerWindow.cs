@@ -26,7 +26,6 @@ public class CharacterPickerWindow : HfPopupWindow
                ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse)
     {
         this.onLogin       = onLogin;
-        RespectCloseHotkey = true;
         Size               = new Vector2(430, 310);
         SizeCondition      = ImGuiCond.Appearing;
         SizeConstraints    = new WindowSizeConstraints

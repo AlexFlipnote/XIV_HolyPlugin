@@ -1,0 +1,222 @@
+using System;
+using System.Linq;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
+
+namespace HoliestFluffiness.Windows;
+
+public partial class ConfigWindow
+{
+    // ── Search results ────────────────────────────────────────────────────────
+
+    private void DrawSearchResults()
+    {
+        var query   = searchQuery.Trim();
+        var showAll = query.Length == 0;
+        var dbOn    = configuration.CharactersDbEnabled;
+
+        var addrOn  = configuration.AddressesEnabled;
+
+        if (query != cachedSearchQuery || SearchIndex.Version != cachedSearchVersion || dbOn != cachedSearchDbEnabled || addrOn != cachedSearchAddrEnabled)
+        {
+            cachedSearchQuery       = query;
+            cachedSearchVersion     = SearchIndex.Version;
+            cachedSearchDbEnabled   = dbOn;
+            cachedSearchAddrEnabled = addrOn;
+
+            // Hidden sidebar entries stay out of the results, or clicking one bounces to Database
+            var visible = SearchIndex.Entries.Where(e =>
+                !IsSectionHidden(e.Section));
+
+            var filtered = showAll ? visible : visible.Where(e => Matches(e, query));
+
+            // Kind first, so "database" leads with the section, then its groups, then its settings
+            cachedSearchMatches = filtered
+                .OrderBy(e => e.Kind)
+                .ThenBy(e => e.Section)
+                .ThenBy(e => e.Title, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+        var matches = cachedSearchMatches;
+
+
+        ImGui.Dummy(new Vector2(0, 6));
+        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
+        using (ImRaii.PushColor(ImGuiCol.Text, Theme.ColGold, Theme.UseCustom))
+        using (titleFont?.Push())
+            ImGui.TextUnformatted(showAll ? $"Everything ({matches.Count})" : $"Search results ({matches.Count})");
+        ImGui.Dummy(new Vector2(0, 4));
+
+        if (matches.Count == 0)
+        {
+            SectionRow();
+            Ui.DimmedText("Nothing matches your search.");
+            return;
+        }
+
+        foreach (var entry in matches)
+            DrawSearchResultRow(entry);
+    }
+
+    // Every term must appear somewhere in the entry, so word order does not matter ("taskbar flash"
+    // finds "Flash taskbar on..."). The section name is part of the haystack, so a bare section name
+    // lists everything under it.
+    private static bool Matches(SettingEntry entry, string query)
+    {
+        var haystack = $"{entry.Title}\n{entry.Desc}\n{entry.Keywords}\n{SearchIndex.DisplayName(entry.Section)}";
+        foreach (var term in query.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            if (!haystack.Contains(term, StringComparison.OrdinalIgnoreCase))
+                return false;
+        return true;
+    }
+
+    private void DrawSearchResultRow(SettingEntry entry)
+    {
+        SectionRow();
+        var width = ImGui.GetContentRegionAvail().X - 8f;
+        var height = entry.Desc != null ? 42f : 26f;
+
+        bool clicked;
+        var custom = Theme.UseCustom;
+        using (ImRaii.PushColor(ImGuiCol.Header, Theme.ColGoldSub, custom)
+                     .Push(ImGuiCol.HeaderHovered, Theme.ColGoldMid, custom)
+                     .Push(ImGuiCol.HeaderActive,  Theme.ColGold,    custom))
+            clicked = ImGui.Selectable($"##searchres_{entry.Section}_{entry.Key}", false,
+                ImGuiSelectableFlags.None, new Vector2(width, height));
+
+        var min   = ImGui.GetItemRectMin();
+        var max   = ImGui.GetItemRectMax();
+        var textX = min.X + 6f;
+
+        ImGui.SetCursorScreenPos(new Vector2(textX, min.Y + 4f));
+        Ui.GoldText(entry.Title);
+        ImGui.SameLine();
+        Ui.DimmedText(entry.Kind switch
+        {
+            SearchEntryKind.Section    => "[ Section ]",
+            SearchEntryKind.Subsection => $"[ {SearchIndex.DisplayName(entry.Section)} / group ]",
+            _                          => $"[ {SearchIndex.DisplayName(entry.Section)} ]",
+        });
+
+        if (entry.Desc != null)
+        {
+            ImGui.SetCursorScreenPos(new Vector2(textX, min.Y + 21f));
+            Ui.DimmedTextWrapped(entry.Desc);
+        }
+
+        // The SetCursorScreenPos calls above leave the cursor mid-row, so later rows would overlap
+        ImGui.SetCursorScreenPos(new Vector2(min.X, max.Y));
+
+        ImGui.Dummy(new Vector2(0, 2));
+
+        if (clicked)
+            JumpTo(entry.Section, entry.Kind == SearchEntryKind.Section ? null : entry.Key);
+    }
+
+    // ── Search anchoring ──────────────────────────────────────────────────────
+    // Every searchable control calls Anchor(key, title, desc) after drawing itself: it registers into
+    // SearchIndex and, after a result click, scrolls to the key and flashes a highlight rect.
+
+    private static string? ExtractKey(string label)
+    {
+        var idx = label.IndexOf("##", StringComparison.Ordinal);
+        return idx >= 0 ? label[(idx + 2)..] : null;
+    }
+
+    // Null when the label has no visible text before "##", so it is not a standalone result
+    private static string? ExtractTitle(string label)
+    {
+        var idx = label.IndexOf("##", StringComparison.Ordinal);
+        var title = idx >= 0 ? label[..idx] : label;
+        return title.Length > 0 ? title : null;
+    }
+
+    private void Anchor(string? key, string? title = null, string? desc = null,
+        SearchEntryKind kind = SearchEntryKind.Setting)
+    {
+        if (key == null) return;
+
+        if (title != null)
+            SearchIndex.Register(currentDrawSection, key, title, desc, kind);
+
+        var min = ImGui.GetItemRectMin();
+        var max = ImGui.GetItemRectMax();
+
+        if (pendingJumpKey == key)
+        {
+            // SetScrollHereY no-ops until the scroll range settles, which takes a frame or two
+            ImGui.SetScrollHereY(0.3f);
+            if (--pendingJumpFramesLeft <= 0)
+                pendingJumpKey = null;
+        }
+
+        if (flashKey != key) return;
+
+        var remaining = flashEndTime - ImGui.GetTime();
+        if (remaining <= 0)
+        {
+            flashKey = null;
+            return;
+        }
+
+        var alpha = (float)Math.Clamp(remaining / FlashSeconds, 0, 1);
+        OverlayDraw.DrawHighlightRect(ImGui.GetWindowDrawList(), min - new Vector2(4, 4), max + new Vector2(4, 4),
+            4f, Theme.ColGold with { W = alpha }, pulse: false);
+    }
+
+    private void ConfigSliderInt(string label, int current, int min, int max, Action<int> setter,
+        float width = 220, string? hint = null, Action? onChange = null, bool padding = true, string? desc = null)
+    {
+        if (padding) SectionRow();
+        ImGui.BeginGroup();
+        ImGui.SetNextItemWidth(width);
+        using (InputStyle())
+        {
+            if (ImGui.SliderInt(label, ref current, min, max))
+            {
+                setter(current);
+                onChange?.Invoke();
+            }
+            if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
+        }
+        if (hint != null) { ImGui.SameLine(); Ui.DimmedText(hint); }
+        ImGui.EndGroup();
+        Anchor(ExtractKey(label), ExtractTitle(label), desc);
+    }
+
+    private void ConfigSliderFloat(string label, float current, float min, float max, Action<float> setter,
+        float width = 220, string? format = null, string? hint = null, string? desc = null)
+    {
+        SectionRow();
+        ImGui.BeginGroup();
+        ImGui.SetNextItemWidth(width);
+        using (InputStyle())
+        {
+            bool changed = format != null
+                ? ImGui.SliderFloat(label, ref current, min, max, format)
+                : ImGui.SliderFloat(label, ref current, min, max);
+            if (changed) setter(current);
+            if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
+        }
+        if (hint != null) { ImGui.SameLine(); Ui.DimmedText(hint); }
+        ImGui.EndGroup();
+        Anchor(ExtractKey(label), ExtractTitle(label), desc);
+    }
+
+    private void SubsectionLabel(string label, string? desc = null)
+    {
+        ImGui.Dummy(new Vector2(0, 8));
+        SectionRow();
+        ImGui.BeginGroup();
+        Ui.GoldText(label);
+        if (desc != null)
+        {
+            Ui.DimmedTextWrapped(desc);
+        }
+        ImGui.EndGroup();
+        // Keyed off their own text, so no call site has to invent an anchor id
+        Anchor(SearchIndex.SubsectionKeyPrefix + label, label, desc, SearchEntryKind.Subsection);
+        ImGui.Dummy(new Vector2(0, 1));
+    }
+}

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using System.Text.RegularExpressions;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Plugin.Services;
@@ -25,12 +24,7 @@ public sealed class WardInfoWindow : HfWindow
 
     private const float WindowWidth = 430f;
 
-    private string search = "";
-    private bool useRegex;
-    private Regex? cachedSearchRegex;
-    private string cachedSearchPattern = string.Empty;
-    private bool cachedSearchUseRegex;
-    private bool cachedSearchRegexValid = true;
+    private readonly SearchBox search = new("wardinfosearch");
     private bool hideOwned;
     private bool showUnrestricted = true, showFcOnly = true, showPrivateOnly = true;
     private bool showMainPlots = true, showSubdivisionPlots = true;
@@ -102,11 +96,7 @@ public sealed class WardInfoWindow : HfWindow
 
         if (docked)
         {
-            var win = &addon->WindowNode->AtkResNode;
-            var topLeft = Addons.GetNodePosition(win);
-            var pos = new Vector2(topLeft.X + win->Width * addon->Scale, topLeft.Y);
-            ImGui.SetNextWindowPos(pos, ImGuiCond.Always);
-            ImGui.SetNextWindowSize(new Vector2(WindowWidth, win->Height * addon->Scale), ImGuiCond.Always);
+            Addons.DockNextWindowRightOf(addon, WindowWidth);
         }
         else
         {
@@ -221,10 +211,7 @@ public sealed class WardInfoWindow : HfWindow
                 if (r.Size == 0 && !showSmall) return false;
                 if (r.Size == 1 && !showMedium) return false;
                 if (r.Size == 2 && !showLarge) return false;
-                if (string.IsNullOrWhiteSpace(search)) return true;
-                return useRegex
-                    ? cachedSearchRegex != null && SafeIsMatch(cachedSearchRegex, r.Entry.EstateOwnerName)
-                    : r.Entry.EstateOwnerName.Contains(search, StringComparison.OrdinalIgnoreCase);
+                return search.Matches(r.Entry.EstateOwnerName);
             }
 
             // Same table id in both views so ImGui's persisted column visibility, order and width carry over.
@@ -308,72 +295,8 @@ public sealed class WardInfoWindow : HfWindow
         return count > 0 ? $"{label} - {count} captured" : label;
     }
 
-    // Regex toggle glued to the left of the search box, matching NearbyWindow's search row.
-    private void DrawSearchRow()
-    {
-        const string regexLabel = ".*";
-        const float  regexGap   = 4f; // tighter than the default item spacing, so the toggle reads as glued to the search box
-
-        UpdateSearchRegex();
-
-        using (useRegex ? Styles.GoldButton() : Styles.GreyButton())
-        using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 4f))
-        {
-            if (ImGui.Button(regexLabel))
-                useRegex = !useRegex;
-        }
-        if (ImGui.IsItemHovered())
-            Ui.Tooltip(useRegex ? "Regex search (click to disable)" : "Plain text search (click to enable regex)");
-
-        ImGui.SameLine(0f, regexGap);
-        using (Styles.SearchInput().Push(ImGuiCol.Border, Theme.ColRed, !cachedSearchRegexValid))
-        {
-            ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
-            ImGui.InputTextWithHint("##wardinfosearch", "Search owner/FC...", ref search, 64);
-        }
-        if (!cachedSearchRegexValid && ImGui.IsItemHovered()) Ui.Tooltip("Invalid regex pattern");
-    }
-
-    // Recompiled only when the pattern or the regex toggle actually changes, not every frame.
-    private void UpdateSearchRegex()
-    {
-        if (cachedSearchPattern == search && cachedSearchUseRegex == useRegex) return;
-        cachedSearchPattern  = search;
-        cachedSearchUseRegex = useRegex;
-
-        if (!useRegex || string.IsNullOrWhiteSpace(search))
-        {
-            cachedSearchRegex      = null;
-            cachedSearchRegexValid = true;
-            return;
-        }
-
-        try
-        {
-            cachedSearchRegex      = new Regex(search, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
-            cachedSearchRegexValid = true;
-        }
-        catch (ArgumentException)
-        {
-            cachedSearchRegex      = null;
-            cachedSearchRegexValid = false;
-        }
-    }
-
-    // A pathological pattern (catastrophic backtracking) fails one row's match instead of hanging
-    // the UI thread; the search box border still flags it as invalid for the rest of the frame.
-    private bool SafeIsMatch(Regex regex, string input)
-    {
-        try
-        {
-            return regex.IsMatch(input);
-        }
-        catch (RegexMatchTimeoutException)
-        {
-            cachedSearchRegexValid = false;
-            return false;
-        }
-    }
+    // Regex toggle glued to the left of the search box, matching NearbyWindow's search row
+    private void DrawSearchRow() => search.Draw("Search owner/FC...");
 
     private void DrawToolbar()
     {

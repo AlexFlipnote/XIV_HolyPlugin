@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
@@ -17,12 +16,10 @@ public sealed class LotterySaleWindow : HfWindow
 {
     private readonly Configuration config;
     private readonly CharacterDb characterDb;
-    private readonly IGameGui gameGui;
     private readonly IObjectTable objectTable;
 
     private const float WindowWidth = 260f;
 
-    private static readonly Regex LocationRx     = new(@"Plot (\d+), (\d+)\w+ Ward, ([^(\r\n]+)", RegexOptions.Compiled);
     private static readonly Regex ParticipantsRx = new(@"Current participants:\s*([\d,]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex DeadlineRx     = new(@"Accepting entries until (.+?)\.?\r?$", RegexOptions.Compiled | RegexOptions.Multiline);
     private static readonly Regex PriceRx        = new(@"([\d,]{5,})\s*Gil", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -51,12 +48,11 @@ public sealed class LotterySaleWindow : HfWindow
     private DateTime autoCopyPendingSince;
     private static readonly TimeSpan AutoCopyMaxWait = TimeSpan.FromSeconds(2);
 
-    public LotterySaleWindow(Configuration config, CharacterDb characterDb, IGameGui gameGui, IObjectTable objectTable)
+    public LotterySaleWindow(Configuration config, CharacterDb characterDb, IObjectTable objectTable)
         : base("Lottery##HFLotterySale", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoSavedSettings)
     {
         this.config      = config;
         this.characterDb = characterDb;
-        this.gameGui     = gameGui;
         this.objectTable = objectTable;
 
         ShowCloseButton    = false;
@@ -66,37 +62,26 @@ public sealed class LotterySaleWindow : HfWindow
     }
 
     // Parsing is expensive. A new placard parses at once; an open one rechecks 4x a second since price and size arrive late.
-    private nint lastParsedAddon;
-    private long nextParseMs;
-    private const long ReparseMs = 250;
+    private readonly AddonPoller poller = new(250);
 
     private protected override UiScope PushFrameStyle() => Styles.WindowTheme();
 
     protected override unsafe void BeforeBegin()
     {
-        var addon = GetAddon();
-        if (addon == null || addon->WindowNode == null) return;
-
-        var win = &addon->WindowNode->AtkResNode;
-        var topLeft = Addons.GetNodePosition(win);
-        ImGui.SetNextWindowPos(new Vector2(topLeft.X + win->Width * addon->Scale, topLeft.Y), ImGuiCond.Always);
-        ImGui.SetNextWindowSize(new Vector2(WindowWidth, win->Height * addon->Scale), ImGuiCond.Always);
+        Addons.DockNextWindowRightOf(GetAddon(), WindowWidth);
     }
 
     public override unsafe void PreOpenCheck()
     {
         var addon = config.WardInfoWindowEnabled ? GetAddon() : null;
-        var now   = Environment.TickCount64;
         if (addon == null)
         {
             sale = null;
-            lastParsedAddon = 0;
+            poller.ShouldRead(null);
         }
-        else if ((nint)addon != lastParsedAddon || now >= nextParseMs)
+        else if (poller.ShouldRead(addon))
         {
-            lastParsedAddon = (nint)addon;
-            nextParseMs     = now + ReparseMs;
-            sale = Parse(ReadAllText(addon));
+            sale = Parse(HousingSignBoard.ReadAllText(addon));
 
             if (sale != null && Player.TryGetLocal(objectTable, out var player))
             {
@@ -239,9 +224,9 @@ public sealed class LotterySaleWindow : HfWindow
     {
         if (!text.Contains("Selling via lottery", StringComparison.OrdinalIgnoreCase)) return null;
 
-        var loc = LocationRx.Match(text);
+        var loc = HousingSignBoard.ParseLocation(text);
         var participants = ParticipantsRx.Match(text);
-        if (!loc.Success || !participants.Success) return null;
+        if (loc is not { } location || !participants.Success) return null;
         if (!int.TryParse(participants.Groups[1].Value.Replace(",", ""), out var entries)) return null;
 
         var deadline = DeadlineRx.Match(text);
@@ -249,41 +234,15 @@ public sealed class LotterySaleWindow : HfWindow
         var size     = SizeRx.Match(text);
 
         return new SaleInfo(
-            HousingDistricts.Normalize(loc.Groups[3].Value.Trim()),
-            int.Parse(loc.Groups[2].Value),
-            int.Parse(loc.Groups[1].Value),
+            location.District,
+            location.Ward,
+            location.Plot,
             entries,
             deadline.Success ? deadline.Groups[1].Value.Trim() : null,
             price.Success ? price.Groups[1].Value : null,
             size.Success ? size.Groups[1].Value : null,
             text.Contains("Available to free companies", StringComparison.OrdinalIgnoreCase),
             text.Contains("Available to private buyers", StringComparison.OrdinalIgnoreCase));
-    }
-
-    // The placard's AtkValue layout isn't documented, so rather than hardcode indices this gathers
-    // every string the addon holds (AtkValues plus visible text nodes) and lets the regexes find
-    // what they need. Each piece goes on its own line so the line-anchored patterns work.
-    internal static unsafe string ReadAllText(AtkUnitBase* addon)
-    {
-        var parts = new List<string>();
-
-        for (var i = 0; i < addon->AtkValuesCount; i++)
-        {
-            var s = Addons.ReadAtkString(&addon->AtkValues[i]);
-            if (!string.IsNullOrEmpty(s)) parts.Add(s);
-        }
-
-        for (var i = 0; i < addon->UldManager.NodeListCount; i++)
-        {
-            var node = addon->UldManager.NodeList[i];
-            if (node == null || node->Type != NodeType.Text) continue;
-            var s = ((AtkTextNode*)node)->NodeText.ToString();
-            if (!string.IsNullOrEmpty(s)) parts.Add(s);
-        }
-
-        var sb = new StringBuilder();
-        foreach (var p in parts) sb.Append(p).Append('\n');
-        return sb.ToString();
     }
 
     private unsafe AtkUnitBase* GetAddon()

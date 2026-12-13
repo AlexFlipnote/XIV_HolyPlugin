@@ -90,7 +90,7 @@ public partial class ConfigWindow
                     if (fc.Length > 0 && r.Rec.FcLeader)
                     {
                         Ui.GreenText(fc);
-                        if (ImGui.IsItemHovered()) Ui.Tooltip("Leader of this Free Company");
+                        Ui.TooltipOnHover("Leader of this Free Company");
                     }
                     else
                     {
@@ -138,15 +138,9 @@ public partial class ConfigWindow
                 using (ButtonStyle())
                 {
                     if (ImGui.SmallButton($"~##{r.Rec.Key}")) onReset(r.Rec.Key);
-                    if (ImGui.IsItemHovered()) Ui.Tooltip("Clear cached data for this character, it refills on next login");
+                    Ui.TooltipOnHover("Clear cached data for this character, it refills on next login");
                     ImGui.SameLine(0, 2);
-                    // Ctrl gate so a stray click can't wipe a row
-                    bool armed = ImGui.GetIO().KeyCtrl;
-                    using (ImRaii.PushColor(ImGuiCol.Text, armed ? Theme.ColRed : Theme.ColWhiteDim))
-                    {
-                        if (ImGui.SmallButton($"X##{r.Rec.Key}") && armed) onDelete(r.Rec.Key);
-                    }
-                    if (ImGui.IsItemHovered()) Ui.Tooltip("Hold Ctrl and click to delete this character from the database");
+                    if (Widgets.CtrlDeleteButton(r.Rec.Key, "this character from the database")) onDelete(r.Rec.Key);
                 }
             }));
 

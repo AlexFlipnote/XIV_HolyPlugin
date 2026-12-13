@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 
@@ -241,56 +240,6 @@ public partial class ConfigWindow
         ImGui.EndDisabled();
 
         EndSection(10);
-    }
-
-    private void DrawSoundPicker(string id, string title, string defaultPath, string configPath, float volume, Action<string> setPath, Action<float> setVolume, bool showTest = true)
-    {
-        ImGui.BeginGroup();
-
-        // Row 1: [Reset to default] [Browse...] [Default sound / Current: filename]
-        SectionRow();
-        using (ButtonStyle())
-        {
-            if (ImGui.Button($"Reset to default##{id}reset")) setPath("");
-        }
-        ImGui.SameLine();
-        using (ButtonStyle())
-        {
-            if (ImGui.Button($"Browse...##{id}browse"))
-                fileDialogManager.OpenFileDialog(
-                    "Select sound file",
-                    SoundEngine.FileFilter,
-                    (ok, p) => { if (ok) setPath(p); });
-        }
-        ImGui.SameLine();
-        Ui.DimmedText(string.IsNullOrEmpty(configPath)
-            ? (string.IsNullOrEmpty(defaultPath) ? "No sound set" : "Default sound")
-            : $"Current: {Path.GetFileName(configPath)}");
-
-        // Row 2: [Test sound] [slider]
-        RowGap(1);
-        if (showTest)
-        {
-            using (ButtonStyle())
-            {
-                if (ImGui.Button($"Test sound##{id}test"))
-                    HoliestFluffiness.SoundEngine.Play(string.IsNullOrEmpty(configPath) ? defaultPath : configPath, volume);
-            }
-            ImGui.SameLine();
-        }
-        ImGui.SetNextItemWidth(200);
-        var vol = volume * 100f;
-        using (InputStyle())
-        {
-            // Slider drags 0-100% (100% = normal full volume). No AlwaysClamp, so Ctrl+Click entry can
-            // exceed the bar up to 300% to boost quiet files; the setter caps it there.
-            if (ImGui.SliderFloat($"##{id}vol", ref vol, 0f, 100f, "%.0f%%"))
-                setVolume(Math.Clamp(vol, 0f, 300f) / 100f);
-            if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
-        }
-
-        ImGui.EndGroup();
-        Anchor(id, title, "Sound file and volume settings");
     }
 
     // One doorbell event: Test button, optional chat line ("<player>" token) and optional sound. Mirrors DrawCombatBlock.

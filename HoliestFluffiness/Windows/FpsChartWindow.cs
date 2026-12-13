@@ -1,29 +1,16 @@
-using System.Numerics;
-using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility.Raii;
 using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
-public sealed class FpsChartWindow : HfWindow
+public sealed class FpsChartWindow : HfChartWindow
 {
     private readonly ServerInfoHandler handler;
 
-    // ServerInfoHandler swaps the FpsChartData reference on new data, so reference equality
-    // tells us whether these stats need recomputing.
-    private float[]? cachedData;
-    private int      cachedAvg, cachedMin, cachedMax;
-
     public FpsChartWindow(ServerInfoHandler handler) : base("FPS History##HFFpsChart")
     {
-        this.handler  = handler;
-        Size          = new Vector2(340, 180);
-        SizeCondition = ImGuiCond.FirstUseEver;
-        Flags         = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
+        this.handler = handler;
+        InitSize();
     }
-
-
-    private protected override UiScope PushFrameStyle() => Styles.ChartWindowTheme();
 
     public override void Draw()
     {
@@ -34,27 +21,15 @@ public sealed class FpsChartWindow : HfWindow
             return;
         }
 
-        if (!ReferenceEquals(cachedData, data))
-        {
-            cachedData = data;
-            var (_, sAvg, sMin, sMax) = SampleStats.Compute(data);
-            cachedAvg = sAvg;
-            cachedMin = sMin;
-            cachedMax = sMax;
-        }
+        UpdateStats(data);
+        var (_, avg, min, max) = Stats;
 
-        Ui.GoldText($"avg {cachedAvg} fps");
+        Ui.GoldText($"avg {avg} fps");
 
-        var rangeText = $"min {cachedMin}  max {cachedMax}";
+        var rangeText = $"min {min}  max {max}";
         Ui.SameLineRight(rangeText);
         Ui.DimmedText(rangeText);
 
-        var plotSize = ImGui.GetContentRegionAvail();
-        var scaleMax = cachedMax > 0 ? cachedMax * 1.15f : 60f;
-
-        using (ImRaii.PushColor(ImGuiCol.PlotLines, Theme.ColPlot))
-        {
-            ImGui.PlotLines("##fps", data, data.Length, "", 0f, scaleMax, plotSize);
-        }
+        Plot("##fps", data, max > 0 ? max * 1.15f : 60f);
     }
 }

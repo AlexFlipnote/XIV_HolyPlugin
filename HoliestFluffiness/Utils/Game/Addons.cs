@@ -48,6 +48,18 @@ internal static class Addons
         };
     }
 
+    // Places the next ImGui window flush against the addon window's right edge, matching its height.
+    // False (nothing placed) while the addon has no window node.
+    internal static unsafe bool DockNextWindowRightOf(AtkUnitBase* addon, float width)
+    {
+        if (addon == null || addon->WindowNode == null) return false;
+        var win     = &addon->WindowNode->AtkResNode;
+        var topLeft = GetNodePosition(win);
+        ImGui.SetNextWindowPos(new Vector2(topLeft.X + win->Width * addon->Scale, topLeft.Y), ImGuiCond.Always);
+        ImGui.SetNextWindowSize(new Vector2(width, win->Height * addon->Scale), ImGuiCond.Always);
+        return true;
+    }
+
     // An addon callback carrying one or two ints, the shape most menus and lists answer to
     internal static unsafe void FireIntCallback(AtkUnitBase* addon, int a)
     {

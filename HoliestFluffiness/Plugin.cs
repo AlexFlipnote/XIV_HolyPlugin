@@ -248,7 +248,7 @@ public sealed class Plugin : IDalamudPlugin
         characterFolderWindow  = new CharacterFolderWindow(configuration, characterFolderHandler, characterDb);
         addressTravelHandler   = new AddressTravelHandler(characterDb, ChatGui, InvokeLifestreamTeleport, IsLifestreamBusy);
         wardInfoWindow         = new WardInfoWindow(configuration, wardInfoHandler, apartmentSweepHandler, GameGui, DataManager, InvokeLifestreamTeleport, IsLifestreamBusy);
-        lotterySaleWindow      = new LotterySaleWindow(configuration, characterDb, GameGui, ObjectTable);
+        lotterySaleWindow      = new LotterySaleWindow(configuration, characterDb, ObjectTable);
         estateQuickAddWindow   = new EstateQuickAddWindow(configuration, characterDb, GameGui,
                                      (district, ward, plot) => configWindow!.OpenAddAddressPrefilled(district, ward, plot),
                                      id => configWindow!.OpenEditAddressPrefilled(id));
@@ -293,8 +293,8 @@ public sealed class Plugin : IDalamudPlugin
         processMonitorHandler  = new ProcessMonitorHandler(PluginInterface, Condition, Log);
         processMonitorWindow   = new ProcessMonitorWindow(configuration, processMonitorHandler, SigScanner, PluginInterface);
         serverInfoHandler.SetNearbyClickAction(() => CommandManager.ProcessCommand(NearbyCommand));
-        serverInfoHandler.SetPingClickAction(() => pingChartWindow.IsOpen = !pingChartWindow.IsOpen);
-        serverInfoHandler.SetFpsClickAction(() => fpsChartWindow.IsOpen = !fpsChartWindow.IsOpen, () =>
+        serverInfoHandler.SetPingClickAction(() => pingChartWindow.Toggle());
+        serverInfoHandler.SetFpsClickAction(() => fpsChartWindow.Toggle(), () =>
         {
             configuration.FpsLimitEnabled = !configuration.FpsLimitEnabled;
             configuration.Save();
@@ -458,10 +458,10 @@ public sealed class Plugin : IDalamudPlugin
                 configWindow.NavigateTo(ConfigSection.About);
                 break;
             case "ping":
-                pingChartWindow.IsOpen = !pingChartWindow.IsOpen;
+                pingChartWindow.Toggle();
                 break;
             case "hdebug":
-                processMonitorWindow.IsOpen = !processMonitorWindow.IsOpen;
+                processMonitorWindow.Toggle();
                 break;
             case "foodcheck":
                 foodCheckHandler.ForceCheck();
@@ -476,7 +476,7 @@ public sealed class Plugin : IDalamudPlugin
                 characterFolderWindow.Toggle();
                 break;
             default:
-                configWindow.IsOpen = !configWindow.IsOpen;
+                configWindow.Toggle();
                 break;
         }
     }
@@ -534,9 +534,9 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnFoodCheckCommand(string command, string args) => foodCheckHandler.ForceCheck();
 
-    private void OnFatesCommand(string command, string args) => fateListWindow.IsOpen = !fateListWindow.IsOpen;
+    private void OnFatesCommand(string command, string args) => fateListWindow.Toggle();
 
-    private void OnNotesCommand(string command, string args) => notesWindow.IsOpen = !notesWindow.IsOpen;
+    private void OnNotesCommand(string command, string args) => notesWindow.Toggle();
 
     private void OnHtCommand(string command, string args)
     {
@@ -576,7 +576,7 @@ public sealed class Plugin : IDalamudPlugin
     private void OnHchrCommand(string command, string args) => characterFolderWindow.Toggle();
 
     private void OnHdebugCommand(string command, string args) =>
-        processMonitorWindow.IsOpen = !processMonitorWindow.IsOpen;
+        processMonitorWindow.Toggle();
 
     private void OnMediaCommand(string command, string args)
     {
@@ -594,7 +594,7 @@ public sealed class Plugin : IDalamudPlugin
         var sub = args.Trim().ToLowerInvariant();
         if (sub.Length == 0)
         {
-            mediaWindow.IsOpen = !mediaWindow.IsOpen;
+            mediaWindow.Toggle();
             return;
         }
 
@@ -644,7 +644,7 @@ public sealed class Plugin : IDalamudPlugin
             ChatGui.Print("Nope, you cannot check nearby people while batteling in PvP, no cheating~");
             return;
         }
-        nearbyWindow.IsOpen = !nearbyWindow.IsOpen;
+        nearbyWindow.Toggle();
     }
 
     private void OnNoKillLobbyError(bool isAuth)

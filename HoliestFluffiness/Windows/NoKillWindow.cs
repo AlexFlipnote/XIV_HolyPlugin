@@ -18,7 +18,6 @@ public class NoKillWindow : HfPopupWindow
                ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoScrollbar |
                ImGuiWindowFlags.NoSavedSettings  | ImGuiWindowFlags.NoCollapse)
     {
-        RespectCloseHotkey = true;
     }
 
     public void Show(int count, string? name, string? world, IReadOnlyList<DateTime> log)
@@ -55,12 +54,7 @@ public class NoKillWindow : HfPopupWindow
 
         ImGui.Dummy(new Vector2(0, 4));
 
-        const float btnW = 80f;
-        Ui.CenterCursorForWidth(btnW);
-        using (Styles.GoldButton())
-        {
-            if (ImGui.Button("OK", new Vector2(btnW, 0)))
-                IsOpen = false;
-        }
+        if (Widgets.CenteredButton("OK", Styles.GoldButton()))
+            IsOpen = false;
     }
 }

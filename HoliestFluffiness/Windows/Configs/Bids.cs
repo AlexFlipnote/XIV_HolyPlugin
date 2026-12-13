@@ -44,7 +44,7 @@ public partial class ConfigWindow
                                 if (ImGui.Selectable($"{rec.Name}##sel{bid.Id}", false, ImGuiSelectableFlags.None))
                                     onGoToBid(rec, bid);
                             }
-                            if (ImGui.IsItemHovered()) Ui.Tooltip($"Switch to {rec.Name} and teleport to {bid.District} W{bid.Ward} P{bid.Plot}");
+                            Ui.TooltipOnHover($"Switch to {rec.Name} and teleport to {bid.District} W{bid.Ward} P{bid.Plot}");
                         }
                         else
                         {
@@ -79,12 +79,7 @@ public partial class ConfigWindow
                 {
                     using (ButtonStyle())
                     {
-                        bool armed = ImGui.GetIO().KeyCtrl;
-                        using (ImRaii.PushColor(ImGuiCol.Text, armed ? Theme.ColRed : Theme.ColWhiteDim))
-                        {
-                            if (ImGui.SmallButton($"X##{t.Bid.Id}") && armed) onDelete(t.Bid.Id);
-                        }
-                        if (ImGui.IsItemHovered()) Ui.Tooltip("Hold Ctrl and click to delete this bid");
+                        if (Widgets.CtrlDeleteButton($"{t.Bid.Id}", "this bid")) onDelete(t.Bid.Id);
                     }
                 }),
         ];

@@ -234,7 +234,7 @@ public partial class ConfigWindow
                         if (ImGui.Selectable($"{a.Name}##addrgo{a.Id}", false, ImGuiSelectableFlags.None))
                             onTravelToAddress(a);
                     }
-                    if (ImGui.IsItemHovered()) Ui.Tooltip($"Teleport to {a.Label}");
+                    Ui.TooltipOnHover($"Teleport to {a.Label}");
                 }),
             new("District", 1, ImGuiTableColumnFlags.None, 0,
                 a => a.District,
@@ -254,12 +254,7 @@ public partial class ConfigWindow
                     {
                         if (ImGui.SmallButton($"Edit##addredit{a.Id}")) OpenEditAddress(a);
                         ImGui.SameLine();
-                        bool armed = ImGui.GetIO().KeyCtrl;
-                        using (ImRaii.PushColor(ImGuiCol.Text, armed ? Theme.ColRed : Theme.ColWhiteDim))
-                        {
-                            if (ImGui.SmallButton($"X##addrdel{a.Id}") && armed) onDelete(a.Id);
-                        }
-                        if (ImGui.IsItemHovered()) Ui.Tooltip("Hold Ctrl and click to delete this address");
+                        if (Widgets.CtrlDeleteButton($"addrdel{a.Id}", "this address")) onDelete(a.Id);
                     }
                 }),
         ];

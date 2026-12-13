@@ -47,13 +47,8 @@ public sealed class ApartmentSweepWindow : HfPopupWindow
             $"{done}/{ApartmentSweepHandler.BuildingCount}");
         ImGui.Dummy(new Vector2(0, 4));
 
-        const float btnW = 80f;
-        Ui.CenterCursorForWidth(btnW);
-        using (Styles.GreyButton())
-        {
-            if (ImGui.Button("Cancel", new Vector2(btnW, 0)))
-                handler.Cancel();
-        }
+        if (Widgets.CenteredButton("Cancel", Styles.GreyButton()))
+            handler.Cancel();
     }
 
     private void DrawResult(ApartmentSweepResult result)
@@ -95,7 +90,7 @@ public sealed class ApartmentSweepWindow : HfPopupWindow
 
         ImGui.Dummy(new Vector2(ContentWidth, 4));
 
-        const float btnW = 80f;
+        const float btnW = UiConst.DialogButtonWidth;
         var canContinue = handler.CanContinue;
         var rowWidth = canContinue ? btnW * 2 + ImGui.GetStyle().ItemSpacing.X : btnW;
         Ui.CenterCursorForWidth(rowWidth);

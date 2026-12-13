@@ -21,7 +21,6 @@ public class NotePreviewWindow : HfWindow
     {
         Size               = new Vector2(360, 220);
         SizeCondition      = ImGuiCond.FirstUseEver;
-        RespectCloseHotkey = true;
     }
 
     // Right-click > Popout. startId picks the page; popping out again refocuses instead of stacking another popup.

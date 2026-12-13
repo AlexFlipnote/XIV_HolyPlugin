@@ -25,7 +25,6 @@ public class LoginInfoWindow : HfPopupWindow
     {
         this.onOpenCharList     = onOpenCharList;
         this.canChangeCharacter = canChangeCharacter;
-        RespectCloseHotkey      = true;
     }
 
     public void SetChangingState(string name, string world)

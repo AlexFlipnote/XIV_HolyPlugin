@@ -181,7 +181,7 @@ public partial class ConfigWindow
             {
                 ImGui.SameLine();
                 if (ImGui.Button($"Reset widths##{tableId}")) ConfigTable.RequestWidthReset(tableId);
-                if (ImGui.IsItemHovered()) Ui.Tooltip("Put every column back to its default width. Hidden columns and column order stay as they are.");
+                Ui.TooltipOnHover("Put every column back to its default width. Hidden columns and column order stay as they are.");
             }
         }
         if (trailing != null) { ImGui.SameLine(); trailing(); }

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 
 namespace HoliestFluffiness.Windows;
@@ -54,4 +55,37 @@ public abstract class HfThemedWindow(string name, ImGuiWindowFlags flags = ImGui
     private protected override UiScope PushFrameStyle() => Styles.WindowTheme()
         .PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero)
         .PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding);
+}
+
+// A small chart window over a sample array the producer swaps on update: chart theme, stats cached per array
+public abstract class HfChartWindow(string name)
+    : HfWindow(name, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse)
+{
+    private float[]? statsFor;
+
+    // Of the last array passed to UpdateStats; non-positive samples (timeouts, unfilled) are left out
+    protected (int Samples, int Avg, int Min, int Max) Stats { get; private set; }
+
+    private protected override UiScope PushFrameStyle() => Styles.ChartWindowTheme();
+
+    protected void InitSize()
+    {
+        Size          = new Vector2(340, 180);
+        SizeCondition = ImGuiCond.FirstUseEver;
+    }
+
+    // Recomputes Stats only when the producer swapped in a new array (reference equality)
+    protected void UpdateStats(float[] data)
+    {
+        if (ReferenceEquals(statsFor, data)) return;
+        statsFor = data;
+        Stats    = SampleStats.Compute(data);
+    }
+
+    // The line plot filling the rest of the window
+    protected static void Plot(string id, float[] data, float scaleMax)
+    {
+        using (ImRaii.PushColor(ImGuiCol.PlotLines, Theme.ColPlot))
+            ImGui.PlotLines(id, data, data.Length, "", 0f, scaleMax, ImGui.GetContentRegionAvail());
+    }
 }

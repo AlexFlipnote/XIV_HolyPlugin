@@ -255,7 +255,7 @@ public sealed partial class ProcessMonitorWindow
         var faults = FeatureFaults.Snapshot();
 
         if (ImGui.Button("Refresh")) RefreshDebug();
-        if (ImGui.IsItemHovered()) Ui.Tooltip("Rescans sigs, rereads ClientStructs and checks Lifestream.");
+        Ui.TooltipOnHover("Rescans sigs, rereads ClientStructs and checks Lifestream.");
         ImGui.SameLine();
         if (ImGui.Button("Copy debug info"))
         {
@@ -379,7 +379,7 @@ public sealed partial class ProcessMonitorWindow
             DimCell($"{f.Last:HH:mm:ss}");
             ImGui.TableNextColumn();
             Ui.DimmedText(f.Reason);
-            if (ImGui.IsItemHovered()) Ui.Tooltip($"{f.Reason}\nfirst {f.First:HH:mm:ss}");
+            Ui.TooltipOnHover($"{f.Reason}\nfirst {f.First:HH:mm:ss}");
         }
         ImGui.EndTable();
     }
@@ -403,7 +403,7 @@ public sealed partial class ProcessMonitorWindow
             if (s.Address != 0)
             {
                 ImGui.TextUnformatted($"0x{s.Rva:x}");
-                if (ImGui.IsItemHovered()) Ui.Tooltip($"Absolute 0x{s.Address:X}. Call sigs (E8) resolve to the call target.");
+                Ui.TooltipOnHover($"Absolute 0x{s.Address:X}. Call sigs (E8) resolve to the call target.");
             }
             else Ui.DimmedText("-");
             DimCell(s.Pattern);

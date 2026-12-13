@@ -50,7 +50,6 @@ public class MediaWindow : HfPopupWindow, IDisposable
     {
         this.media         = media;
         this.textures      = textures;
-        RespectCloseHotkey = true;
     }
 
     // Like Nearby, ImGui saves the position; centring only applies before anything has been saved

@@ -120,7 +120,7 @@ public sealed class CharacterFolderWindow : HfPopupWindow
                 Toasts.Show("Copied", value, Toasts.ShortSec);
             }
         }
-        if (ImGui.IsItemHovered()) Ui.Tooltip(tooltip);
+        Ui.TooltipOnHover(tooltip);
         ImGui.PopID();
     }
 
@@ -182,7 +182,7 @@ public sealed class CharacterFolderWindow : HfPopupWindow
                     if (on) groups.Add(g.Id);
                     else groups.Remove(g.Id);
                 }
-                if (ImGui.IsItemHovered()) Ui.Tooltip(g.Tooltip);
+                Ui.TooltipOnHover(g.Tooltip);
             }
         }
         ImGui.EndTable();
@@ -219,7 +219,7 @@ public sealed class CharacterFolderWindow : HfPopupWindow
             ImGui.SameLine();
             if (ImGui.Button("All##hfchrall"))
                 foreach (var t in allowed.Where(t => Matches(t.Character))) targetKeys.Add(t.Character.Key);
-            if (ImGui.IsItemHovered()) Ui.Tooltip("Select every character in the list");
+            Ui.TooltipOnHover("Select every character in the list");
             ImGui.SameLine();
             if (ImGui.Button("None##hfchrnone")) targetKeys.Clear();
         }

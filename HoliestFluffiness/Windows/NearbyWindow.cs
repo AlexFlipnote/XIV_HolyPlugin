@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using System.Text.RegularExpressions;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Game.ClientState.Conditions;
@@ -23,8 +22,7 @@ public sealed class NearbyWindow : HfThemedWindow
     private readonly IGameGui        gameGui;
     private readonly IClientState    clientState;
 
-    private string searchText      = string.Empty;
-    private bool   useRegex;
+    private readonly SearchBox search = new("nearbysearch");
     private bool   hoveredTargeterRow;
     private bool   hoveredNearbyRow;
     private bool   historyOpen;
@@ -34,9 +32,7 @@ public sealed class NearbyWindow : HfThemedWindow
     // Recomputed only when the underlying data or search text changes, not every frame
     private List<NearbyPlayer>? cachedNearbySource;
     private List<Targeter>?     cachedTargetersSource;
-    private string              cachedSearchText  = string.Empty;
-    private bool                cachedUseRegex;
-    private bool                cachedRegexValid  = true;
+    private int                 cachedSearchVersion = -1;
     private HashSet<ulong>      cachedTargeterIds = [];
     private List<NearbyPlayer>  cachedSorted      = [];
 
@@ -156,34 +152,18 @@ public sealed class NearbyWindow : HfThemedWindow
         // The handler swaps these list references on update, so reference equality detects changes
         if (!ReferenceEquals(cachedNearbySource, handler.NearbyPlayers) ||
             !ReferenceEquals(cachedTargetersSource, handler.CurrentTargeters) ||
-            cachedSearchText != searchText ||
-            cachedUseRegex != useRegex)
+            cachedSearchVersion != search.Version)
         {
             cachedNearbySource    = handler.NearbyPlayers;
             cachedTargetersSource = handler.CurrentTargeters;
-            cachedSearchText      = searchText;
-            cachedUseRegex        = useRegex;
+            cachedSearchVersion   = search.Version;
             cachedTargeterIds     = handler.CurrentTargeters.Select(t => t.GameObjectId).ToHashSet();
 
-            IEnumerable<NearbyPlayer> source;
-            if (string.IsNullOrEmpty(searchText))
-            {
-                source           = handler.NearbyPlayers;
-                cachedRegexValid = true;
-            }
-            else if (useRegex)
-            {
-                source = FilterByRegex(handler.NearbyPlayers, searchText, out cachedRegexValid);
-            }
-            else
-            {
-                cachedRegexValid = true;
-                source = handler.NearbyPlayers.Where(p =>
-                    p.Name.Contains(searchText,       StringComparison.OrdinalIgnoreCase) ||
-                    p.HomeWorld.Contains(searchText,  StringComparison.OrdinalIgnoreCase) ||
-                    p.CompanyTag.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
-                    p.JobAbbr.Contains(searchText,    StringComparison.OrdinalIgnoreCase));
-            }
+            IEnumerable<NearbyPlayer> source = search.IsEmpty
+                ? handler.NearbyPlayers
+                : handler.NearbyPlayers.Where(p =>
+                    search.Matches(p.Name) || search.Matches(p.HomeWorld) ||
+                    search.Matches(p.CompanyTag) || search.Matches(p.JobAbbr));
 
             // Targeters float to top; stable, so sort order is preserved within each group
             cachedSorted = source.OrderByDescending(p => cachedTargeterIds.Contains(p.GameObjectId)).ToList();
@@ -270,38 +250,6 @@ public sealed class NearbyWindow : HfThemedWindow
         ImGui.EndTable();
     }
 
-    // A bad pattern or a pathological one (catastrophic backtracking) both fall back to "no
-    // matches" plus an invalid flag, rather than throwing mid-frame or hanging the UI thread.
-    private static List<NearbyPlayer> FilterByRegex(IEnumerable<NearbyPlayer> players, string pattern, out bool valid)
-    {
-        Regex regex;
-        try
-        {
-            regex = new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
-        }
-        catch (ArgumentException)
-        {
-            valid = false;
-            return [];
-        }
-
-        var matches = new List<NearbyPlayer>();
-        try
-        {
-            foreach (var p in players)
-                if (regex.IsMatch(p.Name) || regex.IsMatch(p.HomeWorld) || regex.IsMatch(p.CompanyTag) || regex.IsMatch(p.JobAbbr))
-                    matches.Add(p);
-        }
-        catch (RegexMatchTimeoutException)
-        {
-            valid = false;
-            return [];
-        }
-
-        valid = true;
-        return matches;
-    }
-
     // Reserves the same height the table would have used, so the footer never shifts, then
     // centers the empty-state message in it like the game's own "No active FATEs" panel.
     private static void DrawEmptyState(float height)
@@ -322,36 +270,17 @@ public sealed class NearbyWindow : HfThemedWindow
     private void DrawFooter()
     {
         const string historyLabel  = "Target History";
-        const string regexLabel    = ".*";
         const float  margin        = 24f;
-        const float  regexGap      = 4f; // tighter than the default item spacing, so the toggle reads as glued to the search box
         var showHistory = config.NearbyShowTargeters;
 
         if (!showHistory) historyOpen = false;
 
         var historyBtnW = showHistory ? ImGui.CalcTextSize(historyLabel).X + ImGui.GetStyle().FramePadding.X * 2 : 0f;
-        var regexBtnW   = ImGui.CalcTextSize(regexLabel).X + ImGui.GetStyle().FramePadding.X * 2;
         var hasActive   = handler.CurrentTargeters.Count > 0;
 
         ImGui.SetCursorPosX(margin);
-        using (useRegex ? Styles.GoldButton() : Styles.GreyButton())
-        using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 4f))
-        {
-            if (ImGui.Button(regexLabel))
-                useRegex = !useRegex;
-        }
-        if (ImGui.IsItemHovered())
-            Ui.Tooltip(useRegex ? "Regex search (click to disable)" : "Plain text search (click to enable regex)");
-
-        ImGui.SameLine(0f, regexGap);
-        using (Styles.SearchInput().Push(ImGuiCol.Border, Theme.ColRed, !cachedRegexValid))
-        {
-            var searchW = ImGui.GetContentRegionAvail().X - margin
-                          - (showHistory ? historyBtnW + ImGui.GetStyle().ItemSpacing.X : 0f);
-            ImGui.SetNextItemWidth(searchW);
-            ImGui.InputTextWithHint("##nearbysearch", $"Search... ({handler.NearbyPlayers.Count} nearby)", ref searchText, 64);
-        }
-        if (!cachedRegexValid && ImGui.IsItemHovered()) Ui.Tooltip("Invalid regex pattern");
+        search.Draw($"Search... ({handler.NearbyPlayers.Count} nearby)",
+            margin + (showHistory ? historyBtnW + ImGui.GetStyle().ItemSpacing.X : 0f));
 
         if (showHistory)
         {
@@ -388,33 +317,7 @@ public sealed class NearbyWindow : HfThemedWindow
 
     // ── Attached history window ───────────────────────────────────────────────
 
-    private void DrawAttachedHistoryWindow()
-    {
-        var mainPos  = ImGui.GetWindowPos();
-        var mainSize = ImGui.GetWindowSize();
-
-        ImGui.SetNextWindowPos(new Vector2(mainPos.X + mainSize.X + 2, mainPos.Y), ImGuiCond.Always);
-        ImGui.SetNextWindowSize(new Vector2(275, mainSize.Y), ImGuiCond.Always);
-
-        const ImGuiWindowFlags flags =
-            ImGuiWindowFlags.NoTitleBar    |
-            ImGuiWindowFlags.NoResize      |
-            ImGuiWindowFlags.NoMove        |
-            ImGuiWindowFlags.NoSavedSettings |
-            ImGuiWindowFlags.NoFocusOnAppearing;
-
-        var custom = Theme.UseCustom;
-        using (ImRaii.PushColor(ImGuiCol.WindowBg, Theme.Fade(custom ? Theme.ColSecondary : ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg]))
-                     .Push(ImGuiCol.Text,          Theme.ColWhite,                   custom)
-                     .Push(ImGuiCol.ScrollbarBg,   Theme.Fade(Theme.ColHighlight),   custom)
-                     .Push(ImGuiCol.ScrollbarGrab, Theme.ColGoldSub,                 custom))
-        using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, UiConst.PanelPadding))
-        {
-            if (ImGui.Begin("##nearbyhistorypanel", flags))
-                DrawHistoryPanel();
-            ImGui.End();
-        }
-    }
+    private void DrawAttachedHistoryWindow() => Widgets.AttachedPanel("##nearbyhistorypanel", 275, DrawHistoryPanel);
 
     // ── History panel content ─────────────────────────────────────────────────
 
@@ -508,15 +411,7 @@ public sealed class NearbyWindow : HfThemedWindow
 
     private void DrawContextMenu(string name, string world, ulong gameObjectId, bool forTargeter)
     {
-        bool open;
-        using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(8, 6)))
-        {
-            open = ImGui.BeginPopup($"##ctx{gameObjectId}");
-        }
-        if (!open) return;
-
-        ImGui.TextDisabled($"{name} @ {world}");
-        ImGui.Separator();
+        if (!Widgets.BeginContextMenu($"##ctx{gameObjectId}", $"{name} @ {world}")) return;
 
         var obj = objectTable.SearchById(gameObjectId);
 

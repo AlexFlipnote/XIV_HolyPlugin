@@ -51,13 +51,8 @@ public sealed class HouseReminderWindow : HfPopupWindow
         Ui.DimmedText("Nothing is at risk of being demolished.");
         ImGui.Dummy(new Vector2(ContentWidth, 4));
 
-        const float btnW = 80f;
-        Ui.CenterCursorForWidth(btnW);
-        using (Styles.GreenButton())
-        {
-            if (ImGui.Button("OK", new Vector2(btnW, 0)))
-                handler.Close();
-        }
+        if (Widgets.CenteredButton("OK", Styles.GreenButton()))
+            handler.Close();
     }
 
     private void DrawRisks(System.Collections.Generic.IReadOnlyList<HouseRisk> risks)
@@ -92,15 +87,9 @@ public sealed class HouseReminderWindow : HfPopupWindow
         if (scroll) ImGui.EndChild();
 
         ImGui.Dummy(new Vector2(ContentWidth, 4));
-        const float btnW = 80f;
-        Ui.CenterCursorForWidth(btnW);
-        using (Styles.GreyButton())
-        {
-            if (ImGui.Button("Later", new Vector2(btnW, 0)))
-                handler.Close();
-        }
-        if (ImGui.IsItemHovered())
-            Ui.Tooltip("Close the reminder. It comes back on the next game start, or from the Database settings.");
+        if (Widgets.CenteredButton("Later", Styles.GreyButton()))
+            handler.Close();
+        Ui.TooltipOnHover("Close the reminder. It comes back on the next game start, or from the Database settings.");
     }
 
     private void DrawRow(HouseRisk r, string? currentKey, string? busy)
