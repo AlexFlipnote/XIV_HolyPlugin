@@ -28,7 +28,7 @@ Build with `make`. The default target is a lint-enforced build that fails on unu
 | `make` / `make lint` | Lint-enforced debug build, the one to use by default |
 | `make build` | Plain debug build with no lint gate, for tight edit loops |
 | `make release` | Release build |
-| `make pack` | Release build copied into `dist/` with the manifest and icon |
+| `make pack` | Release build copied into `dist/` with the manifest, icon and sounds; `make pack VERSION=1.2.3` stamps that version into the DLL (the release workflow passes the tag) |
 | `make scan` | Re-scan the game executable for every tracked signature |
 | `make check` | Fail if a signature has drifted out of `Sigs.cs` |
 | `make clean` | Drop build output and `dist/` |

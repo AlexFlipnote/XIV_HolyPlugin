@@ -10,11 +10,14 @@ REPO_OWNER = "AlexFlipnote"
 REPO_NAME = "XIV_HolyPlugin"
 PLUGIN_NAME = "HoliestFluffiness"
 
+# Manifest fields filled in only when HoliestFluffiness.json doesn't set them
 DEFAULTS = {
     "IsHide": False,
     "IsTestingExclusive": False,
     "ApplicableVersion": "any",
 }
+
+RELEASES_URL = f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/releases"
 
 
 def get_version():
@@ -26,7 +29,10 @@ def get_dalamud_api_level():
     with open(f"{PLUGIN_NAME}/{PLUGIN_NAME}.csproj", "r") as f:
         content = f.read()
     match = re.search(r"Dalamud\.NET\.Sdk/(\d+)", content)
-    return int(match.group(1)) if match else 15
+    if not match:
+        # A wrong API level makes Dalamud refuse the plugin, so never guess one
+        raise ValueError(f"Could not find the Dalamud.NET.Sdk version in {PLUGIN_NAME}.csproj")
+    return int(match.group(1))
 
 
 def _api_get(url):
@@ -39,31 +45,37 @@ def _api_get(url):
         return json.loads(resp.read())
 
 
-def get_release(tag):
-    url = f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/releases/tags/{tag}"
+def get_all_releases():
+    """Every release, newest first, fetched once and shared by everything that needs it."""
+    releases = []
+    page = 1
+    while True:
+        try:
+            batch = _api_get(f"{RELEASES_URL}?per_page=100&page={page}")
+        except (urllib.error.URLError, json.JSONDecodeError) as e:
+            print(f"Could not fetch releases page {page}: {e}")
+            break
+        if not batch:
+            break
+        releases.extend(batch)
+        page += 1
+    return releases
+
+
+def get_release(tag, releases):
+    # A release published seconds ago can be missing from the list, so fall back to asking for it by tag
+    found = next((r for r in releases if r.get("tag_name") == tag), None)
+    if found is not None:
+        return found
     try:
-        return _api_get(url)
+        return _api_get(f"{RELEASES_URL}/tags/{tag}")
     except (urllib.error.URLError, json.JSONDecodeError) as e:
         print(f"Could not fetch release {tag}: {e}")
         return {}
 
 
-def get_total_download_count():
-    total = 0
-    page = 1
-    while True:
-        url = f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/releases?per_page=100&page={page}"
-        try:
-            releases = _api_get(url)
-        except (urllib.error.URLError, json.JSONDecodeError) as e:
-            print(f"Could not fetch releases page {page}: {e}")
-            break
-        if not releases:
-            break
-        for release in releases:
-            total += sum(asset.get("download_count", 0) for asset in release.get("assets", []))
-        page += 1
-    return total
+def get_total_download_count(releases):
+    return sum(asset.get("download_count", 0) for release in releases for asset in release.get("assets", []))
 
 
 def get_changelog(release):
@@ -109,9 +121,8 @@ def bundle_changelog():
 
     The plugin shows these in its About page without ever touching the network itself.
     """
-    url = f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/releases?per_page={CHANGELOG_COUNT}"
     try:
-        releases = _api_get(url)
+        releases = _api_get(f"{RELEASES_URL}?per_page={CHANGELOG_COUNT}")
     except (urllib.error.URLError, json.JSONDecodeError) as e:
         print(f"Could not fetch releases for the changelog: {e}")
         releases = []
@@ -146,9 +157,8 @@ def main():
     manifest.setdefault("IconUrl", f"https://raw.githubusercontent.com/{REPO_OWNER}/{REPO_NAME}/master/{PLUGIN_NAME}/Images/icon.png")
     manifest.setdefault("ImageUrls", [])
 
-    for k, v in DEFAULTS.items():
-        if k not in manifest:
-            manifest[k] = v
+    for key, value in DEFAULTS.items():
+        manifest.setdefault(key, value)
 
     tag = os.environ.get("RELEASE_TAG", version)
     download_url = f"https://github.com/{REPO_OWNER}/{REPO_NAME}/releases/download/{tag}/latest.zip"
@@ -156,12 +166,13 @@ def main():
     manifest["DownloadLinkTesting"] = download_url
     manifest["DownloadLinkUpdate"] = download_url
 
-    release = get_release(tag)
+    releases = get_all_releases()
+    release = get_release(tag, releases)
     changelog = get_changelog(release)
     if changelog:
         manifest["Changelog"] = changelog
 
-    manifest["DownloadCount"] = get_total_download_count()
+    manifest["DownloadCount"] = get_total_download_count(releases)
     manifest["LastUpdate"] = get_last_update(version, get_published_at(release))
 
     with open("repo.json", "w") as f:
@@ -177,8 +188,11 @@ def main():
 
 
 if __name__ == "__main__":
-    import sys
-    if len(sys.argv) > 1 and sys.argv[1] == "changelog":
+    import argparse
+    parser = argparse.ArgumentParser(description="Release helpers for the plugin.")
+    parser.add_argument("command", nargs="?", choices=["repo", "changelog"], default="repo",
+                        help="repo (default): write repo.json for RELEASE_TAG; changelog: bundle recent release notes")
+    if parser.parse_args().command == "changelog":
         bundle_changelog()
     else:
         main()

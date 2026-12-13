@@ -7,6 +7,11 @@ DIST       := dist/$(PLUGIN)
 # on these, so a package without them silently loses every sound feature.
 RUNTIME_DLLS := NAudio.Core.dll NAudio.Wasapi.dll NAudio.Vorbis.dll NVorbis.dll
 
+# Optional release version, stamped into the DLL: make pack VERSION=1.2.3 (a leading "v" is dropped).
+# Unset, the csproj's own version is used.
+VERSION ?=
+VERSION_ARG := $(if $(VERSION),/p:Version=$(patsubst v%,%,$(VERSION)))
+
 .PHONY: all build lint release pack clean scan check changelog
 
 # Default target: a lint-enforced build. `make` alone fails on style violations (unused usings, etc.),
@@ -26,9 +31,9 @@ changelog:
 	python build.py changelog
 
 release:
-	dotnet build $(PROJ) -c Release
+	dotnet build $(PROJ) -c Release $(VERSION_ARG)
 
-# Must stay in step with the Pack Plugin step in .github/workflows/release.yml.
+# The one packing recipe: CI's release workflow runs this too, so the file list lives only here.
 pack: release
 	mkdir -p $(DIST)
 	cp $(OUT_REL)/$(PLUGIN).dll  $(DIST)/
