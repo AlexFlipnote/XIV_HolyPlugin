@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
+using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
@@ -16,6 +17,9 @@ public partial class ConfigWindow
     private CancellationTokenSource? bulkUpdateCts;
     private int bulkUpdateProgress;
     private int bulkUpdateTotal;
+
+    private HouseReminderHandler houseReminderHandler = null!;
+    internal void SetHouseReminderHandler(HouseReminderHandler handler) => houseReminderHandler = handler;
 
     private static string FormatStatNum(long n, bool shorten) => shorten ? Common.ShortenNumber(n) : n.ToString("N0");
 
@@ -68,6 +72,24 @@ public partial class ConfigWindow
                 v => configuration.AddressQuickAddEnabled = v,
                 "Puts an \"Add to addresses\" button above the estate placard (any plot, owned or for sale). " +
                 "It opens the add window with the district, ward and plot already filled in.");
+            ImGui.EndDisabled();
+
+            ConfigCheckbox(
+                "Enable private house reminder##housereminder",
+                configuration.HouseReminderEnabled,
+                v => configuration.HouseReminderEnabled = v,
+                $"Warns on game start when a private house nears the {HouseReminderHandler.DemolitionDays} day " +
+                "auto-demolition, with a button to go home. Also /hf house.");
+
+            ImGui.BeginDisabled(!configuration.HouseReminderEnabled);
+            ConfigInputInt("Days of warning##housereminderdays", configuration.HouseReminderDays, 1,
+                HouseReminderHandler.DemolitionDays - 1, v => configuration.HouseReminderDays = v, width: 90,
+                desc: "How many days before demolition a house shows up in the reminder");
+            ImGui.SameLine();
+            PushButton();
+            if (ImGui.Button("Show reminder##housereminderopen"))
+                houseReminderHandler.Show();
+            PopButton();
             ImGui.EndDisabled();
 
             ImGui.Dummy(new Vector2(0, 4));

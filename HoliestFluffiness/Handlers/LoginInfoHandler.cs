@@ -625,15 +625,20 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
         {
             unsafe
             {
-                var id = HousingManager.GetOwnedHouseId(type);
-                if (id.Id == 0 || id.TerritoryTypeId == 65535) return;
-                var district = HousingDistricts.FromTerritoryId(id.TerritoryTypeId) ?? $"Zone {id.TerritoryTypeId}";
-                result = allowApartment && id.IsApartment
-                    ? $"{district} Apartment"
-                    : $"{district}, Ward {id.WardIndex + 1}, Plot {id.PlotIndex + 1}";
+                result = HouseLabel(HousingManager.GetOwnedHouseId(type), allowApartment);
             }
         });
         return result;
+    }
+
+    // The label stored in CharacterRecord.PrivateHouse/FcHouse; null when the id is not a real estate
+    internal static string? HouseLabel(HouseId id, bool allowApartment)
+    {
+        if (id.Id == 0 || id.TerritoryTypeId == 65535) return null;
+        var district = HousingDistricts.FromTerritoryId(id.TerritoryTypeId) ?? $"Zone {id.TerritoryTypeId}";
+        return allowApartment && id.IsApartment
+            ? $"{district} Apartment"
+            : $"{district}, Ward {id.WardIndex + 1}, Plot {id.PlotIndex + 1}";
     }
 
     private Task<long> CollectGilAsync(CancellationToken token) => CollectCurrencyAsync(token, 1);

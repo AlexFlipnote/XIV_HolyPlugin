@@ -96,6 +96,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly PointWalker pointWalker;
     private readonly ApartmentSweepHandler apartmentSweepHandler;
     private readonly ApartmentSweepWindow apartmentSweepWindow;
+    private readonly HouseReminderHandler houseReminderHandler;
+    private readonly HouseReminderWindow houseReminderWindow;
     private readonly NoKillHandler noKillHandler;
     private readonly PhysicsHandler physicsHandler;
     private readonly AntiAfkHandler antiAfkHandler;
@@ -234,6 +236,9 @@ public sealed class Plugin : IDalamudPlugin
         pointWalker            = new PointWalker(ObjectTable, GameConfig, SigScanner, GameInterop, Log);
         apartmentSweepHandler  = new ApartmentSweepHandler(configuration, PluginInterface, GameGui, Framework, AddonLifecycle, ClientState, ObjectTable, TargetManager, Condition, DataManager, pointWalker, Log);
         apartmentSweepWindow   = new ApartmentSweepWindow(apartmentSweepHandler);
+        houseReminderHandler   = new HouseReminderHandler(configuration, characterDb, Framework, ClientState, ObjectTable, Condition, Log);
+        houseReminderWindow    = new HouseReminderWindow(houseReminderHandler, rec => GoToDestination(rec, "home"),
+                                     () => Common.GetCurrentPlayerKey(ObjectTable), HouseReminderBusyReason);
         addressTravelHandler   = new AddressTravelHandler(characterDb, ChatGui, InvokeLifestreamTeleport, IsLifestreamBusy);
         wardInfoWindow         = new WardInfoWindow(configuration, wardInfoHandler, apartmentSweepHandler, GameGui, DataManager, InvokeLifestreamTeleport, IsLifestreamBusy);
         lotterySaleWindow      = new LotterySaleWindow(configuration, characterDb, GameGui, ObjectTable);
@@ -303,6 +308,7 @@ public sealed class Plugin : IDalamudPlugin
         configWindow.SetRaiseCleanseOverlay(raiseCleanseOverlay);
         configWindow.SetMediaHandler(mediaHandler);
         configWindow.SetLocationDtrHandler(locationDtrHandler);
+        configWindow.SetHouseReminderHandler(houseReminderHandler);
 
         windowSystem.AddWindow(configWindow);
         windowSystem.AddWindow(loginInfoWindow);
@@ -322,12 +328,13 @@ public sealed class Plugin : IDalamudPlugin
         windowSystem.AddWindow(lotterySaleWindow);
         windowSystem.AddWindow(estateQuickAddWindow);
         windowSystem.AddWindow(apartmentSweepWindow);
+        windowSystem.AddWindow(houseReminderWindow);
         windowSystem.AddWindow(mediaWindow);
         windowSystem.AddWindow(processMonitorWindow);
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open The Holiest Fluffiness settings. Use '/hf about' for the about page, '/hf ping' for the ping chart, '/hf foodcheck' to run a food check, '/hf notes' (or '/notes') to open the notes window."
+            HelpMessage = "Open The Holiest Fluffiness settings. Use '/hf about' for the about page, '/hf ping' for the ping chart, '/hf foodcheck' to run a food check, '/hf notes' (or '/notes') to open the notes window, '/hf house' for the private house reminder."
         });
         CommandManager.AddHandler(HwCommand, new CommandInfo(OnHwCommand)
         {
@@ -449,6 +456,9 @@ public sealed class Plugin : IDalamudPlugin
                 break;
             case "notes":
                 OnNotesCommand(command, "");
+                break;
+            case "house" or "houses":
+                houseReminderHandler.Show();
                 break;
             default:
                 configWindow.IsOpen = !configWindow.IsOpen;
@@ -760,6 +770,24 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
+    // Polled by the house reminder every frame, so the plugin list and IPC are only asked twice a second
+    private long    houseBusyCheckedMs;
+    private string? houseBusyReason;
+
+    private string? HouseReminderBusyReason()
+    {
+        var now = Environment.TickCount64;
+        if (now - houseBusyCheckedMs < 500) return houseBusyReason;
+        houseBusyCheckedMs = now;
+        houseBusyReason =
+            !Common.IsPluginLoaded(PluginInterface, "Lifestream") ? "Needs Lifestream installed and loaded." :
+            switchingCharacter                                  ? "Switching characters, hold on." :
+            IsLifestreamBusy()                                  ? "Lifestream is busy, wait for it to finish." :
+            ClientState.IsLoggedIn && Common.IsBetweenAreas(Condition) ? "Wait for the loading screen to finish." :
+            null;
+        return houseBusyReason;
+    }
+
     private bool IsLifestreamBusy()
     {
         try { return PluginInterface.GetIpcSubscriber<bool>("Lifestream.IsBusy").InvokeFunc(); }
@@ -1038,6 +1066,7 @@ public sealed class Plugin : IDalamudPlugin
         repairHandler.Dispose();
         wardInfoHandler.Dispose();
         apartmentSweepHandler.Dispose();
+        houseReminderHandler.Dispose();
         pointWalker.Dispose();
         noKillHandler.OnLobbyError -= OnNoKillLobbyError;
         noKillHandler.Dispose();

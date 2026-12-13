@@ -16,6 +16,8 @@ Once added, simply search for **The Holiest Fluffiness** in the plugin installer
 ## Features
 There are too many now to list without this turning into a wall of text, so here are a few of the better ones: auto-reconnect that puts you back on the right character when the lobby drops you, a physics FPS cap so hair and cloth behave without cooking your GPU, gear durability warnings before you get caught mid-duty, a food check before the pull, and live FPS, nearby player count and ping in the server info bar.
 
+Newer additions include saved addresses, where you name your housing plots and teleport there with `/ht home` through Lifestream (partial names work, and estate placards get an "Add to addresses" button), and a League-style PvP kill announcer with sounds and big on-screen callouts for multikills, killing sprees, Shut Down, First Blood and Ace.
+
 The rest live in the same five groups you'll find in the settings window, Login, Client, Indicators, Social and Database. Install it and have a scroll.
 
 ## Building

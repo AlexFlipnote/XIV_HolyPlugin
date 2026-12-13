@@ -50,6 +50,8 @@ public class Configuration : IPluginConfiguration
     public bool FcPointsTrackingEnabled { get; set; } = false;
     public bool AddressesEnabled { get; set; } = false;
     public bool AddressQuickAddEnabled { get; set; } = false;
+    public bool HouseReminderEnabled { get; set; } = false;
+    public int  HouseReminderDays    { get; set; } = 5;
     public int LastSelectedSection { get; set; } = 0;
 
     public bool ServerInfoPingEnabled { get; set; } = false;

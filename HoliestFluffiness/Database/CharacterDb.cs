@@ -40,11 +40,13 @@ public sealed class CharacterDb : IDisposable
         ClearStaleMapping<HousingBidRecord>();
         ClearStaleMapping<NoteRecord>();
         ClearStaleMapping<AddressRecord>();
+        ClearStaleMapping<HouseVisitRecord>();
         db = new SQLiteConnection(path);
         db.CreateTable<CharacterRecord>();
         db.CreateTable<HousingBidRecord>();
         db.CreateTable<NoteRecord>();
         db.CreateTable<AddressRecord>();
+        db.CreateTable<HouseVisitRecord>();
         AddColumnIfMissing("characters", "slot", "INTEGER");
         AddColumnIfMissing("characters", "inventory", "TEXT");
         AddColumnIfMissing("characters", "mgp", "INTEGER");
@@ -230,7 +232,12 @@ public sealed class CharacterDb : IDisposable
 
     public void Delete(string key)
     {
-        lock (dbLock) db.Delete<CharacterRecord>(key);
+        lock (dbLock)
+        {
+            db.Delete<CharacterRecord>(key);
+            db.Delete<HouseVisitRecord>(key);
+        }
+        Interlocked.Increment(ref houseVisitsVersion);
         RaiseChanged();
     }
 
@@ -334,6 +341,22 @@ public sealed class CharacterDb : IDisposable
     // Bumped on every address write, so the estate quick-add can recheck without polling the table
     private int addressesVersion;
     public int AddressesVersion => Volatile.Read(ref addressesVersion);
+
+    public List<HouseVisitRecord> GetAllHouseVisits()
+    {
+        lock (dbLock) return [.. db.Table<HouseVisitRecord>()];
+    }
+
+    // Keyed by character, no autoincrement id, so InsertOrReplace is safe here
+    public void SetHouseVisit(string key, string house, DateTime visitUtc)
+    {
+        lock (dbLock) db.InsertOrReplace(new HouseVisitRecord { Key = key, House = house, LastVisit = visitUtc });
+        Interlocked.Increment(ref houseVisitsVersion);
+    }
+
+    // Bumped on every visit write, so the reminder only rebuilds its list when something changed
+    private int houseVisitsVersion;
+    public int HouseVisitsVersion => Volatile.Read(ref houseVisitsVersion);
 
     public void Dispose()
     {
