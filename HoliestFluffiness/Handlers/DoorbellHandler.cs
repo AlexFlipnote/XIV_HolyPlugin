@@ -88,10 +88,11 @@ public sealed class DoorbellHandler : IDisposable
 
         seen.Clear();
 
-        foreach (var obj in objectTable)
+        // Indexes 0-199 only: real players. Client objects above that are local copies (GPose, cutscenes).
+        foreach (var obj in objectTable.CharacterManagerObjects)
         {
             if (obj is not IPlayerCharacter pc) continue;
-            if (obj.ObjectIndex is >= 200 or 0) continue;
+            if (obj.ObjectIndex == 0) continue; // yourself
 
             var id = obj.EntityId;
             seen.Add(id);

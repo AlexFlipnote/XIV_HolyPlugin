@@ -92,14 +92,15 @@ public sealed class NearbyHandler : IDisposable
     }
 
     private bool Counts(IPlayerCharacter pc, IPlayerCharacter local) =>
-        pc.GameObjectId != local.GameObjectId && pc.ObjectIndex < 240 && pc.Level != 0 &&
+        pc.GameObjectId != local.GameObjectId && pc.Level != 0 &&
         !(config.NearbyFilterLowLevel && pc.Level <= 3) &&
         !(config.NearbyFilterAfk && Player.IsAfk(pc));
 
     private void CountNearby(IPlayerCharacter local)
     {
         var count = config.NearbyDebugSelf ? 1 : 0;
-        foreach (var obj in objectTable)
+        // Indexes 0-199 only: real players. Client objects above that are local copies (GPose, cutscenes).
+        foreach (var obj in objectTable.CharacterManagerObjects)
             if (obj is IPlayerCharacter pc && Counts(pc, local)) count++;
         NearbyCount = count;
     }
@@ -120,7 +121,7 @@ public sealed class NearbyHandler : IDisposable
         var localFcTag = local.CompanyTag.TextValue;
         var players   = new List<NearbyPlayer>();
 
-        foreach (var obj in objectTable)
+        foreach (var obj in objectTable.CharacterManagerObjects)
         {
             if (obj is not IPlayerCharacter pc) continue;
             if (!Counts(pc, local)) continue;
@@ -180,7 +181,7 @@ public sealed class NearbyHandler : IDisposable
             newCurrent.Add(KeepOrCreateTargeter(local));
         }
 
-        foreach (var obj in objectTable)
+        foreach (var obj in objectTable.CharacterManagerObjects)
         {
             if (obj is not IPlayerCharacter pc) continue;
             if (pc.GameObjectId == local.GameObjectId) continue;
