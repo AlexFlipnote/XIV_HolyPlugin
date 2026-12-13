@@ -488,6 +488,16 @@ public partial class ConfigWindow
         ConfigSliderFloat("Text height##pvpkillheight", configuration.PvpKillTextHeight * 100f, 5f, 90f,
             v => configuration.PvpKillTextHeight = v / 100f, format: "%.0f%% from top");
 
+        RowGap();
+        PushButton();
+        if (ImGui.Button("Reset text to default##pvpkilltextreset"))
+        {
+            configuration.PvpKillTextScale  = Configuration.DefaultPvpKillTextScale;
+            configuration.PvpKillTextHeight = Configuration.DefaultPvpKillTextHeight;
+            configuration.Save();
+        }
+        PopButton();
+
         DrawPvpKillCallouts("Multikills", PvpKillHandler.Multikills);
         DrawPvpKillCallouts("Killing sprees", PvpKillHandler.Sprees);
         DrawPvpKillCallouts("Other", PvpKillHandler.Others);

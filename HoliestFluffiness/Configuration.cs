@@ -286,8 +286,10 @@ public class Configuration : IPluginConfiguration
     public bool  PvpKillShowText      { get; set; } = true;
     public float PvpKillVolume        { get; set; } = 0.5f;
     public int   PvpKillWindowSeconds { get; set; } = 10;
-    public float PvpKillTextScale     { get; set; } = 1f;
-    public float PvpKillTextHeight    { get; set; } = 0.25f;
+    public float PvpKillTextScale     { get; set; } = DefaultPvpKillTextScale;
+    public float PvpKillTextHeight    { get; set; } = DefaultPvpKillTextHeight;
+    public const float DefaultPvpKillTextScale  = 1f;
+    public const float DefaultPvpKillTextHeight = 0.25f;
 
     private IDalamudPluginInterface pluginInterface = null!;
 
