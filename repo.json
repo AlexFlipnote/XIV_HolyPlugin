@@ -24,17 +24,17 @@
             "fluffiness",
             "cute"
         ],
-        "AssemblyVersion": "1.1.0",
+        "AssemblyVersion": "1.1.1",
         "DalamudApiLevel": 15,
         "IconUrl": "https://raw.githubusercontent.com/AlexFlipnote/XIV_HolyPlugin/master/HoliestFluffiness/Images/icon.png",
         "ImageUrls": [],
         "IsHide": false,
         "IsTestingExclusive": false,
-        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.0/latest.zip",
-        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.0/latest.zip",
-        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.0/latest.zip",
-        "Changelog": "Cleanup: a big tidy-up under the hood. A lot of copied code is now shared, making the plugin better, faster and stronger, and easier to keep working after game patches. Your settings and saved data carry over exactly as they were.\n\nFixes:\n- Tooltips and right-click menus no longer break on names, notes or addresses with a % in them.\n- Deleting a character now also removes their housing bids.\n- Apartment search no longer gets stuck on the room list while the game is in the background.\n- Nearby players no longer lists copies of people from GPose or cutscenes.\n- The media and location server bar tooltips now update while you hover them.",
+        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.1/latest.zip",
+        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.1/latest.zip",
+        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.1/latest.zip",
+        "Changelog": "PvP announcer:\n- Every callout except the single kill now throws sparkles, with bigger callouts sparkling more. Penta Kill, Legendary and Ace get the most.\n- The single kill callout now reads \"ENEMY SLAIN\" instead of \"KILL\".",
         "DownloadCount": 649,
-        "LastUpdate": 1797203965
+        "LastUpdate": 1797204227
     }
 ]
