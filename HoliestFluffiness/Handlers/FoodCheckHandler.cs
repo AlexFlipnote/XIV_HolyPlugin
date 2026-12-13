@@ -30,6 +30,10 @@ public class FoodCheckHandler : IDisposable
     private ulong countdownParam;
     private bool wasCountingDown;
 
+    // Both are baked into Sigs.CountdownTimer, so a patch that moves them breaks the sig scan
+    private const int CountdownActiveOffset    = 0x38;
+    private const int CountdownRemainingOffset = 0x2C;
+
     // Fired once each time a countdown transitions from stopped to running.
     public event System.Action? CountdownStarted;
 
@@ -106,8 +110,8 @@ public class FoodCheckHandler : IDisposable
         if (countdownParam == 0) return;
         try
         {
-            var active  = *(byte*)(countdownParam + 0x38) == 1;
-            var current = *(float*)(countdownParam + 0x2c);
+            var active  = *(byte*)(countdownParam + CountdownActiveOffset) == 1;
+            var current = *(float*)(countdownParam + CountdownRemainingOffset);
             var counting = active && current > 0f;
 
             if (counting && !wasCountingDown)

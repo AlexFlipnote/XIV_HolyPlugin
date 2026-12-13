@@ -10,11 +10,14 @@ public static class Sigs
 {
     // AddonFadeMiddleBack draw; skipping it removes the black zone change fade (from Henchman)
     public const string FadeMiddleBackDraw     = "48 83 EC 28 80 B9 ?? ?? ?? ?? ?? 0F 84 ?? ?? ?? ?? 80 B9 ?? ?? ?? ?? ??";
-    public const string CountdownTimer         = "40 53 48 83 EC 40 80 79 38 00";
+    // Runs through `cmp byte [rcx+38]` and `mov [rcx+2C]`, so a patch moving the countdown fields FoodCheckHandler
+    // reads (0x38 active, 0x2C remaining) breaks this sig instead of silently misreading memory
+    public const string CountdownTimer         = "40 53 48 83 EC 40 80 79 38 00 48 8B D9 0F 84 ?? ?? ?? ?? 8B 41 28 89 41 2C";
     public const string LoadIconByID           = "E8 ?? ?? ?? ?? 41 8D 45 3E";
     public const string LobbyError             = "40 53 48 83 EC 30 48 8B D9 49 8B C8 E8 ?? ?? ?? ?? 8B D0";
     public const string MouseClickDelay        = "EB 3F B8 ?? ?? ?? ?? 48 8B D7";
-    public const string ReceiveEvent           = "44 0F B7 C2 4D 8B D1";
+    // Includes the event-type switch (6/7/9/12) so the pattern stays unique across patches
+    public const string ReceiveEvent           = "44 0F B7 C2 4D 8B D1 41 83 E8 06 74 ?? 41 83 E8 01 74 ?? 41 83 E8 02 74 ?? 41 83 F8 03";
     // Ground movement input (PlayerMoveController::ReadInput) and its two "is input enabled" checks,
     // same patterns as Lifestream's OverrideMovement.
     public const string RMIWalk                = "E8 ?? ?? ?? ?? 80 7B 3E 00 48 8D 3D";
