@@ -169,7 +169,9 @@ public sealed class Plugin : IDalamudPlugin
     private bool switchingCharacter;
     private string? pendingLifestreamArgs;
     private HousingBidRecord? pendingBid;
-    private (string district, int ward)? _loginZone;
+    // A reference so the pool-thread read in the login sequence can't see a half-written value
+    private sealed record LoginZone(string District, int Ward);
+    private volatile LoginZone? _loginZone;
     // The zone announcement only matters right after login; outside that window chat lines skip the regex
     private long loginZoneUntilMs;
     private string? lastKnownName;
@@ -575,7 +577,13 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnNoKillLobbyError(bool isAuth)
     {
-        if (!configuration.NoKillDisablePopup) noKillWindow.Show(noKillHandler.InterceptCount, lastKnownName, lastKnownWorld, noKillHandler.InterceptLog);
+        // Runs inside the lobby hook, so open UI on the next tick instead
+        if (!configuration.NoKillDisablePopup)
+        {
+            var (count, name, world) = (noKillHandler.InterceptCount, lastKnownName, lastKnownWorld);
+            Framework.RunOnTick(() => noKillWindow.Show(count, name, world, noKillHandler.InterceptLog));
+        }
+        // Stays synchronous: the CharaSelect dialogue handler reads this target as soon as it appears
         if (!isAuth && !string.IsNullOrEmpty(lastKnownName) && !string.IsNullOrEmpty(lastKnownWorld))
             noKillHandler.SetAutoLoginTarget(lastKnownName, lastKnownWorld);
     }
@@ -644,6 +652,7 @@ public sealed class Plugin : IDalamudPlugin
         else
         {
             pendingLifestreamArgs = destination;
+            pendingBid            = null; // a leftover bid would make the login sequence skip this teleport
             SwitchToCharacter(rec.Name, rec.World);
         }
     }
@@ -666,13 +675,14 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
+    // async void (it's handed out as an Action), so nothing may escape: an unhandled exception here kills the game
     private async void SwitchToCharacter(string name, string world)
     {
         switchingCharacter = true;
-        // Set by GoToDestination/GoToBid before switching, so the toast shows the full journey
-        var destLabel = LifestreamDestination.Describe(pendingLifestreamArgs);
         try
         {
+            // Set by GoToDestination/GoToBid before switching, so the toast shows the full journey
+            var destLabel = LifestreamDestination.Describe(Volatile.Read(ref pendingLifestreamArgs));
             await loginInfoHandler.QuickSaveAsync();
             // IPC must be called on the framework thread; after the async save we may be on a pool thread
             await Framework.RunOnFrameworkThread(() =>
@@ -692,9 +702,16 @@ public sealed class Plugin : IDalamudPlugin
         catch (Exception ex)
         {
             switchingCharacter = false;
+            // Otherwise the next login, even a manual one, would run this failed switch's teleport
+            Interlocked.Exchange(ref pendingLifestreamArgs, null);
+            Interlocked.Exchange(ref pendingBid, null);
             Log.Error(ex, "Failed during character switch to {Name}@{World}", name, world);
-            await Framework.RunOnFrameworkThread(() =>
-                ChatGui.PrintError($"[HF] Failed to switch to {name}@{world}. Is Lifestream installed and loaded?"));
+            try
+            {
+                await Framework.RunOnFrameworkThread(() =>
+                    ChatGui.PrintError($"[HF] Failed to switch to {name}@{world}. Is Lifestream installed and loaded?"));
+            }
+            catch (Exception printEx) { Log.Error(printEx, "Failed to report character switch error."); }
         }
     }
 
@@ -744,7 +761,7 @@ public sealed class Plugin : IDalamudPlugin
         if (_loginZone != null || Environment.TickCount64 > loginZoneUntilMs) return;
         var m = LoginZoneRx.Match(message.Message.ToString());
         if (m.Success)
-            _loginZone = (m.Groups[1].Value, int.Parse(m.Groups[2].Value));
+            _loginZone = new LoginZone(m.Groups[1].Value, int.Parse(m.Groups[2].Value));
     }
 
     private void OnLogin()
@@ -788,10 +805,9 @@ public sealed class Plugin : IDalamudPlugin
             await loginInfoHandler.RunAsync(token);
             var equipSent = await accessoryHandler.RunAsync(token);
 
-            var tp  = pendingLifestreamArgs;
-            var bid = pendingBid;
-            pendingLifestreamArgs = null;
-            pendingBid            = null;
+            // Written on the framework thread; take-and-clear each in one step so a new request isn't lost or run twice
+            var tp  = Interlocked.Exchange(ref pendingLifestreamArgs, null);
+            var bid = Interlocked.Exchange(ref pendingBid, null);
 
             if (tp != null)
             {
@@ -811,7 +827,7 @@ public sealed class Plugin : IDalamudPlugin
                 }
 
                 var zone = _loginZone;
-                if (bid != null && zone.HasValue && HousingDistricts.Normalize(zone.Value.district) == HousingDistricts.Normalize(bid.District) && zone.Value.ward == bid.Ward)
+                if (bid != null && zone != null && HousingDistricts.Normalize(zone.District) == HousingDistricts.Normalize(bid.District) && zone.Ward == bid.Ward)
                     Log.Debug("[GoToBid] Already in {D} W{W} after login, skipping teleport.", bid.District, bid.Ward);
                 else
                     await Framework.RunOnFrameworkThread(() => InvokeLifestreamTeleport(tp));
@@ -870,10 +886,14 @@ public sealed class Plugin : IDalamudPlugin
     private unsafe void OnReadyCheckInitiated(AgentReadyCheck* self)
     {
         readyCheckHook?.Original(self);
-        if (configuration.ClientFlashOnReadyCheck)
-            FlashTaskbar();
-        readyCheckHandler.OnBegin();
-        foodCheckHandler.OnReadyCheck();
+        try
+        {
+            if (configuration.ClientFlashOnReadyCheck)
+                FlashTaskbar();
+            readyCheckHandler.OnBegin();
+            foodCheckHandler.OnReadyCheck();
+        }
+        catch (Exception ex) { Log.Error(ex, "[HF] Ready check handler failed."); }
     }
 
     private void ApplyClientTitle()
@@ -962,7 +982,7 @@ public sealed class Plugin : IDalamudPlugin
         notesHandler.RequestUpdateDutyPreview -= OnRequestUpdateDutyPreview;
         notesHandler.Dispose();
         processMonitorHandler.Dispose();
-        configWindow.CancelTasks();
+        configWindow.Dispose();
         HookRegistry.Clear();
         FeatureFaults.Clear();
         charaSelectHandler.Dispose();

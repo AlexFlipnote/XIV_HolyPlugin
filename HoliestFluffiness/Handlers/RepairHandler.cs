@@ -94,7 +94,9 @@ public sealed unsafe class RepairHandler : IDisposable
         if (compNode == null || compNode->Component == null) return false;
         var comp = compNode->Component;
         if (comp->UldManager.NodeListCount <= 2) return false;
-        var timerNode = comp->UldManager.NodeList[2]->GetAsAtkTextNode();
+        var node = comp->UldManager.NodeList[2];
+        if (node == null) return false;
+        var timerNode = node->GetAsAtkTextNode();
         if (timerNode == null) return false;
         var ptr = (byte*)timerNode->NodeText.StringPtr;
         if ((nint)ptr == 0 || *ptr == 0) return false;

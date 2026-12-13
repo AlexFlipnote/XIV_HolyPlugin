@@ -12,7 +12,7 @@ using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
-public partial class ConfigWindow : Window
+public partial class ConfigWindow : Window, IDisposable
 {
     private readonly Configuration configuration;
     private readonly LoginInfoHandler loginInfoHandler;
@@ -198,6 +198,14 @@ public partial class ConfigWindow : Window
         testAllCts?.Cancel();
         accessoryCts?.Cancel();
         bulkUpdateCts?.Cancel();
+    }
+
+    // Plugin unload only; tasks already hold their tokens, so disposing the sources is safe
+    public void Dispose()
+    {
+        Common.CancelAndDispose(ref testAllCts);
+        Common.CancelAndDispose(ref accessoryCts);
+        Common.CancelAndDispose(ref bulkUpdateCts);
     }
 
     public override void OnClose()

@@ -72,7 +72,10 @@ public sealed class AntiAfkHandler : IDisposable
 
                 framework.RunOnFrameworkThread(() =>
                 {
-                    var m = UIModule.Instance()->GetInputTimerModule();
+                    var ui = UIModule.Instance();
+                    if (ui == null) return;
+                    var m = ui->GetInputTimerModule();
+                    if (m == null) return;
                     maxTimer = Math.Max(m->AfkTimer, Math.Max(m->ContentInputTimer, m->InputTimer));
                     if (config.AntiAfkRespectManualAfk)
                         manualAfk = objectTable[0] is IPlayerCharacter pc && Common.IsAfk(pc);

@@ -60,10 +60,10 @@ public partial class ConfigWindow
         PushButton();
         if (ImGui.Button("Test##loginall"))
         {
-            testAllCts?.Cancel();
-            testAllCts?.Dispose();
+            Common.CancelAndDispose(ref testAllCts);
             testAllCts = new CancellationTokenSource();
-            Task.Run(() => loginInfoHandler.RunAsync(testAllCts.Token, instant: true));
+            var token = testAllCts.Token; // read now: a second click disposes the source before the task runs
+            Task.Run(() => loginInfoHandler.RunAsync(token, instant: true));
         }
         PopButton();
         ImGui.EndDisabled();
@@ -129,10 +129,10 @@ public partial class ConfigWindow
         PushButton();
         if (ImGui.Button("Test##accessory"))
         {
-            accessoryCts?.Cancel();
-            accessoryCts?.Dispose();
+            Common.CancelAndDispose(ref accessoryCts);
             accessoryCts = new CancellationTokenSource();
-            Task.Run(() => accessoryHandler.RunAsync(accessoryCts.Token));
+            var token = accessoryCts.Token;
+            Task.Run(() => accessoryHandler.RunAsync(token));
         }
         PopButton();
 

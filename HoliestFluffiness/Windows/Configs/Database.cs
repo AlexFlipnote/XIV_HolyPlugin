@@ -275,8 +275,7 @@ public partial class ConfigWindow
     {
         if (chars.Count == 0) return;
         chars = [.. chars]; // the stale list is a shared cache; the run gets its own copy
-        bulkUpdateCts?.Cancel();
-        bulkUpdateCts?.Dispose();
+        Common.CancelAndDispose(ref bulkUpdateCts);
         bulkUpdateCts = new CancellationTokenSource();
         _ = RunBulkUpdateAsync(chars, bulkUpdateCts.Token);
     }

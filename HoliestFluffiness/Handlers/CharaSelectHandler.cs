@@ -88,6 +88,7 @@ public sealed class CharaSelectHandler : IDisposable
         if (name == null || world == null) return;
 
         noKillHandler.ClearAutoLogin();
+        // Identity only, compared by value later and never dereferenced
         var addr  = args.Addon.Address;
         // Retry dialogues (lobby 2002 etc) need a longer backoff before re-invoking Lifestream
         var delay = isRetry ? 5000 : 3000;
@@ -116,10 +117,14 @@ public sealed class CharaSelectHandler : IDisposable
         });
     }
 
-    private unsafe void DismissDialogueUnsafe(nint addr)
+    // Looked up fresh, since a pointer kept from setup may be freed if the dialogue closed meanwhile
+    private unsafe void DismissDialogueUnsafe(nint expected)
     {
-        var addon = (AtkUnitBase*)addr;
-        if (addon == null || !addon->IsReady) return;
+        var stage = AtkStage.Instance();
+        if (stage == null) return;
+        var addon = stage->RaptureAtkUnitManager->GetAddonByName("Dialogue");
+        // A different Dialogue opened since setup isn't ours to click
+        if (addon == null || (nint)addon != expected || !addon->IsReady) return;
 
         var btn = addon->GetComponentButtonById(4);
         if (btn == null) return;

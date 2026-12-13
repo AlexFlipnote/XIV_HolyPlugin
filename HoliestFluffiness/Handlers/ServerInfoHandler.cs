@@ -191,6 +191,7 @@ public sealed class ServerInfoHandler : IDisposable
         if (!shown) return;
 
         var gameFw  = GameFramework.Instance();
+        if (gameFw == null) return;
         var gameFps = (int)(gameFw->FrameRate + 0.5f);
 
         var now = Environment.TickCount64;
