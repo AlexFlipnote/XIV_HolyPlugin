@@ -218,7 +218,7 @@ public sealed class CharacterDb : IDisposable
         lock (dbLock) all = db.Table<CharacterRecord>().ToList();
         return [.. all
               .Where(r => string.Equals(r.World, world, StringComparison.OrdinalIgnoreCase))
-              .OrderBy(r => r.Slot == 0 ? int.MaxValue : r.Slot)];
+              .OrderBy(r => r.SlotSortKey)];
     }
 
     public List<CharacterRecord> GetAll()

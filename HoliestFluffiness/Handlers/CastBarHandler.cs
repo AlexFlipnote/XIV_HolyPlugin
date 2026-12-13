@@ -41,11 +41,11 @@ public sealed unsafe class CastBarHandler : IDisposable
         this.clientState    = clientState;
         this.log            = log;
 
-        teleportHook = Common.TryCreateHook<TeleportDelegate>(
+        teleportHook = Hooks.TryCreate<TeleportDelegate>(
             (nint)Telepo.MemberFunctionPointers.Teleport, TeleportDetour, gameInterop, log,
             "[HF] CastBar: Teleport hook failed.");
 
-        castBarOpenHook = Common.TryCreateHook<OpenCastBarDelegate>(
+        castBarOpenHook = Hooks.TryCreate<OpenCastBarDelegate>(
             (nint)ActionManager.MemberFunctionPointers.OpenCastBar, OpenCastBarDetour, gameInterop, log,
             "[HF] CastBar: OpenCastBar hook failed.");
 
@@ -126,13 +126,11 @@ public sealed unsafe class CastBarHandler : IDisposable
             if (row == null) return null;
 
             if (info.IsApartment)
-                return dataManager.GetExcelSheet<Lumina.Excel.Sheets.Addon>()
-                    ?.GetRowOrDefault(8518)?.Text.ExtractText();
+                return GameText.Addon(dataManager, 8518);
 
             if (info.IsSharedHouse)
             {
-                var template = dataManager.GetExcelSheet<Lumina.Excel.Sheets.Addon>()
-                    ?.GetRowOrDefault(8519)?.Text.ExtractText() ?? "";
+                var template = GameText.Addon(dataManager, 8519) ?? "";
                 return template
                     .Replace("%1", (info.Ward + 1).ToString())
                     .Replace("%2", (info.Plot + 1).ToString());

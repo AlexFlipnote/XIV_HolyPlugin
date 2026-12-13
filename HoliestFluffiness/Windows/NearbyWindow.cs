@@ -9,10 +9,6 @@ using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
 using Dalamud.Utility;
-using FFXIVClientStructs.FFXIV.Client.Game.Object;
-using FFXIVClientStructs.FFXIV.Client.System.String;
-using FFXIVClientStructs.FFXIV.Client.UI;
-using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
@@ -74,20 +70,20 @@ public sealed class NearbyWindow : Window
     public override bool DrawConditions()
     {
         if (config.NearbyHideInCombat && condition[ConditionFlag.InCombat]) return false;
-        if (config.NearbyHideInDuty && Common.IsBoundByDuty(condition)) return false;
+        if (config.NearbyHideInDuty && Conditions.IsBoundByDuty(condition)) return false;
         return true;
     }
 
     public override void PreDraw()
     {
-        Common.PushWindowTheme();
+        Styles.PushWindowTheme();
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
     }
 
     public override void PostDraw()
     {
-        Common.PopWindowTheme();
+        Styles.PopWindowTheme();
         ImGui.PopStyleVar(2);
     }
 
@@ -148,7 +144,7 @@ public sealed class NearbyWindow : Window
         ImGui.TableSetupColumn("World", ImGuiTableColumnFlags.WidthStretch, 2f);
         ImGui.TableSetupColumn("FC",    ImGuiTableColumnFlags.WidthStretch, 1f);
 
-        Common.PushTableHeader();
+        Styles.PushTableHeader();
         ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
 
         var leftmostIdx = ConfigTable.LeftmostVisibleColumn(5);
@@ -168,7 +164,7 @@ public sealed class NearbyWindow : Window
         ImGui.TableSetColumnIndex(4);
         if (leftmostIdx == 4) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
         ImGui.TableHeader("FC");
-        Common.PopTableHeader();
+        Styles.PopTableHeader();
 
         // The handler swaps these list references on update, so reference equality detects changes
         if (!ReferenceEquals(cachedNearbySource, handler.NearbyPlayers) ||
@@ -259,27 +255,27 @@ public sealed class NearbyWindow : Window
             if (leftmostIdx == 1) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
             if (config.NearbyColorJobs)
             {
-                Common.ColoredText(Common.JobRoleColor(p.JobAbbr), p.JobAbbr);
+                Ui.ColoredText(Theme.JobRoleColor(p.JobAbbr), p.JobAbbr);
             }
             else
-                Common.DimmedText(p.JobAbbr);
+                Ui.DimmedText(p.JobAbbr);
 
             ImGui.TableNextColumn();
             if (leftmostIdx == 2) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-            Common.DimmedText(p.Level.ToString());
+            Ui.DimmedText(p.Level.ToString());
 
             ImGui.TableNextColumn();
             if (leftmostIdx == 3) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-            Common.DimmedText(p.HomeWorld);
+            Ui.DimmedText(p.HomeWorld);
 
             ImGui.TableNextColumn();
             if (leftmostIdx == 4) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
             if (p.IsLocalFc)
             {
-                Common.ColoredText(config.NearbyColLocalFc, p.CompanyTag);
+                Ui.ColoredText(config.NearbyColLocalFc, p.CompanyTag);
             }
             else
-                Common.DimmedText(p.CompanyTag);
+                Ui.DimmedText(p.CompanyTag);
         }
 
         if (!hoveredNearbyRow)
@@ -330,7 +326,7 @@ public sealed class NearbyWindow : Window
         var avail = ImGui.GetContentRegionAvail();
         var size  = ImGui.CalcTextSize(text);
         ImGui.SetCursorPos(new Vector2(Math.Max(0, (avail.X - size.X) / 2f), Math.Max(0, (avail.Y - size.Y) / 2f)));
-        Common.DimmedText(text);
+        Ui.DimmedText(text);
 
         ImGui.EndChild();
     }
@@ -352,17 +348,17 @@ public sealed class NearbyWindow : Window
         var hasActive   = handler.CurrentTargeters.Count > 0;
 
         ImGui.SetCursorPosX(margin);
-        if (useRegex) Common.PushGoldButton(); else Common.PushGreyButton();
+        if (useRegex) Styles.PushGoldButton(); else Styles.PushGreyButton();
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
         if (ImGui.Button(regexLabel))
             useRegex = !useRegex;
         ImGui.PopStyleVar();
         ImGui.PopStyleColor(4);
         if (ImGui.IsItemHovered())
-            Common.Tooltip(useRegex ? "Regex search (click to disable)" : "Plain text search (click to enable regex)");
+            Ui.Tooltip(useRegex ? "Regex search (click to disable)" : "Plain text search (click to enable regex)");
 
         ImGui.SameLine(0f, regexGap);
-        Common.PushSearchInput();
+        Styles.PushSearchInput();
         if (!cachedRegexValid) ImGui.PushStyleColor(ImGuiCol.Border, Theme.ColRed);
         var searchW = ImGui.GetContentRegionAvail().X - margin
                       - (showHistory ? historyBtnW + ImGui.GetStyle().ItemSpacing.X : 0f);
@@ -371,16 +367,16 @@ public sealed class NearbyWindow : Window
         if (!cachedRegexValid)
         {
             ImGui.PopStyleColor();
-            if (ImGui.IsItemHovered()) Common.Tooltip("Invalid regex pattern");
+            if (ImGui.IsItemHovered()) Ui.Tooltip("Invalid regex pattern");
         }
-        Common.PopSearchInput();
+        Styles.PopSearchInput();
 
         if (showHistory)
         {
             ImGui.SameLine();
 
             var isActive = historyOpen || hasActive;
-            if (isActive) Common.PushGoldButton(); else Common.PushGreyButton();
+            if (isActive) Styles.PushGoldButton(); else Styles.PushGreyButton();
             ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
             if (ImGui.Button(historyLabel))
                 ToggleHistory();
@@ -450,7 +446,7 @@ public sealed class NearbyWindow : Window
 
     private void DrawHistoryPanel()
     {
-        Common.GoldText("Target History");
+        Ui.GoldText("Target History");
         ImGui.Separator();
         ImGui.Spacing();
 
@@ -468,13 +464,13 @@ public sealed class NearbyWindow : Window
 
         if (current.Count == 0 && previous.Count == 0)
         {
-            Common.DimmedText("No one is targeting you.");
+            Ui.DimmedText("No one is targeting you.");
         }
         else
         {
             if (current.Count > 0)
             {
-                Common.GoldText("Currently targeting you");
+                Ui.GoldText("Currently targeting you");
                 ImGui.Separator();
                 foreach (var t in current)
                     DrawTargeterRow(t, false);
@@ -483,7 +479,7 @@ public sealed class NearbyWindow : Window
             if (previous.Count > 0)
             {
                 if (current.Count > 0) ImGui.Spacing();
-                Common.DimmedText("Previously");
+                Ui.DimmedText("Previously");
                 ImGui.Separator();
                 foreach (var t in previous)
                     DrawTargeterRow(t, true);
@@ -508,12 +504,9 @@ public sealed class NearbyWindow : Window
 
     private void DrawTargeterRow(Targeter t, bool isHistory)
     {
-        var elapsed = DateTime.Now - t.When;
-        var timeStr = elapsed.TotalSeconds < 60 ? "just now"
-                    : elapsed.TotalMinutes < 60 ? $"{(int)elapsed.TotalMinutes}m ago"
-                    : $"{(int)elapsed.TotalHours}h ago";
+        var timeStr = TextFormat.Ago(DateTime.Now - t.When);
 
-        Common.ColoredText(isHistory ? Theme.ColOrange with { W = 0.4f } : Theme.ColOrange, $"{t.Name} @ {t.HomeWorld}");
+        Ui.ColoredText(isHistory ? Theme.ColOrange with { W = 0.4f } : Theme.ColOrange, $"{t.Name} @ {t.HomeWorld}");
         if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
             ImGui.OpenPopup($"##ctx{t.GameObjectId}");
 
@@ -556,65 +549,33 @@ public sealed class NearbyWindow : Window
         if (!forTargeter)
         {
             if (ImGui.MenuItem("Examine") && obj != null)
-                OpenExamine(obj.EntityId);
+                GameActions.Examine(obj.EntityId);
 
             if (ImGui.MenuItem("View Adventure Plate") && obj != null)
-                OpenAdventurePlate(obj);
+                GameActions.OpenAdventurePlate(obj);
         }
 
         if (ImGui.MenuItem("Target") && obj != null)
             targetManager.Target = obj;
 
         if (ImGui.MenuItem("Send Tell"))
-            SendTell(name, world);
+            GameActions.StartTell(name, world);
 
         if (!forTargeter)
         {
             if (ImGui.MenuItem("Invite to Party") && obj != null)
-                Common.ExecuteCommandOnTarget(targetManager, obj, "/partycmd add <t>");
+                GameCommands.ExecuteOnTarget(targetManager, obj, "/partycmd add <t>");
 
             if (ImGui.MenuItem("Add to Blacklist") && obj != null)
-                Common.ExecuteCommandOnTarget(targetManager, obj, "/blacklist add <t>");
+                GameCommands.ExecuteOnTarget(targetManager, obj, "/blacklist add <t>");
 
             if (ImGui.MenuItem("Find on Map") && obj != null)
-                OpenOnMap(obj.Position);
+                GameActions.FlagOnMap(obj.Position);
         }
 
         if (ImGui.MenuItem("Search on Lodestone"))
             Util.OpenLink($"https://na.finalfantasyxiv.com/lodestone/character/?q={Uri.EscapeDataString(name)}&worldname={Uri.EscapeDataString(world)}");
 
         ImGui.EndPopup();
-    }
-
-    private static unsafe void OpenExamine(uint entityId)
-    {
-        var agent = AgentInspect.Instance();
-        if (agent == null) return;
-        agent->ExamineCharacter(entityId);
-    }
-
-    private static unsafe void OpenAdventurePlate(Dalamud.Game.ClientState.Objects.Types.IGameObject obj)
-    {
-        var agent = AgentCharaCard.Instance();
-        if (agent == null) return;
-        agent->OpenCharaCard((GameObject*)obj.Address);
-    }
-
-    private static unsafe void SendTell(string name, string world)
-    {
-        var uiModule = UIModule.Instance();
-        if (uiModule == null) return;
-        // Native string, ours to free once the game has copied it into the chat box.
-        var str = Utf8String.FromString($"/tell {name}@{world} ");
-        uiModule->ProcessChatBoxEntry(str);
-        str->Dtor(true);
-    }
-
-    private static unsafe void OpenOnMap(Vector3 position)
-    {
-        var agent = AgentMap.Instance();
-        if (agent == null) return;
-        agent->SetFlagMapMarker(agent->CurrentTerritoryId, agent->CurrentMapId, position);
-        agent->OpenMap(agent->CurrentMapId, agent->CurrentTerritoryId);
     }
 }

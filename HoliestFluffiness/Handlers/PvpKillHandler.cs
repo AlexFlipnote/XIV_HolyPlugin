@@ -113,7 +113,7 @@ public sealed unsafe class PvpKillHandler : IDisposable
         this.log         = log;
 
         // Off unless the feature is on and we are in PvP; OnUpdate flips it
-        actorControlHook = Common.TryCreateHook<ActorControlDelegate>(
+        actorControlHook = Hooks.TryCreate<ActorControlDelegate>(
             (nint)PacketDispatcher.MemberFunctionPointers.HandleActorControlPacket, OnActorControl, gameInterop, log,
             "[HF] PvpKill: actor-control hook failed, the kill announcer is unavailable", enable: false);
 

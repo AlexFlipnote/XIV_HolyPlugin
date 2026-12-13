@@ -7,7 +7,6 @@ using Dalamud.Game.ClientState.Statuses;
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Hooking;
 using Dalamud.Plugin.Services;
-using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using Lumina.Excel.Sheets;
 
 namespace HoliestFluffiness.Handlers;
@@ -60,7 +59,7 @@ public class FoodCheckHandler : IDisposable
         clientState.Logout += OnLogout;
         clientState.TerritoryChanged += OnTerritoryChanged;
 
-        countdownHook = Common.TryCreateHookFromSignature<CountdownTimerDelegate>(
+        countdownHook = Hooks.TryCreateFromSignature<CountdownTimerDelegate>(
             Sigs.CountdownTimer, OnCountdownTimer, gameInterop, log,
             "[HF] FoodCheck: countdown hook failed, countdown trigger will not work.");
     }
@@ -71,7 +70,7 @@ public class FoodCheckHandler : IDisposable
         clientState.Logout -= OnLogout;
         clientState.TerritoryChanged -= OnTerritoryChanged;
         countdownHook?.Dispose();
-        Common.CancelAndDispose(ref clearCts);
+        Async.CancelAndDispose(ref clearCts);
     }
 
     // The countdown pointer belongs to the previous session/zone once these fire; clearing it stops
@@ -156,7 +155,6 @@ public class FoodCheckHandler : IDisposable
     private unsafe List<FoodCheckEntry> BuildEntries()
     {
         var result = new List<FoodCheckEntry>();
-        var hud    = AgentHUD.Instance();
 
         var characters = new Dictionary<uint, IPlayerCharacter>();
         foreach (var obj in objectTable)
@@ -175,7 +173,7 @@ public class FoodCheckHandler : IDisposable
             result.Add(new FoodCheckEntry(
                 member.Name.TextValue,
                 member.EntityId,
-                GetHudSlot(hud, member.EntityId),
+                PartyHud.FindSlot(member.EntityId),
                 remaining));
         }
 
@@ -192,14 +190,6 @@ public class FoodCheckHandler : IDisposable
             if (status.StatusId == WellFedStatusId)
                 return (int)status.RemainingTime;
         return 0;
-    }
-
-    private static unsafe int GetHudSlot(AgentHUD* hud, uint entityId)
-    {
-        if ((nint)hud == nint.Zero) return -1;
-        for (var i = 0; i < GameConstants.PartySize; i++)
-            if (hud->PartyMembers[i].EntityId == entityId) return i;
-        return -1;
     }
 
     private bool PassesDutyFilter()
@@ -240,7 +230,7 @@ public class FoodCheckHandler : IDisposable
         SoundEngine.PlayConfigured(config.FoodCheckSoundPath, SoundPaths.FoodCheck, config.FoodCheckSoundVolume);
     }
 
-    private void ScheduleClear(int delayMs) => Common.RunAfter(framework, ref clearCts, delayMs, Invalidate);
+    private void ScheduleClear(int delayMs) => Async.RunAfter(framework, ref clearCts, delayMs, Invalidate);
 }
 
 public readonly record struct FoodCheckEntry(string Name, uint EntityId, int HudSlot, int RemainingSeconds);

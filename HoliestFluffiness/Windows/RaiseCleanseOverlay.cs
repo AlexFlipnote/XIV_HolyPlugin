@@ -83,7 +83,7 @@ public class RaiseCleanseOverlay : HfOverlayWindow
 
         var party = (AddonPartyList*)gameGui.GetAddonByName(AddonNames.PartyList).Address;
         var hud   = AgentHUD.Instance();
-        if (party == null || hud == null || !Common.IsAddonVisible(&party->AtkUnitBase)) return;
+        if (party == null || hud == null || !Addons.IsAddonVisible(&party->AtkUnitBase)) return;
         var drawList = ImGui.GetWindowDrawList();
 
         if (DebugEnabled)
@@ -188,7 +188,7 @@ public class RaiseCleanseOverlay : HfOverlayWindow
     private static unsafe void DrawMember(ImDrawListPtr drawList, AddonPartyList* party, int idx, Vector4 color, string label,
         float progress = 1f, bool pulse = false)
     {
-        if (!Common.TryGetPartyRowRect(party, idx, out var min, out var max, out var rounding, out var scale)) return;
-        Common.DrawHighlightRect(drawList, min, max, rounding, color, label, pulse, scale, progress);
+        if (!Addons.TryGetPartyRowRect(party, idx, out var min, out var max, out var rounding, out var scale)) return;
+        OverlayDraw.DrawHighlightRect(drawList, min, max, rounding, color, label, pulse, scale, progress);
     }
 }

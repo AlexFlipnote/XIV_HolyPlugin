@@ -5,7 +5,6 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Fates;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
-using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 
 namespace HoliestFluffiness.Windows;
 
@@ -45,14 +44,14 @@ public sealed class FateListWindow : Window
 
     public override void PreDraw()
     {
-        Common.PushWindowTheme();
+        Styles.PushWindowTheme();
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
     }
 
     public override void PostDraw()
     {
-        Common.PopWindowTheme();
+        Styles.PopWindowTheme();
         ImGui.PopStyleVar(2);
     }
 
@@ -68,7 +67,7 @@ public sealed class FateListWindow : Window
             ImGui.Dummy(new Vector2(0, 12));
             const string msg = "No active FATEs in this area.";
             ImGui.SetCursorPosX((ImGui.GetWindowSize().X - ImGui.CalcTextSize(msg).X) * 0.5f);
-            Common.DimmedText(msg);
+            Ui.DimmedText(msg);
             return;
         }
 
@@ -91,7 +90,7 @@ public sealed class FateListWindow : Window
         ImGui.TableSetupColumn("Prog%", ImGuiTableColumnFlags.WidthStretch, 0.9f);
         ImGui.TableSetupColumn("Time",     ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.DefaultSort, 0.75f);
 
-        Common.TableHeadersRow();
+        Styles.TableHeadersRow();
 
         SortFates(fates);
 
@@ -134,14 +133,14 @@ public sealed class FateListWindow : Window
             labelLeftX  = Math.Min(labelLeftX, start.X - padX);
             labelRightX = Math.Max(labelRightX, start.X + ImGui.GetContentRegionAvail().X + padX);
             CenterCursorY(lineH);
-            Common.ColoredText(fate.HasBonus ? Theme.ColGold : Theme.ColWhite, fate.Name.TextValue);
+            Ui.ColoredText(fate.HasBonus ? Theme.ColGold : Theme.ColWhite, fate.Name.TextValue);
         }
 
         if (ImGui.TableSetColumnIndex(ColLevel))
         {
             if (rowY < 0) rowY = ImGui.GetCursorScreenPos().Y;
             CenterCursorY(lineH);
-            Common.DimmedText(LevelLabel(fate));
+            Ui.DimmedText(LevelLabel(fate));
         }
 
         // The cell background fills like a bar in proportion to completion, gold from 50% and red
@@ -185,9 +184,9 @@ public sealed class FateListWindow : Window
                 var col = ImGui.GetColorU32(Theme.ColGoldSub);
                 ImGui.TableSetBgColor(ImGuiTableBgTarget.CellBg, col, ColIcon);
                 ImGui.TableSetBgColor(ImGuiTableBgTarget.CellBg, col, ColName);
-                Common.Tooltip($"{fate.Name.TextValue}\nClick to flag on the map.");
+                Ui.Tooltip($"{fate.Name.TextValue}\nClick to flag on the map.");
                 if (ImGui.IsMouseClicked(ImGuiMouseButton.Left))
-                    FocusFateOnMap(fate);
+                    GameActions.FlagOnMap(fate.Position);
             }
         }
     }
@@ -199,7 +198,7 @@ public sealed class FateListWindow : Window
     {
         if (fate.State == FateState.Preparing || fate.TimeRemaining <= 0)
         {
-            Common.DimmedText("Pending");
+            Ui.DimmedText("Pending");
             return;
         }
 
@@ -207,7 +206,7 @@ public sealed class FateListWindow : Window
         var color = fate.TimeRemaining <= RedSeconds    ? Theme.ColRed
                   : fate.TimeRemaining <= YellowSeconds ? Theme.ColWarning
                   : Theme.ColWhite;
-        Common.ColoredText(color, text);
+        Ui.ColoredText(color, text);
     }
 
     // Sorts by the table's active sort column, falling back to time remaining.
@@ -243,14 +242,5 @@ public sealed class FateListWindow : Window
         return fate.MaxLevel > fate.Level
             ? $"{fate.Level}-{fate.MaxLevel}"
             : $"{fate.Level}";
-    }
-
-    private static unsafe void FocusFateOnMap(IFate fate)
-    {
-        var agent = AgentMap.Instance();
-        if (agent == null) return;
-        // The default map flag leaves the map's own FATE icon intact
-        agent->SetFlagMapMarker(agent->CurrentTerritoryId, agent->CurrentMapId, fate.Position);
-        agent->OpenMap(agent->CurrentMapId, agent->CurrentTerritoryId);
     }
 }

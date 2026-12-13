@@ -23,7 +23,9 @@ internal static class AddonNames
     internal const string TitleMenu           = "_TitleMenu";
 
     // Dialogs
+    internal const string SelectIconString      = "SelectIconString";
     internal const string SelectOk              = "SelectOk";
+    internal const string SelectString          = "SelectString";
     internal const string SelectYesno           = "SelectYesno";
     internal const string SelectYesNoTextScroll = "SelectYesNoTextScroll";
     internal const string Talk                  = "Talk";

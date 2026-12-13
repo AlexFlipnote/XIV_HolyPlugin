@@ -10,14 +10,14 @@ public partial class ConfigWindow
     {
         BeginSection("About", "A custom plugin made mostly for our FC, but shared to others too.");
         SectionRow();
-        Common.DimmedTextWrapped(
+        Ui.DimmedTextWrapped(
             "The plugin is named after our Free Company, when no existing plugin did exactly what we needed, " +
             "building our own felt like the natural next step, so we named it after home. " +
             "The gold-and-dark palette is pulled straight from our FC colours, because the plugin is part of the " +
             "experience and should look the part. As for why it exists: we have too many alts and other plugins " +
             "couldn't keep up with how we play, so we took matters into our own hands.");
         SectionRow();
-        Common.DimmedTextWrapped(
+        Ui.DimmedTextWrapped(
             "A lot of what's bundled here resembles other standalone plugins you may already know. Rather than " +
             "installing a dozen small plugins that each do one simple job, we folded them into one, cutting down " +
             "on boilerplate, reducing RAM and CPU usage, and keeping the overall code quality higher for better " +
@@ -26,9 +26,9 @@ public partial class ConfigWindow
         SubsectionLabel("Optional 3rd party plugins");
         bool lifestreamOn = LifestreamIpc.IsLoaded(pluginInterface);
         SectionRow();
-        Common.ColoredText(lifestreamOn ? Theme.ColGreen : Theme.ColRed, "Lifestream");
+        Ui.ColoredText(lifestreamOn ? Theme.ColGreen : Theme.ColRed, "Lifestream");
         ImGui.SameLine();
-        Common.DimmedTextWrapped(lifestreamOn ? "Enables switching to characters and travelling to housing plots directly from this plugin." : "Install Lifestream to enable character switching and housing plot travel.");
+        Ui.DimmedTextWrapped(lifestreamOn ? "Enables switching to characters and travelling to housing plots directly from this plugin." : "Install Lifestream to enable character switching and housing plot travel.");
 
         SubsectionLabel("Developer");
         SectionRow();
@@ -71,7 +71,7 @@ public partial class ConfigWindow
         if (entries.Count == 0)
         {
             SectionRow();
-            Common.DimmedTextWrapped("The changelog is bundled into release builds. Run 'make changelog' before building to include it in a local build.");
+            Ui.DimmedTextWrapped("The changelog is bundled into release builds. Run 'make changelog' before building to include it in a local build.");
             return;
         }
 
@@ -90,17 +90,17 @@ public partial class ConfigWindow
             if (e.Date is { } date)
             {
                 ImGui.SameLine();
-                Common.DimmedText(date.ToString("d MMM yyyy", CultureInfo.InvariantCulture));
+                Ui.DimmedText(date.ToString("d MMM yyyy", CultureInfo.InvariantCulture));
             }
             if (i == 0)
             {
                 ImGui.SameLine();
-                Common.GoldText("Latest");
+                Ui.GoldText("Latest");
             }
             if (isInstalled)
             {
                 ImGui.SameLine();
-                Common.DimmedText("(installed)");
+                Ui.DimmedText("(installed)");
             }
 
             if (!open) continue;
@@ -114,7 +114,7 @@ public partial class ConfigWindow
         if (e.Lines.Count == 0)
         {
             SectionRow();
-            Common.DimmedText("No notes for this release.");
+            Ui.DimmedText("No notes for this release.");
             ImGui.Dummy(new Vector2(0, 4));
             return;
         }
@@ -128,17 +128,17 @@ public partial class ConfigWindow
                     break;
                 case ChangelogLineKind.Heading:
                     SectionRow();
-                    Common.GoldText(text);
+                    Ui.GoldText(text);
                     break;
                 case ChangelogLineKind.Bullet:
                     SectionRow();
                     ImGui.Bullet();
                     ImGui.SameLine();
-                    Common.DimmedTextWrapped(text);
+                    Ui.DimmedTextWrapped(text);
                     break;
                 default:
                     SectionRow();
-                    Common.DimmedTextWrapped(text);
+                    Ui.DimmedTextWrapped(text);
                     break;
             }
         }

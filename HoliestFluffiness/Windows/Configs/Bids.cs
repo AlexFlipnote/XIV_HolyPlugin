@@ -34,7 +34,7 @@ public partial class ConfigWindow
                         bool isCurrent = currentKey != null && rec.Key == currentKey;
                         if (isCurrent)
                         {
-                            Common.GreenText(rec.Name);
+                            Ui.GreenText(rec.Name);
                         }
                         else if (lifestreamOn)
                         {
@@ -42,7 +42,7 @@ public partial class ConfigWindow
                             if (ImGui.Selectable($"{rec.Name}##sel{bid.Id}", false, ImGuiSelectableFlags.None))
                                 onGoToBid(rec, bid);
                             ImGui.PopStyleColor();
-                            if (ImGui.IsItemHovered()) Common.Tooltip($"Switch to {rec.Name} and teleport to {bid.District} W{bid.Ward} P{bid.Plot}");
+                            if (ImGui.IsItemHovered()) Ui.Tooltip($"Switch to {rec.Name} and teleport to {bid.District} W{bid.Ward} P{bid.Plot}");
                         }
                         else
                         {
@@ -51,7 +51,7 @@ public partial class ConfigWindow
                     }
                     else
                     {
-                        Common.DimmedText(bid.CharacterKey);
+                        Ui.DimmedText(bid.CharacterKey);
                     }
                 }),
             new("World", 2, ImGuiTableColumnFlags.None, 0,
@@ -80,7 +80,7 @@ public partial class ConfigWindow
                     ImGui.PushStyleColor(ImGuiCol.Text, armed ? Theme.ColRed : Theme.ColWhiteDim);
                     if (ImGui.SmallButton($"X##{t.Bid.Id}") && armed) onDelete(t.Bid.Id);
                     ImGui.PopStyleColor();
-                    if (ImGui.IsItemHovered()) Common.Tooltip("Hold Ctrl and click to delete this bid");
+                    if (ImGui.IsItemHovered()) Ui.Tooltip("Hold Ctrl and click to delete this bid");
                     PopButton();
                 }),
         ];
@@ -91,7 +91,7 @@ public partial class ConfigWindow
         if (cachedBids == null) LoadBids();
 
         bool lifestreamOn  = LifestreamIpc.IsLoaded(pluginInterface);
-        string? currentKey = Common.GetCurrentPlayerKey(objectTable);
+        string? currentKey = Player.CurrentKey(objectTable);
 
         int bidCount = cachedBids?.Count ?? 0;
         BeginSection(

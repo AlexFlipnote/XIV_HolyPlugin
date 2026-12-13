@@ -279,13 +279,13 @@ public sealed class CharacterFolderHandler : IDisposable
             }
         }
 
-        if (!Common.TryGetLocalPlayer(objectTable, out var player)) return;
+        if (!Player.TryGetLocal(objectTable, out var player)) return;
         var cid = PlayerState.Instance()->ContentId;
         if (cid == 0) return;
 
-        var world = Common.WorldName(player);
+        var world = Player.WorldName(player);
         if (string.IsNullOrEmpty(world)) return;
-        var key = Common.CharacterKey(player);
+        var key = Player.CharacterKey(player);
         if (current?.Key != key || current.ContentId != cid)
             current = Folder(key, player.Name.TextValue, world, cid);
 

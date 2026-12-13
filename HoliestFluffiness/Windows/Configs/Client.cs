@@ -156,7 +156,7 @@ public partial class ConfigWindow
             "Adds /media for a small player window. /media next, prev, toggle and now also work in macros.");
 
         if (configuration.MediaEnabled && mediaHandler is { IsAvailable: false })
-            Common.DimmedTextWrapped("Windows media sessions are not available here (for example under Wine).");
+            Ui.DimmedTextWrapped("Windows media sessions are not available here (for example under Wine).");
 
         ImGui.Dummy(new Vector2(0, 4));
 
@@ -181,7 +181,7 @@ public partial class ConfigWindow
         var column = ImGui.GetCursorPosX() + 150f;
         ConfigCheckbox("Job and EXP##mediabarjob", configuration.MediaBarShowJob, v => configuration.MediaBarShowJob = v);
         ImGui.SameLine(column);
-        Common.DimmedText("Bottom left, the game's own line");
+        Ui.DimmedText("Bottom left, the game's own line");
         ImGui.EndDisabled();
 
         ConfigCheckbox(
@@ -199,9 +199,9 @@ public partial class ConfigWindow
 
         var tagsHelper = "Tags: <song> | <artist> | <app> | <time>";
         if (mediaHandler?.Current is { Title.Length: > 0 } song)
-            Common.DimmedText($"{tagsHelper}\nPreview: {MediaDtrHandler.Format(configuration.MediaDtrFormat, song)}");
+            Ui.DimmedText($"{tagsHelper}\nPreview: {MediaDtrHandler.Format(configuration.MediaDtrFormat, song)}");
         else
-            Common.DimmedText(tagsHelper);
+            Ui.DimmedText(tagsHelper);
         ImGui.EndDisabled();
         ImGui.EndDisabled();
 

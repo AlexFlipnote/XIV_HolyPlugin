@@ -241,7 +241,7 @@ public sealed class Plugin : IDalamudPlugin
         apartmentSweepWindow   = new ApartmentSweepWindow(apartmentSweepHandler);
         houseReminderHandler   = new HouseReminderHandler(configuration, characterDb, Framework, ClientState, ObjectTable, Condition, Log);
         houseReminderWindow    = new HouseReminderWindow(houseReminderHandler, rec => GoToDestination(rec, "home"),
-                                     () => Common.GetCurrentPlayerKey(ObjectTable), HouseReminderBusyReason);
+                                     () => Player.CurrentKey(ObjectTable), HouseReminderBusyReason);
         characterFolderHandler = new CharacterFolderHandler(configuration, characterDb, Framework, ClientState, ObjectTable, Log,
                                      PluginInterface.GetPluginConfigDirectory());
         characterFolderWindow  = new CharacterFolderWindow(configuration, characterFolderHandler, characterDb);
@@ -297,7 +297,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             configuration.FpsLimitEnabled = !configuration.FpsLimitEnabled;
             configuration.Save();
-            Common.ShowToast("FPS limit", configuration.FpsLimitEnabled
+            Toasts.Show("FPS limit", configuration.FpsLimitEnabled
                 ? $"{configuration.FpsLimitTarget} FPS (Locked)"
                 : "Unlocked", 3f);
         });
@@ -402,7 +402,7 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.Draw += windowSystem.Draw;
         PluginInterface.UiBuilder.Draw += nearbyWindow.DrawMarkers;
         PluginInterface.UiBuilder.Draw += mediaExpBarHandler.DrawOverlay;
-        PluginInterface.UiBuilder.Draw += Common.DrawToasts;
+        PluginInterface.UiBuilder.Draw += Toasts.Draw;
         PluginInterface.UiBuilder.OpenConfigUi += OpenConfigUi;
         PluginInterface.UiBuilder.OpenMainUi   += OpenMainUi;
 
@@ -419,7 +419,7 @@ public sealed class Plugin : IDalamudPlugin
         ChatGui.ChatMessage += OnChatMessageZone;
         unsafe
         {
-            readyCheckHook = Common.TryCreateHook<InitiateReadyCheckDelegate>(
+            readyCheckHook = Hooks.TryCreate<InitiateReadyCheckDelegate>(
                 (nint)AgentReadyCheck.MemberFunctionPointers.InitiateReadyCheck,
                 OnReadyCheckInitiated, GameInterop, Log,
                 "[HF] ReadyCheck: InitiateReadyCheck hook failed, ready-check overlay disabled.");
@@ -663,13 +663,13 @@ public sealed class Plugin : IDalamudPlugin
     {
         if (ObjectTable[0] is not IPlayerCharacter player) { ChatGui.PrintError("[HF] Not logged in."); return; }
 
-        var world = Common.WorldName(player);
+        var world = Player.WorldName(player);
         if (string.IsNullOrEmpty(world)) { ChatGui.PrintError("[HF] Could not determine home world."); return; }
 
         var slotted = characterDb.GetByWorld(world).Where(r => r.Slot > 0).ToList();
         if (slotted.Count == 0) { ChatGui.PrintError($"[HF] No characters with known slots found for {world}."); return; }
 
-        var currentKey = Common.CharacterKey(player);
+        var currentKey = Player.CharacterKey(player);
         int idx = slotted.FindIndex(r => r.Key == currentKey);
         if (idx < 0) idx = 0;
 
@@ -689,7 +689,7 @@ public sealed class Plugin : IDalamudPlugin
         var args = $"{rec.World}, {bid.District}, ward {bid.Ward}, plot {bid.Plot}";
 
         var currentKey = ObjectTable[0] is IPlayerCharacter player
-            ? Common.CharacterKey(player)
+            ? Player.CharacterKey(player)
             : null;
 
         if (currentKey == rec.Key)
@@ -713,7 +713,7 @@ public sealed class Plugin : IDalamudPlugin
     private void GoToDestination(CharacterRecord rec, string destination)
     {
         var currentKey = ObjectTable[0] is IPlayerCharacter player
-            ? Common.CharacterKey(player)
+            ? Player.CharacterKey(player)
             : null;
 
         if (currentKey == rec.Key)
@@ -758,7 +758,7 @@ public sealed class Plugin : IDalamudPlugin
             // IPC must be called on the framework thread; after the async save we may be on a pool thread
             await Framework.RunOnFrameworkThread(() =>
             {
-                Common.ShowToast(
+                Toasts.Show(
                     "Swap character",
                     destLabel == null
                         ? $"Switching to {name} ({world})"
@@ -799,7 +799,7 @@ public sealed class Plugin : IDalamudPlugin
             !LifestreamIpc.IsLoaded(PluginInterface) ? "Needs Lifestream installed and loaded." :
             switchingCharacter                                  ? "Switching characters, hold on." :
             IsLifestreamBusy()                                  ? "Lifestream is busy, wait for it to finish." :
-            ClientState.IsLoggedIn && Common.IsBetweenAreas(Condition) ? "Wait for the loading screen to finish." :
+            ClientState.IsLoggedIn && Conditions.IsBetweenAreas(Condition) ? "Wait for the loading screen to finish." :
             null;
         return houseBusyReason;
     }
@@ -861,7 +861,7 @@ public sealed class Plugin : IDalamudPlugin
         if (ObjectTable[0] is IPlayerCharacter player)
         {
             lastKnownName  = player.Name.TextValue;
-            lastKnownWorld = Common.WorldName(player);
+            lastKnownWorld = Player.WorldName(player);
         }
         noKillHandler.ClearReconnecting();
         UpdateClientTitle();
@@ -884,7 +884,7 @@ public sealed class Plugin : IDalamudPlugin
             while (!token.IsCancellationRequested)
             {
                 bool loading = true;
-                await Framework.RunOnFrameworkThread(() => { loading = Common.IsBetweenAreas(Condition); });
+                await Framework.RunOnFrameworkThread(() => { loading = Conditions.IsBetweenAreas(Condition); });
                 if (!loading) break;
                 await Task.Delay(500, token);
             }
@@ -1024,7 +1024,7 @@ public sealed class Plugin : IDalamudPlugin
     public void Dispose()
     {
         Framework.Update -= OnClientTitleFrameworkUpdate;
-        PluginInterface.UiBuilder.Draw -= Common.DrawToasts;
+        PluginInterface.UiBuilder.Draw -= Toasts.Draw;
         SetWindowText(windowHandle, originalTitle);
         ClientState.Login  -= OnLogin;
         ClientState.Logout -= OnLogout;

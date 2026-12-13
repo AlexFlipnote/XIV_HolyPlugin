@@ -48,10 +48,7 @@ public sealed record MediaSnapshot(
     private string? display;
     public string Display => display ??= Artist.Length > 0 ? $"{Title} - {Artist}" : Title;
 
-    public string TimeText => HasTimeline ? $"{FormatTime(LivePosition)} / {FormatTime(Duration)}" : "";
-
-    public static string FormatTime(TimeSpan t) =>
-        t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
+    public string TimeText => HasTimeline ? $"{TextFormat.Clock(LivePosition)} / {TextFormat.Clock(Duration)}" : "";
 }
 
 // Reads whatever Spotify, foobar2000, a browser, etc. is playing through Windows' global media session

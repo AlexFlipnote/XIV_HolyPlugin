@@ -45,7 +45,7 @@ public sealed class NoKillHandler : IDisposable
     public NoKillHandler(Configuration config, IGameInteropProvider gameInterop, IPluginLog log)
     {
         this.log = log;
-        hook = Common.TryCreateHookFromSignature<LobbyErrorDelegate>(
+        hook = Hooks.TryCreateFromSignature<LobbyErrorDelegate>(
             Sigs.LobbyError, Detour, gameInterop, log,
             "[HF] NoKill: sig scan failed.", enable: config.NoKillEnabled);
     }

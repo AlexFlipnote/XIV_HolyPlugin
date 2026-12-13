@@ -60,14 +60,14 @@ public sealed class NotesWindow : Window
 
     public override void PreDraw()
     {
-        Common.PushWindowTheme();
+        Styles.PushWindowTheme();
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
     }
 
     public override void PostDraw()
     {
-        Common.PopWindowTheme();
+        Styles.PopWindowTheme();
         ImGui.PopStyleVar(2);
     }
 
@@ -192,17 +192,17 @@ public sealed class NotesWindow : Window
 
         // Gold = will auto-show in popouts ("Popout" setting on), plain white = won't
         ImGui.SetCursorPos(new Vector2(rowStart.X + indent, rowStart.Y + topPad));
-        Common.ColoredText(n.Enabled ? Theme.ColGold : Theme.ColWhite, n.Pinned ? $"* {n.Title}" : n.Title);
+        Ui.ColoredText(n.Enabled ? Theme.ColGold : Theme.ColWhite, n.Pinned ? $"* {n.Title}" : n.Title);
 
         var scopeY = rowStart.Y + topPad + lineH + lineGap;
         ImGui.SetCursorPos(new Vector2(rowStart.X + indent, scopeY));
-        Common.DimmedText(NoteScopeLine(n));
+        Ui.DimmedText(NoteScopeLine(n));
 
         if (hasDutyLine)
         {
             // Muted gold so the duty line reads as a tag, distinct from the scope line.
             ImGui.SetCursorPos(new Vector2(rowStart.X + indent, scopeY + lineH + lineGap));
-            Common.ColoredText(Theme.ColWhiteDim, $"- {DutyName(n.DutyId!.Value)}");
+            Ui.ColoredText(Theme.ColWhiteDim, $"- {DutyName(n.DutyId!.Value)}");
         }
 
         ImGui.SetCursorPos(rowEnd);
@@ -285,7 +285,7 @@ public sealed class NotesWindow : Window
         var avail = ImGui.GetContentRegionAvail();
         var size  = ImGui.CalcTextSize(text);
         ImGui.SetCursorPos(new Vector2(Math.Max(0, (avail.X - size.X) / 2f), Math.Max(0, (avail.Y - size.Y) / 2f)));
-        Common.DimmedText(text);
+        Ui.DimmedText(text);
         ImGui.EndChild();
     }
 
@@ -297,17 +297,17 @@ public sealed class NotesWindow : Window
         const float  margin       = 8f;
 
         ImGui.SetCursorPosX(margin);
-        Common.PushGoldButton();
+        Styles.PushGoldButton();
         if (ImGui.Button(newNoteLabel))
             CreateNote();
-        Common.PopGoldButton();
+        Styles.PopGoldButton();
 
         ImGui.SameLine();
-        Common.PushSearchInput();
+        Styles.PushSearchInput();
         var searchW = ImGui.GetContentRegionAvail().X - margin;
         ImGui.SetNextItemWidth(searchW);
         ImGui.InputTextWithHint("##notessearch", SearchHint(), ref searchText, 64);
-        Common.PopSearchInput();
+        Styles.PopSearchInput();
 
         // Right-click the search box to pick a filter; the hint text shows the active one.
         if (ImGui.IsItemHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
@@ -510,7 +510,7 @@ public sealed class NotesWindow : Window
     private void DrawEditHeader()
     {
         ImGui.AlignTextToFramePadding();
-        Common.GoldText(isDraft ? "Create Note" : "Edit Note");
+        Ui.GoldText(isDraft ? "Create Note" : "Edit Note");
 
         var dutyLabel = editDutyId is int boundId ? DutyName(boundId) : "General note";
         var dutyBtnW  = ImGui.CalcTextSize(dutyLabel).X + ImGui.GetStyle().FramePadding.X * 2;
@@ -520,13 +520,13 @@ public sealed class NotesWindow : Window
         if (avail > dutyBtnW)
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + avail - dutyBtnW);
 
-        Common.PushGoldButton();
+        Styles.PushGoldButton();
         if (ImGui.Button($"{dutyLabel}##dutypicker", new Vector2(dutyBtnW, 0)))
         {
             dutyPickerSearch = "";
             ImGui.OpenPopup("##dutypickerpopup");
         }
-        Common.PopGoldButton();
+        Styles.PopGoldButton();
 
         DrawDutyPickerPopup();
 
@@ -538,16 +538,16 @@ public sealed class NotesWindow : Window
     {
         const float saveW = 70f, settingsW = 80f, gap = 8f;
 
-        Common.PushGoldButton();
+        Styles.PushGoldButton();
         if (ImGui.Button("Save", new Vector2(saveW, 0)))
             SaveIfDirty();
-        Common.PopGoldButton();
+        Styles.PopGoldButton();
 
         ImGui.SameLine(0, gap);
-        Common.PushGreyButton();
+        Styles.PushGreyButton();
         if (ImGui.Button("Settings##notesettings", new Vector2(settingsW, 0)))
             ImGui.OpenPopup("##notesettingspopup");
-        Common.PopGreyButton();
+        Styles.PopGreyButton();
         DrawSettingsPopup();
 
         DrawDeleteButton();
@@ -584,10 +584,10 @@ public sealed class NotesWindow : Window
     // change here commits immediately instead of waiting for the bottom Save button.
     private void DrawSettingsPopup()
     {
-        Common.PushGoldCombo();
+        Styles.PushGoldCombo();
         if (ImGui.BeginPopup("##notesettingspopup"))
         {
-            Common.PushGoldCheckbox();
+            Styles.PushGoldCheckbox();
             var popoutLabel = editDutyId != null ? "Popout on duty##enabled" : "Popout on login##enabled";
             var changed  = ImGui.Checkbox(popoutLabel, ref editEnabled);
             changed |= ImGui.Checkbox("Global note##global", ref editIsGlobal);
@@ -597,19 +597,19 @@ public sealed class NotesWindow : Window
             ImGui.BeginDisabled(editDutyId == null);
             changed |= ImGui.Checkbox("Hide on combat, remind on wipe##hideoncombat", ref editHideOnCombat);
             ImGui.EndDisabled();
-            Common.PopGoldCheckbox();
+            Styles.PopGoldCheckbox();
 
             if (changed) { dirty = true; SaveIfDirty(); }
 
             ImGui.EndPopup();
         }
-        Common.PopGoldCombo();
+        Styles.PopGoldCombo();
     }
 
     private void DrawDutyPickerPopup()
     {
         ImGui.SetNextWindowSize(new Vector2(260, 300), ImGuiCond.Appearing);
-        Common.PushGoldCombo();
+        Styles.PushGoldCombo();
         if (ImGui.BeginPopup("##dutypickerpopup"))
         {
             if (ImGui.Selectable("No duty (General note)"))
@@ -657,6 +657,6 @@ public sealed class NotesWindow : Window
 
             ImGui.EndPopup();
         }
-        Common.PopGoldCombo();
+        Styles.PopGoldCombo();
     }
 }

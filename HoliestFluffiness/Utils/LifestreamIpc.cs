@@ -19,5 +19,5 @@ internal static class LifestreamIpc
         IsBusy, Abort, ChangeCharacter, GoToHousingAddress, HousingAethernetTeleportById, GetActiveResidentialAetheryte,
     ];
 
-    internal static bool IsLoaded(IDalamudPluginInterface pi) => Common.IsPluginLoaded(pi, PluginName);
+    internal static bool IsLoaded(IDalamudPluginInterface pi) => InstalledPlugins.IsLoaded(pi, PluginName);
 }

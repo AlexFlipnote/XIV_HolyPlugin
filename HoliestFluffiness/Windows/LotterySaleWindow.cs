@@ -86,10 +86,10 @@ public sealed class LotterySaleWindow : Window
             nextParseMs     = now + ReparseMs;
             sale = Parse(ReadAllText(addon));
 
-            if (sale != null && Common.TryGetLocalPlayer(objectTable, out var player))
+            if (sale != null && Player.TryGetLocal(objectTable, out var player))
             {
                 world = player.CurrentWorld.ValueNullable?.Name.ExtractText();
-                RefreshOwnBid(Common.CharacterKey(player), sale);
+                RefreshOwnBid(Player.CharacterKey(player), sale);
             }
         }
 
@@ -122,33 +122,33 @@ public sealed class LotterySaleWindow : Window
 
         autoCopiedKey = key;
         ImGui.SetClipboardText(CopyText(sale));
-        Common.ShowToast("Lottery", "Sale auto-copied to clipboard.");
+        Toasts.Show("Lottery", "Sale auto-copied to clipboard.");
     }
 
     public override unsafe void PreDraw()
     {
-        Common.PushWindowTheme();
+        Styles.PushWindowTheme();
 
         var addon = GetAddon();
         if (addon == null || addon->WindowNode == null) return;
 
         var win = &addon->WindowNode->AtkResNode;
-        var topLeft = Common.GetNodePosition(win);
+        var topLeft = Addons.GetNodePosition(win);
         ImGui.SetNextWindowPos(new Vector2(topLeft.X + win->Width * addon->Scale, topLeft.Y), ImGuiCond.Always);
         ImGui.SetNextWindowSize(new Vector2(WindowWidth, win->Height * addon->Scale), ImGuiCond.Always);
     }
 
-    public override void PostDraw() => Common.PopWindowTheme();
+    public override void PostDraw() => Styles.PopWindowTheme();
 
     public override void Draw()
     {
         if (sale == null) return;
 
-        Common.GoldText($"{sale.District} W{sale.Ward} P{sale.Plot}");
+        Ui.GoldText($"{sale.District} W{sale.Ward} P{sale.Plot}");
         if (!string.IsNullOrEmpty(world))
         {
             ImGui.SameLine();
-            Common.DimmedText(world);
+            Ui.DimmedText(world);
         }
 
         ImGui.Separator();
@@ -160,14 +160,14 @@ public sealed class LotterySaleWindow : Window
         var chance = 100.0 / pool;
         if (ownBid != null)
         {
-            Common.GreenText($"Entered (#{ownBid.BidNumber}, {(ownBid.BidType == BidType.FC ? "FC" : "Private")})");
+            Ui.GreenText($"Entered (#{ownBid.BidNumber}, {(ownBid.BidType == BidType.FC ? "FC" : "Private")})");
             ImGui.TextUnformatted($"Chance of winning: {FormatChance(chance)}");
         }
         else
         {
             ImGui.TextUnformatted($"Chance if you enter: {FormatChance(chance)}");
         }
-        Common.DimmedText($"1 in {pool}");
+        Ui.DimmedText($"1 in {pool}");
 
         ImGui.Dummy(new Vector2(0, 4));
 
@@ -187,13 +187,13 @@ public sealed class LotterySaleWindow : Window
         var bottomY = ImGui.GetWindowHeight() - buttonHeight - ImGui.GetStyle().WindowPadding.Y;
         if (ImGui.GetCursorPosY() < bottomY) ImGui.SetCursorPosY(bottomY);
 
-        Common.PushGoldButton();
+        Styles.PushGoldButton();
         if (ImGui.Button("Copy sale##hflotterycopy", new Vector2(-1, 0)))
         {
             ImGui.SetClipboardText(CopyText(sale));
-            Common.ShowToast("Lottery", "Sale copied to clipboard.");
+            Toasts.Show("Lottery", "Sale copied to clipboard.");
         }
-        Common.PopGoldButton();
+        Styles.PopGoldButton();
     }
 
     // "[Phantom] Mist W17 P45 M -> 44 (16,000,000)". Readable without the plugin or site, and the
@@ -211,7 +211,7 @@ public sealed class LotterySaleWindow : Window
 
     private static void Row(string label, string value)
     {
-        Common.DimmedText($"{label}:");
+        Ui.DimmedText($"{label}:");
         ImGui.SameLine(60f * ImGuiHelpers.GlobalScale);
         ImGui.TextUnformatted(value);
     }
@@ -271,10 +271,7 @@ public sealed class LotterySaleWindow : Window
 
         for (var i = 0; i < addon->AtkValuesCount; i++)
         {
-            var val = &addon->AtkValues[i];
-            var t = (byte)val->Type;
-            if (t != 8 && t != 33) continue; // 8 = String, 33 = String8
-            var s = val->String.ToString();
+            var s = Addons.ReadAtkString(&addon->AtkValues[i]);
             if (!string.IsNullOrEmpty(s)) parts.Add(s);
         }
 
@@ -293,6 +290,6 @@ public sealed class LotterySaleWindow : Window
 
     private unsafe AtkUnitBase* GetAddon()
     {
-        return Common.GetVisibleAddon(gameGui, AddonNames.HousingSignBoard);
+        return Addons.GetVisibleAddon(gameGui, AddonNames.HousingSignBoard);
     }
 }

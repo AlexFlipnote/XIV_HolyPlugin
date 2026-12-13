@@ -22,8 +22,7 @@ public sealed unsafe class DutyTimerHandler : IDisposable
         this.config         = config;
         this.addonLifecycle = addonLifecycle;
 
-        timeRemainingLabel = dataManager.GetExcelSheet<Lumina.Excel.Sheets.Addon>()
-            ?.GetRowOrDefault(2780)?.Text.ExtractText() ?? "Time remaining";
+        timeRemainingLabel = GameText.Addon(dataManager, 2780) ?? "Time remaining";
 
         addonLifecycle.RegisterListener(AddonEvent.PostRequestedUpdate, AddonNames.ContentsFinderConfirm, OnConfirmUpdate);
         addonLifecycle.RegisterListener(AddonEvent.PostUpdate,          AddonNames.ContentsFinderReady,   OnReadyUpdate);

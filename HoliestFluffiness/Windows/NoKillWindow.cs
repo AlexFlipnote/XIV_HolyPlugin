@@ -34,47 +34,47 @@ public class NoKillWindow : Window
     public override void PreDraw()
     {
         ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
-        Common.PushPopupTheme();
+        Styles.PushPopupTheme();
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16, 12));
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
     }
 
     public override void PostDraw()
     {
-        Common.PopPopupTheme();
+        Styles.PopPopupTheme();
         ImGui.PopStyleVar(2);
     }
 
     public override void Draw()
     {
-        Common.GoldText("A lobby error was intercepted.");
+        Ui.GoldText("A lobby error was intercepted.");
 
-        Common.DimmedText("The error was converted to a connection lost.");
-        Common.DimmedText("Auto-dismiss + reconnect will be attempted.");
+        Ui.DimmedText("The error was converted to a connection lost.");
+        Ui.DimmedText("Auto-dismiss + reconnect will be attempted.");
 
         ImGui.Dummy(new Vector2(0, 4));
 
-        Common.DimmedText($"Intercepted this session: {interceptCount}");
+        Ui.DimmedText($"Intercepted this session: {interceptCount}");
 
         if (interceptLog.Count > 0)
         {
             var start = Math.Max(0, interceptLog.Count - 5);
             for (int i = interceptLog.Count - 1; i >= start; i--)
-                Common.DimmedText($"- {interceptLog[i]:HH:mm:ss}");
+                Ui.DimmedText($"- {interceptLog[i]:HH:mm:ss}");
         }
 
         var charLabel = (autoLoginName != null && autoLoginWorld != null)
             ? $"{autoLoginName} @ {autoLoginWorld}"
             : "none";
-        Common.DimmedText($"Reconnect target: {charLabel}");
+        Ui.DimmedText($"Reconnect target: {charLabel}");
 
         ImGui.Dummy(new Vector2(0, 4));
 
         const float btnW = 80f;
-        Common.CenterCursorForWidth(btnW);
-        Common.PushGoldButton();
+        Ui.CenterCursorForWidth(btnW);
+        Styles.PushGoldButton();
         if (ImGui.Button("OK", new Vector2(btnW, 0)))
             IsOpen = false;
-        Common.PopGoldButton();
+        Styles.PopGoldButton();
     }
 }

@@ -425,7 +425,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
                 var toastMsg = BuildChatMessage(character, fc, plate, privateHouse, fcHouse);
                 if (toastMsg != null)
                     await framework.RunOnFrameworkThread(() =>
-                        Common.ShowToast(
+                        Toasts.Show(
                             "Character Info", toastMsg.ToString(),
                             durationSec: 10f));
                 break;
@@ -496,7 +496,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
             if (objectTable[0] is not IPlayerCharacter pc) return;
 
             var name  = pc.Name.TextValue;
-            var world = Common.WorldName(pc);
+            var world = Player.WorldName(pc);
             var dc    = pc.HomeWorld.ValueNullable is { } hw ? DataCenters.NameFor(hw) : "";
 
             if (name.Length == 0 || world == null) return;
@@ -518,7 +518,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
         // Tag and name both go blank while bound by a duty, so report unconfirmed and keep the cache
         bool boundByDuty = false;
         await framework.RunOnFrameworkThread(() =>
-            boundByDuty = Common.IsBoundByDuty(condition));
+            boundByDuty = Conditions.IsBoundByDuty(condition));
         if (boundByDuty) return new FcRead(null, Confirmed: false);
 
         var attempts = instant ? 1 : 10;
@@ -716,12 +716,12 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
             unsafe
             {
                 var addon = GetFcWindowAddon();
-                alreadyOpen = addon != null && Common.IsAddonVisible(addon);
+                alreadyOpen = addon != null && Addons.IsAddonVisible(addon);
             }
         });
 
         if (!alreadyOpen)
-            await framework.RunOnFrameworkThread(() => Common.ExecuteCommand(FcWindowOpenCommand));
+            await framework.RunOnFrameworkThread(() => GameCommands.Execute(FcWindowOpenCommand));
 
         for (var i = 0; i < 20; i++)
         {

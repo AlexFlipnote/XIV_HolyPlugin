@@ -99,13 +99,13 @@ public sealed class WardInfoWindow : Window
     }
 
     // Docked: locks to the native menu's right edge and height each frame, without close/pin chrome. Otherwise a normal window.
-    // Uses WindowNode, not RootNode (invisible margin), and Common.GetNodePosition for the full parent-chain scale.
+    // Uses WindowNode, not RootNode (invisible margin), and Addons.GetNodePosition for the full parent-chain scale.
     // Our auto-sweep-all or Lifestream is driving the character; don't dock or accept input.
     private bool IsBusy => handler.IsAutoSweeping || apartmentSweep.IsRunning || isLifestreamBusy();
 
     public override unsafe void PreDraw()
     {
-        Common.PushWindowTheme();
+        Styles.PushWindowTheme();
 
         // Don't dock while busy; it would reshape the window and hide its close button mid-automation.
         var addon = GetAddon();
@@ -119,7 +119,7 @@ public sealed class WardInfoWindow : Window
         if (docked)
         {
             var win = &addon->WindowNode->AtkResNode;
-            var topLeft = Common.GetNodePosition(win);
+            var topLeft = Addons.GetNodePosition(win);
             var pos = new Vector2(topLeft.X + win->Width * addon->Scale, topLeft.Y);
             ImGui.SetNextWindowPos(pos, ImGuiCond.Always);
             ImGui.SetNextWindowSize(new Vector2(WindowWidth, win->Height * addon->Scale), ImGuiCond.Always);
@@ -131,7 +131,7 @@ public sealed class WardInfoWindow : Window
         }
     }
 
-    public override void PostDraw() => Common.PopWindowTheme();
+    public override void PostDraw() => Styles.PopWindowTheme();
 
     public override void Draw()
     {
@@ -176,7 +176,7 @@ public sealed class WardInfoWindow : Window
             if (!showAll && current == null)
             {
                 ImGui.Dummy(new Vector2(0, 12));
-                Common.DimmedText("No wards recorded yet - browse wards or press Sweep.");
+                Ui.DimmedText("No wards recorded yet - browse wards or press Sweep.");
                 return;
             }
 
@@ -208,7 +208,7 @@ public sealed class WardInfoWindow : Window
             if (rowsBuf.Count == 0)
             {
                 ImGui.Dummy(new Vector2(0, 12));
-                Common.DimmedText("No wards recorded yet - browse wards or press Sweep.");
+                Ui.DimmedText("No wards recorded yet - browse wards or press Sweep.");
                 return;
             }
 
@@ -323,26 +323,26 @@ public sealed class WardInfoWindow : Window
 
         UpdateSearchRegex();
 
-        if (useRegex) Common.PushGoldButton(); else Common.PushGreyButton();
+        if (useRegex) Styles.PushGoldButton(); else Styles.PushGreyButton();
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
         if (ImGui.Button(regexLabel))
             useRegex = !useRegex;
         ImGui.PopStyleVar();
         ImGui.PopStyleColor(4);
         if (ImGui.IsItemHovered())
-            Common.Tooltip(useRegex ? "Regex search (click to disable)" : "Plain text search (click to enable regex)");
+            Ui.Tooltip(useRegex ? "Regex search (click to disable)" : "Plain text search (click to enable regex)");
 
         ImGui.SameLine(0f, regexGap);
-        Common.PushSearchInput();
+        Styles.PushSearchInput();
         if (!cachedSearchRegexValid) ImGui.PushStyleColor(ImGuiCol.Border, Theme.ColRed);
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
         ImGui.InputTextWithHint("##wardinfosearch", "Search owner/FC...", ref search, 64);
         if (!cachedSearchRegexValid)
         {
             ImGui.PopStyleColor();
-            if (ImGui.IsItemHovered()) Common.Tooltip("Invalid regex pattern");
+            if (ImGui.IsItemHovered()) Ui.Tooltip("Invalid regex pattern");
         }
-        Common.PopSearchInput();
+        Styles.PopSearchInput();
     }
 
     // Recompiled only when the pattern or the regex toggle actually changes, not every frame.
@@ -504,7 +504,7 @@ public sealed class WardInfoWindow : Window
             apartmentSweep.Start(current);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            Common.Tooltip(lifestream
+            Ui.Tooltip(lifestream
                 ? "Visits every apartment building in this district (ward 1-30, main and subdivision)\nand stops at the first one with a vacant room. Uses Lifestream for travel."
                 : "Requires Lifestream to be installed and loaded.");
     }
@@ -523,7 +523,7 @@ public sealed class WardInfoWindow : Window
             handler.StartSweep();
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered())
-            Common.Tooltip("Clicks through the wards currently shown in the open menu to fill in the table faster.\nOnly runs while you keep the menu open.");
+            Ui.Tooltip("Clicks through the wards currently shown in the open menu to fill in the table faster.\nOnly runs while you keep the menu open.");
     }
 
     // Standalone counterpart to Sweep: sweeps every district on this world in turn. Cancel stops it at any point.
@@ -551,7 +551,7 @@ public sealed class WardInfoWindow : Window
             handler.StartAutoSweepAll();
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered())
-            Common.Tooltip("Teleports to each housing district's gateway aetheryte, opens its ward menu, and sweeps it - repeating until every district is done.\nRuns unattended once started; press Cancel to stop early.");
+            Ui.Tooltip("Teleports to each housing district's gateway aetheryte, opens its ward menu, and sweeps it - repeating until every district is done.\nRuns unattended once started; press Cancel to stop early.");
     }
 
     // Invisible Selectable spanning every column for full-row hover, like NearbyWindow. Tooltip shows the address.
@@ -571,7 +571,7 @@ public sealed class WardInfoWindow : Window
         ImGui.PopStyleColor(3);
 
         if (ImGui.IsItemHovered())
-            Common.Tooltip($"{world}, {district}, Ward {r.WardNumber + 1} ({TenantTag(r.Tenant)}), Plot {r.PlotIndex + 1}");
+            Ui.Tooltip($"{world}, {district}, Ward {r.WardNumber + 1} ({TenantTag(r.Tenant)}), Plot {r.PlotIndex + 1}");
 
         if (clicked && !docked)
         {
@@ -598,7 +598,7 @@ public sealed class WardInfoWindow : Window
             color = open ? Theme.ColGreen : Theme.ColRed;
         }
 
-        Common.ColoredText(color, label);
+        Ui.ColoredText(color, label);
     }
 
     private static string TenantTag(TenantType tenant) => tenant switch
@@ -626,6 +626,6 @@ public sealed class WardInfoWindow : Window
 
     private unsafe AtkUnitBase* GetAddon()
     {
-        return Common.GetVisibleAddon(gameGui, AddonNames.HousingSelectBlock);
+        return Addons.GetVisibleAddon(gameGui, AddonNames.HousingSelectBlock);
     }
 }

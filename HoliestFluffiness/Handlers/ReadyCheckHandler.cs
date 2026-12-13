@@ -43,7 +43,7 @@ public class ReadyCheckHandler : IDisposable
 
         unsafe
         {
-            endHook = Common.TryCreateHook<EndReadyCheckDelegate>(
+            endHook = Hooks.TryCreate<EndReadyCheckDelegate>(
                 (nint)AgentReadyCheck.MemberFunctionPointers.EndReadyCheck, OnEnd, gameInterop, log,
                 "[HF] ReadyCheck: EndReadyCheck hook failed, overlay will not clear on its own.");
         }
@@ -54,8 +54,8 @@ public class ReadyCheckHandler : IDisposable
     {
         framework.Update -= OnUpdate;
         endHook?.Dispose();
-        Common.CancelAndDispose(ref clearCts);
-        Common.CancelAndDispose(ref notReadyCts);
+        Async.CancelAndDispose(ref clearCts);
+        Async.CancelAndDispose(ref notReadyCts);
     }
 
     // Called from Plugin.cs's InitiateReadyCheck hook
@@ -122,7 +122,7 @@ public class ReadyCheckHandler : IDisposable
                 if (e.ReadyState is ReadyCheckStatus.NotReady or ReadyCheckStatus.MemberNotPresent)
                     notReady.Add(e.Name);
             if (notReady.Count > 0)
-                Common.RunAfter(framework, ref notReadyCts, 500,
+                Async.RunAfter(framework, ref notReadyCts, 500,
                     () => chatGui.Print($"[HF] Not ready: {string.Join(", ", notReady)}"));
         }
 
@@ -245,27 +245,23 @@ public class ReadyCheckHandler : IDisposable
         ScheduleClear(1000);
     }
 
-    private void ScheduleClear(int delayMs) => Common.RunAfter(framework, ref clearCts, delayMs, Invalidate);
+    private void ScheduleClear(int delayMs) => Async.RunAfter(framework, ref clearCts, delayMs, Invalidate);
 
     public unsafe HUDIndex? GetHUDIndex(ulong contentId, uint entityId)
     {
-        if (contentId == 0 && entityId is 0 or GameConstants.InvalidEntityId) return null;
+        if (contentId == 0 && !PartyHud.IsValidEntity(entityId)) return null;
         var proxy = InfoProxyCrossRealm.Instance();
         var gm = GroupManager.Instance();
         var hud = AgentHUD.Instance();
         if (proxy == null || gm == null || hud == null) return null;
 
-        for (var i = 0; i < GameConstants.PartySize; i++)
-        {
-            var c = hud->PartyMembers[i];
-            if (contentId > 0 && contentId == c.ContentId) return new(false, 0, i);
-            if (entityId > 0 && entityId != GameConstants.InvalidEntityId && entityId == c.EntityId) return new(false, 0, i);
-        }
+        var slot = PartyHud.FindSlot(entityId, contentId);
+        if (slot >= 0) return new(false, 0, slot);
 
         if (gm->MainGroup.MemberCount > 0)
         {
             for (var i = 0; i < GameConstants.RaidMemberSlots; i++)
-                if (entityId > 0 && entityId != GameConstants.InvalidEntityId && entityId == hud->RaidMemberIds[i])
+                if (PartyHud.IsValidEntity(entityId) && entityId == hud->RaidMemberIds[i])
                     return new(false, i / GameConstants.PartySize + 1, i % GameConstants.PartySize);
         }
         else if (proxy->IsCrossRealm)

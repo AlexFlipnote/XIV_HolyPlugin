@@ -50,7 +50,7 @@ public class NotesHandler : IDisposable
     public event Action<List<NoteRecord>, int?>? RequestUpdateDutyPreview;
 
     public bool IsInDuty =>
-        Common.IsBoundByDuty(condition);
+        Conditions.IsBoundByDuty(condition);
 
     public int? CurrentDutyId
     {
@@ -62,7 +62,7 @@ public class NotesHandler : IDisposable
         }
     }
 
-    public string? CurrentCharacterKey => Common.GetCurrentPlayerKey(objectTable);
+    public string? CurrentCharacterKey => Player.CurrentKey(objectTable);
 
     // Enabled, applicable to this character, and duty-bound notes only while in that duty
     public List<NoteRecord> GetApplicableNotes()

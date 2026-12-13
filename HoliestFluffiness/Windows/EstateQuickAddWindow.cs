@@ -56,7 +56,7 @@ public sealed class EstateQuickAddWindow : Window
 
     public override unsafe void PreOpenCheck()
     {
-        var addon = Enabled ? Common.GetVisibleAddon(gameGui, AddonNames.HousingSignBoard) : null;
+        var addon = Enabled ? Addons.GetVisibleAddon(gameGui, AddonNames.HousingSignBoard) : null;
         var now   = Environment.TickCount64;
         if (addon == null)
         {
@@ -85,18 +85,18 @@ public sealed class EstateQuickAddWindow : Window
 
     public override unsafe void PreDraw()
     {
-        Common.PushWindowTheme();
+        Styles.PushWindowTheme();
 
-        var addon = Common.GetVisibleAddon(gameGui, AddonNames.HousingSignBoard);
+        var addon = Addons.GetVisibleAddon(gameGui, AddonNames.HousingSignBoard);
         if (addon == null || addon->WindowNode == null) return;
 
         var win = &addon->WindowNode->AtkResNode;
-        var topLeft = Common.GetNodePosition(win);
+        var topLeft = Addons.GetNodePosition(win);
         // Pivot at the bottom-left, so the window sits right on top of the placard whatever its height
         ImGui.SetNextWindowPos(topLeft, ImGuiCond.Always, new Vector2(0, 1));
     }
 
-    public override void PostDraw() => Common.PopWindowTheme();
+    public override void PostDraw() => Styles.PopWindowTheme();
 
     public override void Draw()
     {
@@ -105,19 +105,19 @@ public sealed class EstateQuickAddWindow : Window
         if (saved != null)
         {
             ImGui.AlignTextToFramePadding();
-            Common.GoldText($"Already added as \"{saved.Name}\"");
+            Ui.GoldText($"Already added as \"{saved.Name}\"");
             ImGui.SameLine();
-            Common.PushGoldButton();
+            Styles.PushGoldButton();
             if (ImGui.Button("Edit##hfestatequickedit"))
                 onEdit(saved.Id);
-            Common.PopGoldButton();
+            Styles.PopGoldButton();
             return;
         }
 
-        Common.PushGreenButton();
+        Styles.PushGreenButton();
         if (ImGui.Button("Add to addresses##hfestatequickadd"))
             onAdd(plot.District, plot.Ward, plot.Plot);
-        Common.PopGreenButton();
+        Styles.PopGreenButton();
     }
 
     private static EstatePlot? Parse(string text)

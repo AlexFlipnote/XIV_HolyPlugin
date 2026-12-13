@@ -35,11 +35,11 @@ public sealed unsafe class LoginEnhancementHandler : IDisposable
 
         addonLifecycle.RegisterListener(AddonEvent.PostSetup, AddonNames.Logo, OnLogoSetup);
 
-        charaSelectHook = Common.TryCreateHook<UpdateCharaSelectDelegate>(
+        charaSelectHook = Hooks.TryCreate<UpdateCharaSelectDelegate>(
             (nint)AgentLobby.MemberFunctionPointers.UpdateCharaSelectDisplay, CharaSelectDetour, gameInterop, log,
             "[HF] LoginEnhancement: UpdateCharaSelectDisplay hook failed.");
 
-        loginWaitHook = Common.TryCreateHook<OpenLoginWaitDelegate>(
+        loginWaitHook = Hooks.TryCreate<OpenLoginWaitDelegate>(
             (nint)AgentLobby.MemberFunctionPointers.OpenLoginWaitDialog, LoginWaitDetour, gameInterop, log,
             "[HF] LoginEnhancement: OpenLoginWaitDialog hook failed.");
     }
@@ -53,7 +53,7 @@ public sealed unsafe class LoginEnhancementHandler : IDisposable
         {
             var addon = (AtkUnitBase*)args.Addon.Address;
             if (addon == null) return;
-            Common.FireIntCallback(addon, 0);
+            Addons.FireIntCallback(addon, 0);
             addon->Hide(false, false, 1);
         }
         catch (Exception ex) { log.Warning(ex, "[HF] LoginEnhancement: skip logo failed."); }

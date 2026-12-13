@@ -59,7 +59,7 @@ public sealed unsafe class RepairHandler : IDisposable
             log.Warning(ex, "[HF] Repair: LoadIconByID sig failed.");
         }
 
-        receiveEventHook = Common.TryCreateHookFromSignature<ReceiveEventDelegate>(
+        receiveEventHook = Hooks.TryCreateFromSignature<ReceiveEventDelegate>(
             Sigs.ReceiveEvent, OnReceiveEvent, gameInterop, log,
             "[HF] Repair: ReceiveEvent hook failed; hover tooltip disabled.");
 

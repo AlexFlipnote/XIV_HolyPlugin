@@ -49,7 +49,7 @@ public sealed unsafe class RenderingHandler : IDisposable
         this.condition       = condition;
         this.pluginInterface = pluginInterface;
 
-        fadeHook = Common.TryCreateHookFromSignature<FadeDrawDelegate>(
+        fadeHook = Hooks.TryCreateFromSignature<FadeDrawDelegate>(
             Sigs.FadeMiddleBackDraw, FadeDetour, gameInterop, log,
             "[HF] Rendering: skip fade sig scan failed.", enable: config.SkipFadeEnabled);
 
@@ -66,7 +66,7 @@ public sealed unsafe class RenderingHandler : IDisposable
     private static void FadeDetour(nint addon) { }
 
     private bool IsInTransition() =>
-        Common.IsBetweenAreas(condition) ||
+        Conditions.IsBetweenAreas(condition) ||
         condition[ConditionFlag.OccupiedInCutSceneEvent] || condition[ConditionFlag.WatchingCutscene] ||
         condition[ConditionFlag.WatchingCutscene78];
 

@@ -358,55 +358,14 @@ public sealed class ServerInfoHandler : IDisposable
 
     // The real FFXIV server from the process' own TCP table, rather than guessing from the DC's lobby IP. Null (so
     // dcFallbackAddress is used) when the table can't be read or nothing matches, e.g. at character select or mid zone change.
-    private const int AfInet = 2;
-    private const int TcpTableOwnerPidConnections = 4;
-    private const int TcpStateListen = 2;
-
-    private static readonly (ushort Min, ushort Max)[] XivPortRanges =
-    [
-        (54992, 54994),
-        (55006, 55007),
-        (55021, 55040),
-        (55296, 55551),
-    ];
-
+    // The game's live connection to its server, found by remote port
     private IPAddress? DetectRealServerAddress()
     {
         try
         {
-            var size = 0;
-            _ = GetExtendedTcpTable(IntPtr.Zero, ref size, false, AfInet, TcpTableOwnerPidConnections);
-            if (size <= 0) return null;
-
-            var buffer = Marshal.AllocHGlobal(size);
-            try
-            {
-                if (GetExtendedTcpTable(buffer, ref size, false, AfInet, TcpTableOwnerPidConnections) != 0)
-                    return null;
-
-                var pid      = Environment.ProcessId;
-                var rowSize  = Marshal.SizeOf<TcpRow>();
-                var rowCount = Marshal.ReadInt32(buffer);
-                var rowsPtr  = buffer + 4;
-
-                for (var i = 0; i < rowCount && size - (4 + i * rowSize) >= rowSize; i++)
-                {
-                    var row = Marshal.PtrToStructure<TcpRow>(rowsPtr + i * rowSize);
-                    if (row.State == TcpStateListen || (int)row.OwningPid != pid) continue;
-
-                    var port = (ushort)IPAddress.NetworkToHostOrder((short)(ushort)row.RemotePort);
-                    if (!XivPortRanges.Any(r => port >= r.Min && port <= r.Max)) continue;
-
-                    var remote = new IPAddress(row.RemoteAddr);
-                    if (IPAddress.IsLoopback(remote)) continue;
-
-                    return remote;
-                }
-            }
-            finally
-            {
-                Marshal.FreeHGlobal(buffer);
-            }
+            foreach (var row in TcpTable.ReadTcp4((uint)Environment.ProcessId))
+                if (GameConstants.GamePortLabel(row.RemotePort) != null && !IPAddress.IsLoopback(row.Remote))
+                    return row.Remote;
         }
         catch (Exception ex)
         {
@@ -418,21 +377,6 @@ public sealed class ServerInfoHandler : IDisposable
         }
 
         return null;
-    }
-
-    [DllImport("iphlpapi.dll", SetLastError = true)]
-    private static extern uint GetExtendedTcpTable(IntPtr tcpTable, ref int size, bool sort, int ipVersion,
-        int tableClass, uint reserved = 0);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private readonly struct TcpRow
-    {
-        public readonly uint State;
-        public readonly uint LocalAddr;
-        public readonly uint LocalPort;
-        public readonly uint RemoteAddr;
-        public readonly uint RemotePort;
-        public readonly uint OwningPid;
     }
 
     public void Dispose()

@@ -82,7 +82,7 @@ public partial class ConfigWindow
         var locationHelp   = $"Tags: {LocationInfo.Tags}\n{LocationInfo.ShortHint}";
         if (previewText.Length > 0)
             locationHelp += $"\nPreview: {previewText}\nTooltip: {previewTooltip.Replace("\n", " / ")}";
-        Common.DimmedText(locationHelp);
+        Ui.DimmedText(locationHelp);
         ImGui.EndDisabled();
 
         // ── Ward Info ──────────────────────────────────────────────────────────
@@ -105,7 +105,7 @@ public partial class ConfigWindow
             "Copies the sale to your clipboard as soon as a lottery \"For Sale\" placard opens, same as " +
             "pressing \"Copy sale\". Overwrites whatever was on the clipboard.");
         RowGap();
-        Common.DimmedText("Auto districts to check:");
+        Ui.DimmedText("Auto districts to check:");
         DrawWardInfoAutoSweepCheckbox("Mist##wardinfoautosweepmist",
             configuration.WardInfoAutoSweepMist, v => configuration.WardInfoAutoSweepMist = v);
         DrawWardInfoAutoSweepCheckbox("The Lavender Beds##wardinfoautosweeplavenderbeds",
@@ -200,7 +200,7 @@ public partial class ConfigWindow
             v => configuration.RepairLowThreshold = v, width: 200, format: "%.0f%%");
 
         SectionRow();
-        Common.DimmedText(repairLowDesc);
+        Ui.DimmedText(repairLowDesc);
         ImGui.EndGroup();
         Anchor("repairlow", "Low gear repair threshold", repairLowDesc);
 
@@ -218,7 +218,7 @@ public partial class ConfigWindow
             v => configuration.RepairCriticalThreshold = v, width: 200, format: "%.0f%%");
 
         SectionRow();
-        Common.DimmedText(repairCritDesc);
+        Ui.DimmedText(repairCritDesc);
         ImGui.EndGroup();
         Anchor("repaircrit", "Critical gear repair threshold", repairCritDesc);
 
@@ -231,7 +231,7 @@ public partial class ConfigWindow
             repairHandler.TestPct = testing ? null : 69f;
         PopButton();
         ImGui.SameLine();
-        Common.DimmedText("Simulates 69% gear condition to preview the debuff icon.");
+        Ui.DimmedText("Simulates 69% gear condition to preview the debuff icon.");
 
         // ── Food check ────────────────────────────────────────────────────────
         SubsectionLabel("Food Check Helper",
@@ -281,7 +281,7 @@ public partial class ConfigWindow
         ImGui.EndDisabled();
 
         RowGap();
-        Common.DimmedText("Duty scope (combine freely, at least one must be ticked):");
+        Ui.DimmedText("Duty scope (combine freely, at least one must be ticked):");
         ConfigCheckbox(
             "High-end duty##foodscopehighend",
             configuration.FoodCheckScopeHighEnd,
@@ -333,7 +333,7 @@ public partial class ConfigWindow
             readyCheckHandler.Simulate();
         PopButton();
         ImGui.SameLine();
-        Common.DimmedText("Simulates a ready check for 1 second");
+        Ui.DimmedText("Simulates a ready check for 1 second");
         ImGui.EndDisabled();
 
         // ── Raise and cleanse ─────────────────────────────────────────────────
@@ -361,7 +361,7 @@ public partial class ConfigWindow
         ImGui.EndDisabled();
 
         RowGap(2);
-        Common.DimmedTextWrapped("Colours");
+        Ui.DimmedTextWrapped("Colours");
         SectionRow();
         ConfigColorEdit4("Already raised##raisecolraised", configuration.RaiseColRaised, v => configuration.RaiseColRaised = v);
         ImGui.SameLine(0, 20);
@@ -395,7 +395,7 @@ public partial class ConfigWindow
             title: "Raise and cleanse: debug preview");
         ImGui.EndDisabled();
         ImGui.SameLine();
-        Common.DimmedText("Previews on the top party list row, not saved");
+        Ui.DimmedText("Previews on the top party list row, not saved");
 
         // ── Combat hits ───────────────────────────────────────────────────────
         SubsectionLabel("Combat Hits",
@@ -529,7 +529,7 @@ public partial class ConfigWindow
     private void DrawPvpKillCallouts(string header, PvpKillHandler.Callout[] callouts)
     {
         RowGap(6);
-        Common.DimmedText(header);
+        Ui.DimmedText(header);
 
         foreach (var c in callouts)
         {
@@ -574,7 +574,7 @@ public partial class ConfigWindow
         if (firstSet) SectionRow();
         else RowGap(6);
 
-        Common.DimmedTextWrapped(label);
+        Ui.DimmedTextWrapped(label);
 
         ImGui.SameLine();
         PushButton();
@@ -622,7 +622,7 @@ public partial class ConfigWindow
                 (ok, p) => { if (ok) setSound(p); });
         PopButton();
         ImGui.SameLine();
-        Common.DimmedText(string.IsNullOrEmpty(sound) ? "Default sound" : $"Current: {Path.GetFileName(sound)}");
+        Ui.DimmedText(string.IsNullOrEmpty(sound) ? "Default sound" : $"Current: {Path.GetFileName(sound)}");
 
         SectionRow();
         ImGui.SetNextItemWidth(160);

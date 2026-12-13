@@ -43,7 +43,7 @@ public sealed unsafe class DrawSheatheHandler : IDisposable
         this.objectTable = objectTable;
         this.log         = log;
 
-        hook = Common.TryCreateHook<SetUnsheathedDelegate>(
+        hook = Hooks.TryCreate<SetUnsheathedDelegate>(
             (nint)WeaponState.MemberFunctionPointers.SetUnsheathed, OnSetUnsheathed, gameInterop, log,
             "[HF] DrawSheathe: failed to hook SetUnsheathed, feature disabled.");
 
@@ -70,7 +70,7 @@ public sealed unsafe class DrawSheatheHandler : IDisposable
             pendingEmote = null;
             // Arm first: the emote's SetUnsheathed can fire synchronously from inside ExecuteCommand
             passThroughEmoteToggle = true;
-            Common.ExecuteCommand(emote);
+            GameCommands.Execute(emote);
         }
     }
 

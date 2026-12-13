@@ -106,7 +106,7 @@ internal static class ConfigTable
             }
         }
 
-        Common.PushTableHeader();
+        Styles.PushTableHeader();
         ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
 
         var leftmostIdx = LeftmostVisibleColumn(columns.Count);
@@ -119,7 +119,7 @@ internal static class ConfigTable
                 ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
             ImGui.TableHeader(col.Flags.HasFlag(ImGuiTableColumnFlags.NoHeaderLabel) ? "" : col.Label);
         }
-        Common.PopTableHeader();
+        Styles.PopTableHeader();
 
         var sortSpecs = ImGui.TableGetSortSpecs();
         bool rowsSwapped = !lastSortedRows.TryGetValue(tableId, out var lastRows) || !ReferenceEquals(lastRows, rows);
@@ -177,7 +177,7 @@ public partial class ConfigWindow
         {
             ImGui.SameLine();
             if (ImGui.Button($"Reset widths##{tableId}")) ConfigTable.RequestWidthReset(tableId);
-            if (ImGui.IsItemHovered()) Common.Tooltip("Put every column back to its default width. Hidden columns and column order stay as they are.");
+            if (ImGui.IsItemHovered()) Ui.Tooltip("Put every column back to its default width. Hidden columns and column order stay as they are.");
         }
         PopButton();
         if (trailing != null) { ImGui.SameLine(); trailing(); }

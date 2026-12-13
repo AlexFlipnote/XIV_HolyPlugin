@@ -62,7 +62,7 @@ public sealed unsafe class CombatHitHandler : IDisposable
 
         flyTextGui.FlyTextCreated += OnFlyText;
 
-        screenLogHook = Common.TryCreateHook<AddToScreenLogDelegate>(
+        screenLogHook = Hooks.TryCreate<AddToScreenLogDelegate>(
             (nint)BattleLog.MemberFunctionPointers.AddToScreenLogWithScreenLogKind, OnScreenLog, gameInterop, log,
             "[HF] CombatHit: screen-log hook failed, damage crits still work but heal-crit ownership will not");
     }

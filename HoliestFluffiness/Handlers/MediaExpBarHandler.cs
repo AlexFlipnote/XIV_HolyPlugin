@@ -148,7 +148,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
     private bool TryDrawOverlay()
     {
         if (!overriding || timeNode == null || Song is not { } song) return false;
-        var addon = Common.GetVisibleAddon(gameGui, AddonNames.Exp);
+        var addon = Addons.GetVisibleAddon(gameGui, AddonNames.Exp);
         if (addon == null) return false;
 
         var scale    = addon->Scale;
@@ -160,7 +160,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         for (var i = 0; i < textRects.Length; i++)
         {
             var node = i == 0 ? &labelNode->AtkResNode : &timeNode->AtkResNode;
-            var tMin = Common.GetNodePosition(node) + viewport;
+            var tMin = Addons.GetNodePosition(node) + viewport;
             textRects[i] = (tMin, tMin + new Vector2(node->Width, node->Height) * scale);
         }
 
@@ -171,7 +171,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         Vector2 seekMin = default, seekMax = default;
         if (track != null)
         {
-            var trackMin  = Common.GetNodePosition(track) + viewport;
+            var trackMin  = Addons.GetNodePosition(track) + viewport;
             var trackSize = new Vector2(track->Width, track->Height) * scale;
             var pad       = new Vector2(0, Math.Max(0f, SeekMinHeight * scale - trackSize.Y) / 2f);
             seekMin = trackMin - pad;
@@ -196,7 +196,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         for (var i = 0; showButtons && i < Buttons.Length; i++)
         {
             var node   = &((AtkTextNode*)buttonNodes[i])->AtkResNode;
-            var bMin   = Common.GetNodePosition(node) + viewport - buttonPad;
+            var bMin   = Addons.GetNodePosition(node) + viewport - buttonPad;
             var bMax   = bMin + buttonPad * 2 + new Vector2(node->Width, node->Height) * scale;
             buttonRects[i] = (bMin, bMax);
             min = Vector2.Min(min, bMin);
@@ -209,7 +209,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         if (showVolume)
         {
             var valueRes = &volumeNode->AtkResNode;
-            volumeMin  = Common.GetNodePosition(valueRes) + viewport;
+            volumeMin  = Addons.GetNodePosition(valueRes) + viewport;
             trackStart = new Vector2(volumeMin.X + (valueRes->Width + VolumeGap) * scale, volumeMin.Y + valueRes->Height * scale / 2f);
             volumeMax  = new Vector2(trackStart.X + VolumeWidth * scale, volumeMin.Y + valueRes->Height * scale);
             min = Vector2.Min(min, volumeMin);
@@ -222,7 +222,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         var mouse   = ImGui.GetMousePos();
         var blocked = !scrubbing && !volumeDragging &&
                       mouse.X >= min.X && mouse.Y >= min.Y && mouse.X < max.X && mouse.Y < max.Y &&
-                      Common.IsGameUiOver(mouse, mouse + Vector2.One, addon);
+                      Addons.IsGameUiOver(mouse, mouse + Vector2.One, addon);
 
         ImGui.SetNextWindowPos(min);
         ImGui.SetNextWindowSize(max - min);
@@ -267,7 +267,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
         {
             // The overlay runs with no window padding, which the tooltip would otherwise inherit
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, TooltipPadding);
-            Common.Tooltip(MediaSnapshot.FormatTime(song.Duration * fraction));
+            Ui.Tooltip(TextFormat.Clock(song.Duration * fraction));
             ImGui.PopStyleVar();
         }
 
@@ -771,7 +771,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
 
     private static string BuildTime(MediaSnapshot song, float? preview) =>
         preview is { } fraction && song.HasTimeline
-            ? $"{MediaSnapshot.FormatTime(song.Duration * fraction)} / {MediaSnapshot.FormatTime(song.Duration)}"
+            ? $"{TextFormat.Clock(song.Duration * fraction)} / {TextFormat.Clock(song.Duration)}"
             : song.TimeText;
 
     private static string WithPaused(string time, MediaSnapshot song)

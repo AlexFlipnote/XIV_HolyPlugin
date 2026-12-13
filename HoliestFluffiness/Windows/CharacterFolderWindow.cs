@@ -38,14 +38,14 @@ public sealed class CharacterFolderWindow : Window
     {
         // Centred the first time only; after that ImGui remembers where it was left
         ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.FirstUseEver, new Vector2(0.5f, 0.5f));
-        Common.PushPopupTheme();
+        Styles.PushPopupTheme();
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16, 12));
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
     }
 
     public override void PostDraw()
     {
-        Common.PopPopupTheme();
+        Styles.PopPopupTheme();
         ImGui.PopStyleVar(2);
     }
 
@@ -54,7 +54,7 @@ public sealed class CharacterFolderWindow : Window
         var current = handler.Current;
         if (current == null)
         {
-            Common.DimmedText("Log in to a character to see their settings folder.");
+            Ui.DimmedText("Log in to a character to see their settings folder.");
             ImGui.Dummy(new Vector2(ContentWidth, 0));
             return;
         }
@@ -63,7 +63,7 @@ public sealed class CharacterFolderWindow : Window
         var world = configuration.CharactersDbEnabled
             ? characterDb.GetAllCached().FirstOrDefault(r => r.Key == current.Key)?.WorldSlot ?? current.World
             : current.World;
-        Common.GoldText($"{current.Name} @ {world}");
+        Ui.GoldText($"{current.Name} @ {world}");
         ImGui.Dummy(new Vector2(0, 2));
         DrawInfo(current);
 
@@ -92,21 +92,21 @@ public sealed class CharacterFolderWindow : Window
         ImGui.Dummy(new Vector2(0, 2));
         if (!c.Exists)
         {
-            Common.RedText("This folder does not exist yet.");
-            Common.DimmedText("The game makes it when this character logs out.");
+            Ui.RedText("This folder does not exist yet.");
+            Ui.DimmedText("The game makes it when this character logs out.");
             return;
         }
 
-        Common.PushBlueButton();
+        Styles.PushBlueButton();
         if (ImGui.Button("Open folder", new Vector2(ButtonWidth, 0)))
             handler.OpenInExplorer(c.Path);
-        Common.PopBlueButton();
+        Styles.PopBlueButton();
 
         var details = handler.GetDetails(c.Path);
         var saved   = details.LastSavedUtc is { } t ? $"last saved {Ago(t)}" : "no files yet";
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
-        Common.DimmedText($"{details.FileCount} files, {FormatSize(details.TotalSize)}, {saved}");
+        Ui.DimmedText($"{details.FileCount} files, {TextFormat.Bytes(details.TotalSize)}, {saved}");
     }
 
     private static void InfoRow(string label, string value, string tooltip)
@@ -114,32 +114,32 @@ public sealed class CharacterFolderWindow : Window
         ImGui.TableNextRow();
         ImGui.TableSetColumnIndex(0);
         ImGui.AlignTextToFramePadding();
-        Common.DimmedText(label);
+        Ui.DimmedText(label);
 
         ImGui.TableSetColumnIndex(1);
         ImGui.AlignTextToFramePadding();
         var clipped = ImGui.CalcTextSize(value).X > ImGui.GetContentRegionAvail().X;
         ImGui.TextUnformatted(value);
-        if (clipped && ImGui.IsItemHovered()) Common.Tooltip(value);
+        if (clipped && ImGui.IsItemHovered()) Ui.Tooltip(value);
 
         ImGui.TableSetColumnIndex(2);
         ImGui.PushID(label);
-        Common.PushGreyButton();
+        Styles.PushGreyButton();
         if (ImGui.Button("Copy"))
         {
             ImGui.SetClipboardText(value);
-            Common.ShowToast("Copied", value, Common.ToastShortSec);
+            Toasts.Show("Copied", value, Toasts.ShortSec);
         }
-        Common.PopGreyButton();
-        if (ImGui.IsItemHovered()) Common.Tooltip(tooltip);
+        Styles.PopGreyButton();
+        if (ImGui.IsItemHovered()) Ui.Tooltip(tooltip);
         ImGui.PopID();
     }
 
     private void DrawImport(CharacterFolder current)
     {
-        Common.GoldText("Import settings into other characters");
+        Ui.GoldText("Import settings into other characters");
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ContentWidth);
-        Common.DimmedTextWrapped($"Copies the ticked settings from {current.Name}. Old files are backed up first.");
+        Ui.DimmedTextWrapped($"Copies the ticked settings from {current.Name}. Old files are backed up first.");
         ImGui.PopTextWrapPos();
         ImGui.Dummy(new Vector2(0, 4));
 
@@ -157,22 +157,22 @@ public sealed class CharacterFolderWindow : Window
 
         DrawImportButton([.. allowed.Where(t => targetKeys.Contains(t.Character.Key))]);
         ImGui.SameLine();
-        Common.PushGreyButton();
+        Styles.PushGreyButton();
         if (ImGui.Button("Open backups", new Vector2(ButtonWidth, 0)))
         {
             System.IO.Directory.CreateDirectory(handler.BackupRoot);
             handler.OpenInExplorer(handler.BackupRoot);
         }
-        Common.PopGreyButton();
+        Styles.PopGreyButton();
         if (ImGui.IsItemHovered())
-            Common.Tooltip("Old files from each import, the newest 10 per character.");
+            Ui.Tooltip("Old files from each import, the newest 10 per character.");
 
         if (handler.LastResult is { } result)
         {
             ImGui.SameLine();
             ImGui.AlignTextToFramePadding();
-            if (handler.LastResultFailed) Common.RedText(result);
-            else Common.GreenText(result);
+            if (handler.LastResultFailed) Ui.RedText(result);
+            else Ui.GreenText(result);
         }
     }
 
@@ -181,7 +181,7 @@ public sealed class CharacterFolderWindow : Window
         if (!ImGui.BeginTable("##hfchrgroups", 2, ImGuiTableFlags.SizingStretchSame, new Vector2(ContentWidth, 0)))
             return;
 
-        Common.PushGoldCheckbox();
+        Styles.PushGoldCheckbox();
         foreach (var g in CharacterFolderHandler.Groups)
         {
             ImGui.TableNextColumn();
@@ -191,9 +191,9 @@ public sealed class CharacterFolderWindow : Window
                 if (on) groups.Add(g.Id);
                 else groups.Remove(g.Id);
             }
-            if (ImGui.IsItemHovered()) Common.Tooltip(g.Tooltip);
+            if (ImGui.IsItemHovered()) Ui.Tooltip(g.Tooltip);
         }
-        Common.PopGoldCheckbox();
+        Styles.PopGoldCheckbox();
         ImGui.EndTable();
     }
 
@@ -218,18 +218,18 @@ public sealed class CharacterFolderWindow : Window
         var noneW = ImGui.CalcTextSize("None").X + style.FramePadding.X * 2;
 
         ImGui.SetNextItemWidth(ContentWidth - allW - noneW - style.ItemSpacing.X * 2);
-        Common.PushSearchInput();
+        Styles.PushSearchInput();
         ImGui.InputTextWithHint("##hfchrsearch", "Search name or world...", ref search, 64);
-        Common.PopSearchInput();
+        Styles.PopSearchInput();
 
-        Common.PushGreyButton();
+        Styles.PushGreyButton();
         ImGui.SameLine();
         if (ImGui.Button("All##hfchrall"))
             foreach (var t in allowed.Where(t => Matches(t.Character))) targetKeys.Add(t.Character.Key);
-        if (ImGui.IsItemHovered()) Common.Tooltip("Select every character in the list");
+        if (ImGui.IsItemHovered()) Ui.Tooltip("Select every character in the list");
         ImGui.SameLine();
         if (ImGui.Button("None##hfchrnone")) targetKeys.Clear();
-        Common.PopGreyButton();
+        Styles.PopGreyButton();
 
         var rowH = ImGui.GetTextLineHeightWithSpacing();
         ImGui.BeginChild("##hfchrtargets", new Vector2(ContentWidth, rowH * ListRows + ImGui.GetStyle().WindowPadding.Y * 2), true);
@@ -248,9 +248,9 @@ public sealed class CharacterFolderWindow : Window
                 targetKeys.Add(r.Key);
             ImGui.EndDisabled();
             if (blocked != null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                Common.Tooltip(blocked);
+                Ui.Tooltip(blocked);
         }
-        if (shown == 0) Common.DimmedText(all.Count == 0 ? "No other characters in the database." : "No matches.");
+        if (shown == 0) Ui.DimmedText(all.Count == 0 ? "No other characters in the database." : "No matches.");
 
         ImGui.EndChild();
     }
@@ -262,32 +262,21 @@ public sealed class CharacterFolderWindow : Window
         var label  = handler.Busy ? "Importing..." : targets.Count > 1 ? $"Import ({targets.Count})" : "Import";
 
         ImGui.BeginDisabled(!ready);
-        Common.PushGoldButton();
+        Styles.PushGoldButton();
         if (ImGui.Button($"{label}##hfchrimport", new Vector2(ButtonWidth, 0)))
             handler.Import([.. targets.Select(t => t.Folder!)], chosen);
-        Common.PopGoldButton();
+        Styles.PopGoldButton();
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
         {
-            Common.Tooltip(targets.Count == 0 ? "Click characters in the list to pick them first."
+            Ui.Tooltip(targets.Count == 0 ? "Click characters in the list to pick them first."
                 : chosen.Count == 0 ? "Tick at least one setting to import."
                 : targets.Count == 1 ? $"Overwrite {targets[0].Character.Name}'s settings with these. A backup is made first."
                 : $"Overwrite the settings of {targets.Count} characters with these. A backup is made first.");
         }
     }
 
-    private static string FormatSize(long bytes) =>
-        bytes >= 1024 * 1024 ? $"{bytes / 1024d / 1024d:0.0} MB"
-        : bytes >= 1024 ? $"{bytes / 1024d:0.#} KB"
-        : $"{bytes} B";
-
-    private static string Ago(DateTime utc)
-    {
-        var span = DateTime.UtcNow - utc;
-        if (span.TotalMinutes < 1) return "just now";
-        if (span.TotalHours   < 1) return $"{(int)span.TotalMinutes}m ago";
-        if (span.TotalDays    < 1) return $"{(int)span.TotalHours}h ago";
-        if (span.TotalDays    < 60) return $"{(int)span.TotalDays}d ago";
-        return utc.ToLocalTime().ToString("yyyy-MM-dd");
-    }
+    // Relative for the last two months, then a date
+    private static string Ago(DateTime utc) =>
+        DateTime.UtcNow - utc is var span && span.TotalDays < 60 ? TextFormat.Ago(span) : utc.ToLocalTime().ToString("yyyy-MM-dd");
 }

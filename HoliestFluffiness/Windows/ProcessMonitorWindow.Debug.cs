@@ -254,15 +254,15 @@ public sealed partial class ProcessMonitorWindow
         var faults = FeatureFaults.Snapshot();
 
         if (ImGui.Button("Refresh")) RefreshDebug();
-        if (ImGui.IsItemHovered()) Common.Tooltip("Rescans sigs, rereads ClientStructs and checks Lifestream.");
+        if (ImGui.IsItemHovered()) Ui.Tooltip("Rescans sigs, rereads ClientStructs and checks Lifestream.");
         ImGui.SameLine();
         if (ImGui.Button("Copy debug info"))
         {
             ImGui.SetClipboardText(BuildDebugReport(hooks, faults));
-            Common.ShowToast("hdebug", "Debug info copied to clipboard", Common.ToastShortSec);
+            Toasts.Show("hdebug", "Debug info copied to clipboard", Toasts.ShortSec);
         }
         ImGui.SameLine();
-        Common.DimmedText($"last refresh {refreshedAt:HH:mm:ss}");
+        Ui.DimmedText($"last refresh {refreshedAt:HH:mm:ss}");
 
         ImGui.Spacing();
         DebugRow("Plugin",        VersionOf(Assembly.GetExecutingAssembly()));
@@ -319,7 +319,7 @@ public sealed partial class ProcessMonitorWindow
 
     private static void DebugRow(string label, string value)
     {
-        Common.DimmedText(label);
+        Ui.DimmedText(label);
         ImGui.SameLine(110f * ImGuiHelpers.GlobalScale);
         ImGui.TextUnformatted(value);
     }
@@ -328,12 +328,12 @@ public sealed partial class ProcessMonitorWindow
         ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Resizable;
 
     private static void Cell(string text) { ImGui.TableNextColumn(); ImGui.TextUnformatted(text); }
-    private static void DimCell(string text) { ImGui.TableNextColumn(); Common.DimmedText(text); }
+    private static void DimCell(string text) { ImGui.TableNextColumn(); Ui.DimmedText(text); }
     private static void ColCell(string text, Vector4 col, string? tip = null)
     {
         ImGui.TableNextColumn();
         ImGui.TextColored(col, text);
-        if (!string.IsNullOrEmpty(tip) && ImGui.IsItemHovered()) Common.Tooltip(tip);
+        if (!string.IsNullOrEmpty(tip) && ImGui.IsItemHovered()) Ui.Tooltip(tip);
     }
 
     private static void DrawFeatureTable(List<(FeatureDef Def, Health Health, string Detail)> states)
@@ -343,7 +343,7 @@ public sealed partial class ProcessMonitorWindow
         ImGui.TableSetupColumn("Setting", ImGuiTableColumnFlags.WidthStretch, 0.6f);
         ImGui.TableSetupColumn("Health",  ImGuiTableColumnFlags.WidthStretch, 0.6f);
         ImGui.TableSetupColumn("Detail",  ImGuiTableColumnFlags.WidthStretch, 2.6f);
-        Common.TableHeadersRow();
+        Styles.TableHeadersRow();
 
         foreach (var (def, health, detail) in states.OrderBy(s => s.Health is Health.Ok or Health.Off).ThenBy(s => s.Def.Name))
         {
@@ -362,14 +362,14 @@ public sealed partial class ProcessMonitorWindow
 
     private static void DrawFaultTable(List<FeatureFaults.Entry> faults)
     {
-        if (faults.Count == 0) { Common.DimmedText("Nothing has failed since the plugin loaded."); return; }
+        if (faults.Count == 0) { Ui.DimmedText("Nothing has failed since the plugin loaded."); return; }
         if (!ImGui.BeginTable("##hdbgFaults", 5, DebugTableFlags)) return;
         ImGui.TableSetupColumn("Feature", ImGuiTableColumnFlags.WidthStretch, 1.0f);
         ImGui.TableSetupColumn("State",   ImGuiTableColumnFlags.WidthStretch, 1.1f);
         ImGui.TableSetupColumn("Count",   ImGuiTableColumnFlags.WidthStretch, 0.4f);
         ImGui.TableSetupColumn("Last",    ImGuiTableColumnFlags.WidthStretch, 0.6f);
         ImGui.TableSetupColumn("Reason",  ImGuiTableColumnFlags.WidthStretch, 3.0f);
-        Common.TableHeadersRow();
+        Styles.TableHeadersRow();
 
         foreach (var f in faults.OrderBy(f => f.Key, StringComparer.Ordinal))
         {
@@ -380,8 +380,8 @@ public sealed partial class ProcessMonitorWindow
             Cell(f.Count.ToString());
             DimCell($"{f.Last:HH:mm:ss}");
             ImGui.TableNextColumn();
-            Common.DimmedText(f.Reason);
-            if (ImGui.IsItemHovered()) Common.Tooltip($"{f.Reason}\nfirst {f.First:HH:mm:ss}");
+            Ui.DimmedText(f.Reason);
+            if (ImGui.IsItemHovered()) Ui.Tooltip($"{f.Reason}\nfirst {f.First:HH:mm:ss}");
         }
         ImGui.EndTable();
     }
@@ -393,7 +393,7 @@ public sealed partial class ProcessMonitorWindow
         ImGui.TableSetupColumn("Status",  ImGuiTableColumnFlags.WidthStretch, 0.7f);
         ImGui.TableSetupColumn("RVA",     ImGuiTableColumnFlags.WidthStretch, 0.9f);
         ImGui.TableSetupColumn("Pattern", ImGuiTableColumnFlags.WidthStretch, 3.0f);
-        Common.TableHeadersRow();
+        Styles.TableHeadersRow();
 
         foreach (var s in sigResults!)
         {
@@ -405,9 +405,9 @@ public sealed partial class ProcessMonitorWindow
             if (s.Address != 0)
             {
                 ImGui.TextUnformatted($"0x{s.Rva:x}");
-                if (ImGui.IsItemHovered()) Common.Tooltip($"Absolute 0x{s.Address:X}. Call sigs (E8) resolve to the call target.");
+                if (ImGui.IsItemHovered()) Ui.Tooltip($"Absolute 0x{s.Address:X}. Call sigs (E8) resolve to the call target.");
             }
-            else Common.DimmedText("-");
+            else Ui.DimmedText("-");
             DimCell(s.Pattern);
         }
         ImGui.EndTable();
@@ -415,13 +415,13 @@ public sealed partial class ProcessMonitorWindow
 
     private static void DrawHookTable(List<HookRegistry.Entry> hooks)
     {
-        Common.DimmedText("idle = created, waiting for its feature to be turned on");
+        Ui.DimmedText("idle = created, waiting for its feature to be turned on");
         if (!ImGui.BeginTable("##hdbgHooks", 4, DebugTableFlags)) return;
         ImGui.TableSetupColumn("Owner",   ImGuiTableColumnFlags.WidthStretch, 1.4f);
         ImGui.TableSetupColumn("Hook",    ImGuiTableColumnFlags.WidthStretch, 1.6f);
         ImGui.TableSetupColumn("Status",  ImGuiTableColumnFlags.WidthStretch, 0.7f);
         ImGui.TableSetupColumn("Address", ImGuiTableColumnFlags.WidthStretch, 1.2f);
-        Common.TableHeadersRow();
+        Styles.TableHeadersRow();
 
         foreach (var h in hooks.OrderBy(h => h.Owner, StringComparer.Ordinal).ThenBy(h => h.Name, StringComparer.Ordinal))
         {
@@ -450,7 +450,7 @@ public sealed partial class ProcessMonitorWindow
     private void DrawClientStructsTable()
     {
         if (csError != null) { ImGui.TextColored(Theme.ColRed, $"Could not read the resolver: {csError}"); return; }
-        Common.DimmedText("Functions we use, plus anything unresolved. Unresolved + used = a feature of ours that will fail.");
+        Ui.DimmedText("Functions we use, plus anything unresolved. Unresolved + used = a feature of ours that will fail.");
         if (!ImGui.BeginTable("##hdbgCs", 4, DebugTableFlags | ImGuiTableFlags.ScrollY,
                 new Vector2(0, Math.Min(csResults!.Count + 1, 16) * (ImGui.GetTextLineHeight() + ImGui.GetStyle().CellPadding.Y * 2) + 4f)))
             return;
@@ -459,7 +459,7 @@ public sealed partial class ProcessMonitorWindow
         ImGui.TableSetupColumn("Used",     ImGuiTableColumnFlags.WidthStretch, 0.4f);
         ImGui.TableSetupColumn("Status",   ImGuiTableColumnFlags.WidthStretch, 0.7f);
         ImGui.TableSetupColumn("Sig",      ImGuiTableColumnFlags.WidthStretch, 2.4f);
-        Common.TableHeadersRow();
+        Styles.TableHeadersRow();
 
         foreach (var r in csResults!)
         {
@@ -476,11 +476,11 @@ public sealed partial class ProcessMonitorWindow
 
     private void DrawIpcTable()
     {
-        Common.DimmedText("Apartment sweep, ward info teleports and character switching use these. Only checks the gate is registered.");
+        Ui.DimmedText("Apartment sweep, ward info teleports and character switching use these. Only checks the gate is registered.");
         if (!ImGui.BeginTable("##hdbgIpc", 2, DebugTableFlags)) return;
         ImGui.TableSetupColumn("IPC",    ImGuiTableColumnFlags.WidthStretch, 2.0f);
         ImGui.TableSetupColumn("Status", ImGuiTableColumnFlags.WidthStretch, 0.7f);
-        Common.TableHeadersRow();
+        Styles.TableHeadersRow();
         foreach (var r in ipcResults!)
         {
             ImGui.TableNextRow();

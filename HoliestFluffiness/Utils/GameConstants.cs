@@ -16,6 +16,22 @@ internal static class GameConstants
     // Character select slots per world, as used by /hchr <world> <slot>
     internal const int MaxCharacterSlots = 8;
 
+    // FFXIV's published port ranges
+    internal static readonly (int Min, int Max, string Label)[] GamePorts =
+    [
+        (54992, 54994, "Game (lobby)"),
+        (55006, 55007, "Game"),
+        (55021, 55040, "Game"),
+        (55296, 55551, "Game"),
+    ];
+
+    internal static string? GamePortLabel(int port)
+    {
+        foreach (var (min, max, label) in GamePorts)
+            if (port >= min && port <= max) return label;
+        return null;
+    }
+
     // Default client window title, restored when the custom title is empty
     internal const string DefaultWindowTitle = "FINAL FANTASY XIV";
 }

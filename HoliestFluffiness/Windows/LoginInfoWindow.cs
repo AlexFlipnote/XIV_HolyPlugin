@@ -51,7 +51,7 @@ public class LoginInfoWindow : Window
     public override void PreDraw()
     {
         ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
-        Common.PushTablePopupTheme();
+        Styles.PushTablePopupTheme();
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12, 10));
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
         ImGui.PushStyleVar(ImGuiStyleVar.CellPadding,   new Vector2(8, 5));
@@ -59,7 +59,7 @@ public class LoginInfoWindow : Window
 
     public override void PostDraw()
     {
-        Common.PopTablePopupTheme();
+        Styles.PopTablePopupTheme();
         ImGui.PopStyleVar(3);
     }
 
@@ -68,7 +68,7 @@ public class LoginInfoWindow : Window
         if (changingCharacter)
         {
             ImGui.Dummy(new Vector2(0, 4));
-            Common.GoldText(changingToText);
+            Ui.GoldText(changingToText);
             ImGui.Dummy(new Vector2(0, 4));
             return;
         }
@@ -97,7 +97,7 @@ public class LoginInfoWindow : Window
 
                 ImGui.TableNextRow();
                 ImGui.TableSetColumnIndex(0);
-                Common.GoldText(label);
+                Ui.GoldText(label);
                 ImGui.TableSetColumnIndex(1);
                 ImGui.TextUnformatted(value!);
             }
@@ -112,21 +112,21 @@ public class LoginInfoWindow : Window
         const float okWidth     = 60f;
         const float changeWidth = 136f;
         const float gap         = 8f;
-        Common.CenterCursorForWidth(showChange ? okWidth + changeWidth + gap : okWidth);
+        Ui.CenterCursorForWidth(showChange ? okWidth + changeWidth + gap : okWidth);
 
-        Common.PushGoldButton();
+        Styles.PushGoldButton();
         if (ImGui.Button("OK", new Vector2(okWidth, 0)))
             IsOpen = false;
-        Common.PopGoldButton();
+        Styles.PopGoldButton();
 
         if (showChange)
         {
             ImGui.SameLine(0, gap);
 
-            Common.PushGreyButton();
+            Styles.PushGreyButton();
             if (ImGui.Button("Change character", new Vector2(changeWidth, 0)))
                 onOpenCharList?.Invoke();
-            Common.PopGreyButton();
+            Styles.PopGreyButton();
         }
     }
 }

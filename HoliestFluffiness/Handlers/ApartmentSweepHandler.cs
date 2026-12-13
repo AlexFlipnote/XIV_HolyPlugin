@@ -241,7 +241,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     public void Start(LandIdent ward)
     {
         if (!CanStart(ward)) return;
-        if (!Common.TryGetLocalPlayer(objectTable, out var player)) return;
+        if (!Player.TryGetLocal(objectTable, out var player)) return;
 
         var territory = (ushort)ward.TerritoryTypeId;
         District       = HousingDistricts.FromTerritoryId(territory)!;
@@ -362,7 +362,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         if (lastActionAt == DateTime.MinValue)
         {
             // [1 = select ward, 0-based ward index], same as WardInfoHandler.SelectWard.
-            Common.FireIntCallback(addon, 1, CurrentWard - 1);
+            Addons.FireIntCallback(addon, 1, CurrentWard - 1);
             lastActionAt = DateTime.UtcNow;
             return;
         }
@@ -388,7 +388,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
 
         var button = addon->GetComponentButtonById(HousingSelectBlockTravelButtonId);
         if (button == null || !button->IsEnabled || !ReadyForAction(ClickInterval)) return;
-        Common.ClickButton(addon, button);
+        Addons.ClickButton(addon, button);
     }
 
     private void HandleConfirmTravel()
@@ -403,10 +403,10 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
 
         var yesno = (AddonSelectYesno*)GetAddon(AddonNames.SelectYesno);
         if (yesno == null || yesno->YesButton == null || !yesno->YesButton->IsEnabled) return;
-        if (!ReadString((AtkUnitBase*)yesno, 0).Contains(TravelToPromptText, StringComparison.OrdinalIgnoreCase)) return;
+        if (!Addons.ReadAtkString((AtkUnitBase*)yesno, 0).Contains(TravelToPromptText, StringComparison.OrdinalIgnoreCase)) return;
         if (!ReadyForAction(ClickInterval)) return;
 
-        Common.ClickButton((AtkUnitBase*)yesno, yesno->YesButton);
+        Addons.ClickButton((AtkUnitBase*)yesno, yesno->YesButton);
     }
 
     // ── Shard hops ──────────────────────────────────────────────────────────
@@ -422,7 +422,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     private void HandleApproachShard()
     {
         if (StageTimedOut(ApproachTimeout)) { FailRoute("could not reach an aethernet shard"); return; }
-        if (!Common.TryGetLocalPlayer(objectTable, out var player)) return;
+        if (!Player.TryGetLocal(objectTable, out var player)) return;
 
         var target = FindNearest(player.Position, IsShardOrAetheryte);
         var now    = DateTime.UtcNow;
@@ -437,7 +437,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
                           Vector3.Distance(player.Position, shardCheckPos) < ShardPressDistance;
             if (snug || pressed)
             {
-                Common.StopAutoMove();
+                GameCommands.StopAutoMove();
                 EnterStage(Stage.AethernetTeleport);
                 return;
             }
@@ -495,7 +495,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
             if (StageTimedOut(ZoneStartTimeout)) FailRoute("the zone change never started");
             return;
         }
-        if (!Common.TryGetLocalPlayer(objectTable, out var player)) return;
+        if (!Player.TryGetLocal(objectTable, out var player)) return;
 
         if (arrivedAt == DateTime.MinValue) arrivedAt = DateTime.UtcNow;
         if (DateTime.UtcNow - arrivedAt < SettleDelay || IsLifestreamBusy()) return;
@@ -553,7 +553,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     private void HandleLeadIn()
     {
         if (leadIn == null) { EnterStage(afterArrival); return; }
-        if (!Common.TryGetLocalPlayer(objectTable, out var player)) return;
+        if (!Player.TryGetLocal(objectTable, out var player)) return;
 
         var path = leadIn.Path;
         while (path != null && leadInPathIndex < path.Length &&
@@ -566,7 +566,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         // A shard is already in Lifestream's reach: hand over to the shard step.
         if (afterArrival == Stage.ApproachShard && GetActiveResidentialAetheryte() != 0)
         {
-            if (path == null) Common.StopAutoMove();
+            if (path == null) GameCommands.StopAutoMove();
             leadIn = null;
             EnterStage(afterArrival);
             return;
@@ -576,7 +576,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         if (done || StageTimedOut(LeadInTimeout))
         {
             if (!done) log.Debug("[HF] ApartmentSweep: {LeadIn:l} lead-in timed out; carrying on.", leadIn.Name);
-            if (path == null) Common.StopAutoMove();
+            if (path == null) GameCommands.StopAutoMove();
             leadIn = null;
             EnterStage(afterArrival);
             return;
@@ -586,7 +586,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         walkStarted = true;
         UseSprint(player);
         if (path != null) pointWalker.Destination = path[leadInPathIndex];
-        else Common.ExecuteCommand("/automove on");
+        else GameCommands.Execute("/automove on");
     }
 
     private static float HorizontalDistance(Vector3 a, Vector3 b) => Vector2.Distance(new(a.X, a.Z), new(b.X, b.Z));
@@ -596,14 +596,14 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     private void HandleApproachEntrance()
     {
         if (StageTimedOut(ApproachTimeout)) { FailRoute("could not reach the apartment entrance"); return; }
-        if (!Common.TryGetLocalPlayer(objectTable, out var player)) return;
+        if (!Player.TryGetLocal(objectTable, out var player)) return;
 
         var entrance = FindNearest(player.Position, o => o.ObjectKind == ObjectKind.EventObj && o.BaseId == ApartmentEntranceDataId);
         if (entrance == null) return;
 
         if (Vector3.Distance(player.Position, entrance.Position) < EntranceInteractRange)
         {
-            Common.StopAutoMove();
+            GameCommands.StopAutoMove();
             EnterStage(Stage.InteractEntrance);
             return;
         }
@@ -616,9 +616,9 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         if (StageTimedOut(StepTimeout)) { FailRoute("the apartment entrance menu never opened"); return; }
         if (DateTime.UtcNow - stageStartedAt < TimeSpan.FromMilliseconds(500)) return;
 
-        if (Common.TryGetOpenSelectMenu(gameGui, out _, out _)) { EnterStage(Stage.SelectGoToApartment); return; }
+        if (Addons.TryGetOpenSelectMenu(gameGui, out _, out _)) { EnterStage(Stage.SelectGoToApartment); return; }
         if (!ReadyForAction(ClickInterval)) return;
-        if (!Common.TryGetLocalPlayer(objectTable, out var player)) return;
+        if (!Player.TryGetLocal(objectTable, out var player)) return;
 
         var entrance = FindNearest(player.Position, o => o.ObjectKind == ObjectKind.EventObj && o.BaseId == ApartmentEntranceDataId);
         if (entrance == null) return;
@@ -655,24 +655,24 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
 
         var addon = GetAddon(AddonNames.MansionSelectRoom);
         if (addon == null || addon->AtkValuesCount <= IdxFirstRoom) return;
-        if (!IsAddonReady(addon) || ReadNumber(addon, IdxLoadStatus) != RoomListLoaded) return;
+        if (!IsAddonReady(addon) || Addons.ReadAtkNumber(addon, IdxLoadStatus) != RoomListLoaded) return;
         if (loadedAt == DateTime.MinValue) loadedAt = now;
         if (now - loadedAt < RoomListSettleDelay || now - lastActionAt < SectionSwitchDelay) return;
 
-        var section = (int)(ReadNumber(addon, IdxSection) ?? -1);
+        var section = (int)(Addons.ReadAtkNumber(addon, IdxSection) ?? -1);
         if (section != expectedSection)
         {
             if (expectedSection > 0 && now - lastActionAt > SectionRetryDelay)
             {
                 log.Debug("[HF] ApartmentSweep: floor {Floor} request didn't take, re-sending.", expectedSection + 1);
-                Common.FireIntCallback(addon, 1, expectedSection);
+                Addons.FireIntCallback(addon, 1, expectedSection);
                 lastActionAt = now;
             }
             return;
         }
 
-        var sectionCount = (int)(ReadNumber(addon, IdxSectionCount) ?? 0);
-        var roomCount    = Math.Clamp((int)(ReadNumber(addon, IdxSectionRoomCount) ?? 0), 0, RoomsPerSection);
+        var sectionCount = (int)(Addons.ReadAtkNumber(addon, IdxSectionCount) ?? 0);
+        var roomCount    = Math.Clamp((int)(Addons.ReadAtkNumber(addon, IdxSectionRoomCount) ?? 0), 0, RoomsPerSection);
 
         var firstVacant = -1;
         var vacant = 0;
@@ -682,8 +682,8 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
             if (baseIdx + RoomOwner >= addon->AtkValuesCount) break;
 
             // Same vacancy test Lifestream uses before refusing to enter a room.
-            var isVacant = ReadString(addon, baseIdx + RoomOwner).Length == 0 ||
-                           ReadNumber(addon, baseIdx + RoomAccessState) == AccessStateVacant;
+            var isVacant = Addons.ReadAtkString(addon, baseIdx + RoomOwner).Length == 0 ||
+                           Addons.ReadAtkNumber(addon, baseIdx + RoomAccessState) == AccessStateVacant;
             if (!isVacant) continue;
             vacant++;
             if (firstVacant < 0) firstVacant = i;
@@ -700,7 +700,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         if (section + 1 < sectionCount)
         {
             expectedSection = section + 1;
-            Common.FireIntCallback(addon, 1, expectedSection);
+            Addons.FireIntCallback(addon, 1, expectedSection);
             stageStartedAt = now;
             lastActionAt   = now;
             Status         = $"Reading room list (floor {expectedSection + 1})";
@@ -750,10 +750,10 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     private void HandleWalkWardExit()
     {
         if (StageTimedOut(ApproachTimeout)) { FailRoute($"could not reach {wardExitRoute!.Name}"); return; }
-        if (!Common.TryGetLocalPlayer(objectTable, out var player)) return;
+        if (!Player.TryGetLocal(objectTable, out var player)) return;
 
         // A walk-in exit has opened its menu: stop here and answer it.
-        if (Common.TryGetOpenSelectMenu(gameGui, out _, out _)) { EnterStage(Stage.TalkWardExit); return; }
+        if (Addons.TryGetOpenSelectMenu(gameGui, out _, out _)) { EnterStage(Stage.TalkWardExit); return; }
 
         // Lock on during the last leg (earlier legs can pass other NPCs) and talk as soon as it's in reach.
         var path = wardExitRoute!.Path;
@@ -768,11 +768,11 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
                 {
                     pointWalker.Destination = null;
                     LockOnWhileWalking(npc);
-                    Common.ExecuteCommand("/automove on");
+                    GameCommands.Execute("/automove on");
                 }
                 if (HorizontalDistance(player.Position, npc.Position) < WardExitTalkRange)
                 {
-                    Common.StopAutoMove();
+                    GameCommands.StopAutoMove();
                     EnterStage(Stage.TalkWardExit);
                     return;
                 }
@@ -783,7 +783,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         {
             if (++wardExitPathIndex >= path.Length)
             {
-                if (lockedOn) Common.StopAutoMove();
+                if (lockedOn) GameCommands.StopAutoMove();
                 EnterStage(Stage.TalkWardExit);
                 return;
             }
@@ -810,11 +810,11 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
             return;
         }
 
-        if (Common.TryGetOpenSelectMenu(gameGui, out var menu, out var entries))
+        if (Addons.TryGetOpenSelectMenu(gameGui, out var menu, out var entries))
         {
             var index = entries.FindIndex(e => e.Contains(GoToSpecifiedWardText, StringComparison.OrdinalIgnoreCase));
             if (index < 0 || !ReadyForAction(RetryInterval)) return;
-            Common.FireIntCallback(menu, index);
+            Addons.FireIntCallback(menu, index);
             return;
         }
 
@@ -854,12 +854,12 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     {
         if (StageTimedOut(StepTimeout)) { FailRoute($"the '{entryText}' menu entry never appeared"); return; }
         if (!ReadyForAction(RetryInterval)) return;
-        if (!Common.TryGetOpenSelectMenu(gameGui, out var addon, out var entries)) return;
+        if (!Addons.TryGetOpenSelectMenu(gameGui, out var addon, out var entries)) return;
 
         var index = entries.FindIndex(e => e.Contains(entryText, StringComparison.OrdinalIgnoreCase));
         if (index < 0) return;
 
-        Common.FireIntCallback(addon, index);
+        Addons.FireIntCallback(addon, index);
         next();
     }
 
@@ -867,7 +867,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
 
     private void EnterLifestreamTravel()
     {
-        Common.StopAutoMove();
+        GameCommands.StopAutoMove();
         CloseLingeringMenus();
         EnterStage(Stage.LifestreamSettle, $"Travelling to ward {CurrentWard} via the city aetheryte");
     }
@@ -930,7 +930,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     private bool TryTakeOverFromLifestream()
     {
         if (IsBetweenAreas()) { sawBetweenAreas = true; arrivedAt = DateTime.MinValue; return false; }
-        if (!sawBetweenAreas || !Common.TryGetLocalPlayer(objectTable, out var player)) return false;
+        if (!sawBetweenAreas || !Player.TryGetLocal(objectTable, out var player)) return false;
         if (HousingDistricts.FromTerritoryId((ushort)clientState.TerritoryType) != District) return false;
 
         if (arrivedAt == DateTime.MinValue) arrivedAt = DateTime.UtcNow;
@@ -991,12 +991,12 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         pointWalker.Destination = null;
         leadIn = null;
         if (IsLifestreamBusy()) AbortLifestream();
-        Common.StopAutoMove();
+        GameCommands.StopAutoMove();
     }
 
     private void CloseLingeringMenus()
     {
-        if (Common.TryGetOpenSelectMenu(gameGui, out var menu, out _)) menu->Close(true);
+        if (Addons.TryGetOpenSelectMenu(gameGui, out var menu, out _)) menu->Close(true);
         CloseAddon(AddonNames.HousingSelectBlock);
         CloseAddon(AddonNames.MansionSelectRoom);
     }
@@ -1004,14 +1004,14 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     // ── Movement / interaction ──────────────────────────────────────────────
 
     private IGameObject? FindNearest(Vector3 from, Func<IGameObject, bool> predicate, float range = ObjectSearchRange) =>
-        Common.FindNearest(objectTable, from, range, predicate);
+        GameObjects.FindNearest(objectTable, from, range, predicate);
 
     // Target, lock on and automove like Lifestream. The game drops these while an event holds the character,
     // so wait until free and restart if not moving shortly after. Never jumps: Shirogane's entrance
     // bridge can drop you in the river.
     private void WalkTowards(IGameObject target)
     {
-        if (!Common.TryGetLocalPlayer(objectTable, out var player)) return;
+        if (!Player.TryGetLocal(objectTable, out var player)) return;
         var now = DateTime.UtcNow;
 
         if (!walkStarted)
@@ -1023,8 +1023,8 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
             walkCheckPos         = player.Position;
             UseSprint(player);
             targetManager.Target = target;
-            Common.ExecuteCommand("/lockon");
-            Common.ExecuteCommand("/automove on");
+            GameCommands.Execute("/lockon");
+            GameCommands.Execute("/automove on");
             return;
         }
 
@@ -1076,7 +1076,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         if (lockedOn) return;
         lockedOn     = true;
         lastLockOnAt = now;
-        Common.ExecuteCommand("/lockon");
+        GameCommands.Execute("/lockon");
     }
 
     private void Interact(IGameObject target)
@@ -1086,7 +1086,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     }
 
 
-    private bool IsBetweenAreas() => Common.IsBetweenAreas(condition);
+    private bool IsBetweenAreas() => Conditions.IsBetweenAreas(condition);
 
     private HashSet<uint> ShardDataIds
     {
@@ -1111,7 +1111,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     {
         try { pluginInterface.GetIpcSubscriber<object>(LifestreamIpc.Abort).InvokeAction(); }
         catch (Exception ex) { log.Warning(ex, "[HF] ApartmentSweep: Lifestream.Abort failed."); }
-        Common.StopAutoMove();
+        GameCommands.StopAutoMove();
     }
 
     private bool IsLifestreamBusy()
@@ -1141,26 +1141,6 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     {
         var addon = GetAddon(name);
         if (addon != null) addon->Close(true);
-    }
-
-    private static long? ReadNumber(AtkUnitBase* addon, int index)
-    {
-        if (index >= addon->AtkValuesCount) return null;
-        var value = addon->AtkValues[index];
-        return value.Type switch
-        {
-            AtkValueType.Int  => value.Int,
-            AtkValueType.UInt => value.UInt,
-            _                 => null,
-        };
-    }
-
-    private static string ReadString(AtkUnitBase* addon, int index)
-    {
-        if (index >= addon->AtkValuesCount) return string.Empty;
-        var value = addon->AtkValues[index];
-        if (value.Type is not (AtkValueType.String or AtkValueType.ManagedString or AtkValueType.ConstString)) return string.Empty;
-        return value.String.ToString();
     }
 
     public void Dispose()

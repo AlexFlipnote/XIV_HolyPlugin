@@ -63,14 +63,14 @@ public class MediaWindow : Window, IDisposable
 
         // Like Nearby, ImGui saves the position; centring only applies before anything has been saved
         ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.FirstUseEver, new Vector2(0.5f, 0.5f));
-        Common.PushPopupTheme();
+        Styles.PushPopupTheme();
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16, 12));
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
     }
 
     public override void PostDraw()
     {
-        Common.PopPopupTheme();
+        Styles.PopPopupTheme();
         ImGui.PopStyleVar(2);
     }
 
@@ -79,7 +79,7 @@ public class MediaWindow : Window, IDisposable
         var song = media.Current;
         if (song == null || song.Title.Length == 0)
         {
-            Common.DimmedText("Nothing is playing right now.");
+            Ui.DimmedText("Nothing is playing right now.");
             ImGui.Dummy(new Vector2(Width, 4));
             return;
         }
@@ -106,7 +106,7 @@ public class MediaWindow : Window, IDisposable
         }
         else
         {
-            Common.CenterCursorForWidth(controlsW);
+            Ui.CenterCursorForWidth(controlsW);
         }
         DrawControls(song);
     }
@@ -120,16 +120,16 @@ public class MediaWindow : Window, IDisposable
     private void DrawVolume(float shown, float width)
     {
         var percent = shown * 100f;
-        Common.PushGoldSlider();
+        Styles.PushGoldSlider();
         ImGui.SetNextItemWidth(width);
         // Empty format hides the slider's own text; the percentage is drawn outlined on top instead,
         // the same as the timeline
         var changed = ImGui.SliderFloat("##hfmediavolume", ref percent, 0f, 100f, "", ImGuiSliderFlags.AlwaysClamp);
-        Common.PopGoldSlider();
+        Styles.PopGoldSlider();
 
         var min   = ImGui.GetItemRectMin();
         var label = $"{MathF.Round(percent)}%";
-        Common.DrawTextShadowed(ImGui.GetWindowDrawList(), label, min + (ImGui.GetItemRectSize() - ImGui.CalcTextSize(label)) / 2f, 2);
+        OverlayDraw.DrawTextShadowed(ImGui.GetWindowDrawList(), label, min + (ImGui.GetItemRectSize() - ImGui.CalcTextSize(label)) / 2f, 2);
 
         if (changed)
         {
@@ -271,7 +271,7 @@ public class MediaWindow : Window, IDisposable
         var showSeek = scrubbing || DateTime.UtcNow < seekShownUntil;
         var fraction = showSeek ? scrubFraction : song.Progress;
         var label    = showSeek
-            ? $"{MediaSnapshot.FormatTime(song.Duration * scrubFraction)} / {MediaSnapshot.FormatTime(song.Duration)}"
+            ? $"{TextFormat.Clock(song.Duration * scrubFraction)} / {TextFormat.Clock(song.Duration)}"
             : song.TimeText;
 
         // Gold fill to match the rest of the plugin; the time is drawn with an outline on top so it
@@ -285,7 +285,7 @@ public class MediaWindow : Window, IDisposable
         if (Theme.UseCustom) ImGui.PopStyleColor(2);
 
         var labelSize = ImGui.CalcTextSize(label);
-        Common.DrawTextShadowed(ImGui.GetWindowDrawList(), label, pos + (size - labelSize) / 2f, 2);
+        OverlayDraw.DrawTextShadowed(ImGui.GetWindowDrawList(), label, pos + (size - labelSize) / 2f, 2);
 
         if (!song.CanSeek) return;
 
@@ -299,7 +299,7 @@ public class MediaWindow : Window, IDisposable
         }
         else if (ImGui.IsItemHovered())
         {
-            Common.Tooltip("Click or drag to seek");
+            Ui.Tooltip("Click or drag to seek");
         }
 
         if (scrubbing && ImGui.IsItemDeactivated())
@@ -314,22 +314,22 @@ public class MediaWindow : Window, IDisposable
     {
         var size = new Vector2(BtnW, 0);
 
-        Common.PushGreyButton();
+        Styles.PushGreyButton();
         if (ImGui.Button("<<##hfmediaprev", size))
             media.Send(MediaAction.Previous);
-        Common.PopGreyButton();
+        Styles.PopGreyButton();
 
         ImGui.SameLine(0, 8f);
         // Green while playing, gold while paused, so the state reads at a glance
-        if (song.IsPlaying) Common.PushGreenButton(); else Common.PushGoldButton();
+        if (song.IsPlaying) Styles.PushGreenButton(); else Styles.PushGoldButton();
         if (ImGui.Button((song.IsPlaying ? "II" : ">") + "##hfmediatoggle", size))
             media.Send(MediaAction.TogglePlayPause);
-        if (song.IsPlaying) Common.PopGreenButton(); else Common.PopGoldButton();
+        if (song.IsPlaying) Styles.PopGreenButton(); else Styles.PopGoldButton();
 
         ImGui.SameLine(0, 8f);
-        Common.PushGreyButton();
+        Styles.PushGreyButton();
         if (ImGui.Button(">>##hfmedianext", size))
             media.Send(MediaAction.Next);
-        Common.PopGreyButton();
+        Styles.PopGreyButton();
     }
 }

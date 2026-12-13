@@ -52,6 +52,6 @@ public sealed class AddressTravelHandler
         }
 
         invokeLifestream(address.LifestreamArgs);
-        Common.ShowToast("Holy travel", $"Teleporting to {address.Name}\nDestination: {address.Label}");
+        Toasts.Show("Holy travel", $"Teleporting to {address.Name}\nDestination: {address.Label}");
     }
 }

@@ -326,7 +326,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
         RefreshPlugins();
 
         var now = Stopwatch.GetTimestamp();
-        if (Common.IsBetweenAreas(condition))
+        if (Conditions.IsBetweenAreas(condition))
             lastLoadingTs = now;
 
         if (lastDrawTs != 0)
@@ -775,10 +775,10 @@ internal sealed class ProcessMonitorHandler : IDisposable
                         if (row.IsMain && row.Name.Length == 0) row.Name = "Main thread";
                         threads.Add(row);
                     }
-                    finally { CloseHandle(h); }
+                    finally { NativeMethods.CloseHandle(h); }
                 }
             }
-            finally { CloseHandle(snap); }
+            finally { NativeMethods.CloseHandle(snap); }
         }
         foreach (var tid in s.ThreadCpu.Keys.Where(t => !seen.Contains(t)).ToList())
         {
@@ -1019,7 +1019,6 @@ internal sealed class ProcessMonitorHandler : IDisposable
     [DllImport("kernel32.dll", SetLastError = true)] private static extern bool Thread32First(nint snap, ref THREADENTRY32 te);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern bool Thread32Next(nint snap, ref THREADENTRY32 te);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern nint OpenThread(uint access, bool inherit, uint tid);
-    [DllImport("kernel32.dll", SetLastError = true)] private static extern bool CloseHandle(nint h);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GetThreadTimes(nint h, out long creation, out long exit, out long kernel, out long user);
     [DllImport("kernel32.dll")] private static extern int GetThreadDescription(nint h, out nint desc);
     [DllImport("kernel32.dll")] private static extern nint LocalFree(nint mem);

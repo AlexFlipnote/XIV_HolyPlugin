@@ -98,7 +98,7 @@ public sealed class CharaSelectHandler : IDisposable
         // Retry dialogues (lobby 2002 etc) need a longer backoff before re-invoking Lifestream
         var delay = isRetry ? 5000 : 3000;
 
-        Common.CancelAndDispose(ref autoLoginCts);
+        Async.CancelAndDispose(ref autoLoginCts);
         var cts = new CancellationTokenSource();
         autoLoginCts = cts;
         var token = cts.Token; // a later call can dispose cts before this task first runs
@@ -135,7 +135,7 @@ public sealed class CharaSelectHandler : IDisposable
         if (btn == null) return;
 
         if (btn->AtkComponentBase.OwnerNode == null) return;
-        Common.ClickButton(addon, btn);
+        Addons.ClickButton(addon, btn);
     }
 
     public void Dispose()
@@ -143,6 +143,6 @@ public sealed class CharaSelectHandler : IDisposable
         addonLifecycle.UnregisterListener(AddonEvent.PostSetup,   AddonNames.CharaSelectListMenu, OnCharaSelectList);
         addonLifecycle.UnregisterListener(AddonEvent.PostRefresh, AddonNames.CharaSelectListMenu, OnCharaSelectList);
         addonLifecycle.UnregisterListener(AddonEvent.PostSetup,   AddonNames.Dialogue,             OnDialogueSetup);
-        Common.CancelAndDispose(ref autoLoginCts);
+        Async.CancelAndDispose(ref autoLoginCts);
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Colors;
@@ -83,4 +84,23 @@ internal static class Theme
     internal static Vector4 ColRoleHealer => UseCustom ? new(127/255f, 247/255f,  94/255f, 1f) : ImGuiColors.HealerGreen; // #7FF75E
     internal static Vector4 ColRoleDps    => UseCustom ? new(255/255f, 125/255f, 125/255f, 1f) : ImGuiColors.DPSRed;      // #FF7D7D
     internal static Vector4 ColRoleOther  => UseCustom ? new(204/255f, 204/255f, 204/255f, 1f) : ImGuiColors.DalamudGrey; // #CCCCCC
+
+    // Base classes included; anything unlisted (crafters, gatherers) falls through to "other"
+    private static readonly HashSet<string> TankJobs =
+        new(StringComparer.OrdinalIgnoreCase) { "PLD", "WAR", "DRK", "GNB", "GLA", "MRD" };
+    private static readonly HashSet<string> HealerJobs =
+        new(StringComparer.OrdinalIgnoreCase) { "WHM", "SCH", "AST", "SGE", "CNJ" };
+    private static readonly HashSet<string> DpsJobs =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            "MNK", "DRG", "NIN", "SAM", "RPR", "VPR", "PGL", "LNC", "ROG",  // melee
+            "BRD", "MCH", "DNC", "ARC",                                     // physical ranged
+            "BLM", "SMN", "RDM", "PCT", "BLU", "THM", "ACN",                // casters
+        };
+
+    internal static Vector4 JobRoleColor(string jobAbbr) =>
+          TankJobs.Contains(jobAbbr)   ? Theme.ColRoleTank
+        : HealerJobs.Contains(jobAbbr) ? Theme.ColRoleHealer
+        : DpsJobs.Contains(jobAbbr)    ? Theme.ColRoleDps
+        : Theme.ColRoleOther;
 }

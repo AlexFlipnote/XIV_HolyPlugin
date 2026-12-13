@@ -6,7 +6,7 @@ using Dalamud.Hooking;
 namespace HoliestFluffiness;
 
 // Every native hook the plugin tries to create, successful or not, for the /hdebug Debug tab.
-// Common.TryCreateHook* record here on their own; a handler that builds a hook by hand calls Record itself.
+// Hooks.TryCreate* record here on their own; a handler that builds a hook by hand calls Record itself.
 internal static class HookRegistry
 {
     internal sealed record Entry(string Owner, string Name, IDalamudHook? Hook, string? Error);

@@ -30,7 +30,7 @@ public class AccessoryHandler(Configuration configuration, IChatGui chatGui, IFr
             await framework.RunOnFrameworkThread(() =>
             {
                 if (objectTable[0] is not IPlayerCharacter player) return;
-                var key = Common.CharacterKey(player);
+                var key = Player.CharacterKey(player);
                 whitelisted = configuration.AccessoryWhitelist.Contains(key);
             });
 
@@ -55,7 +55,7 @@ public class AccessoryHandler(Configuration configuration, IChatGui chatGui, IFr
 
         token.ThrowIfCancellationRequested();
 
-        await framework.RunOnFrameworkThread(() => Common.ExecuteCommand($"/fashion \"{configuration.AccessoryName}\""));
+        await framework.RunOnFrameworkThread(() => GameCommands.Execute($"/fashion \"{configuration.AccessoryName}\""));
         return true;
     }
 

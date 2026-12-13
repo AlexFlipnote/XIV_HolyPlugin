@@ -38,14 +38,14 @@ public sealed class HouseReminderWindow : Window
     {
         // Centred the first time only; after that ImGui remembers where it was left
         ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.FirstUseEver, new Vector2(0.5f, 0.5f));
-        Common.PushPopupTheme();
+        Styles.PushPopupTheme();
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16, 12));
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
     }
 
     public override void PostDraw()
     {
-        Common.PopPopupTheme();
+        Styles.PopPopupTheme();
         ImGui.PopStyleVar(2);
     }
 
@@ -58,26 +58,26 @@ public sealed class HouseReminderWindow : Window
 
     private void DrawAllSafe()
     {
-        Common.GreenText("Everyone is safe!");
+        Ui.GreenText("Everyone is safe!");
         ImGui.Dummy(new Vector2(0, 4));
-        Common.DimmedText("Every private house has been visited recently.");
-        Common.DimmedText("Nothing is at risk of being demolished.");
+        Ui.DimmedText("Every private house has been visited recently.");
+        Ui.DimmedText("Nothing is at risk of being demolished.");
         ImGui.Dummy(new Vector2(ContentWidth, 4));
 
         const float btnW = 80f;
-        Common.CenterCursorForWidth(btnW);
-        Common.PushGreenButton();
+        Ui.CenterCursorForWidth(btnW);
+        Styles.PushGreenButton();
         if (ImGui.Button("OK", new Vector2(btnW, 0)))
             handler.Close();
-        Common.PopGreenButton();
+        Styles.PopGreenButton();
     }
 
     private void DrawRisks(System.Collections.Generic.IReadOnlyList<HouseRisk> risks)
     {
-        Common.GoldText(risks.Count == 1 ? "1 house needs a visit" : $"{risks.Count} houses need a visit");
+        Ui.GoldText(risks.Count == 1 ? "1 house needs a visit" : $"{risks.Count} houses need a visit");
         ImGui.Dummy(new Vector2(0, 2));
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ContentWidth);
-        Common.DimmedTextWrapped($"A private house is demolished after {HouseReminderHandler.DemolitionDays} days " +
+        Ui.DimmedTextWrapped($"A private house is demolished after {HouseReminderHandler.DemolitionDays} days " +
             "without its owner going inside. Entering the house resets the timer.");
         ImGui.PopTextWrapPos();
         ImGui.Dummy(new Vector2(0, 4));
@@ -105,13 +105,13 @@ public sealed class HouseReminderWindow : Window
 
         ImGui.Dummy(new Vector2(ContentWidth, 4));
         const float btnW = 80f;
-        Common.CenterCursorForWidth(btnW);
-        Common.PushGreyButton();
+        Ui.CenterCursorForWidth(btnW);
+        Styles.PushGreyButton();
         if (ImGui.Button("Later", new Vector2(btnW, 0)))
             handler.Close();
-        Common.PopGreyButton();
+        Styles.PopGreyButton();
         if (ImGui.IsItemHovered())
-            Common.Tooltip("Close the reminder. It comes back on the next game start, or from the Database settings.");
+            Ui.Tooltip("Close the reminder. It comes back on the next game start, or from the Database settings.");
     }
 
     private void DrawRow(HouseRisk r, string? currentKey, string? busy)
@@ -122,7 +122,7 @@ public sealed class HouseReminderWindow : Window
         ImGui.TableNextRow();
         ImGui.TableSetColumnIndex(0);
         ImGui.TextUnformatted(isCurrent ? $"{rec.Name} @ {rec.World} (you)" : $"{rec.Name} @ {rec.World}");
-        Common.DimmedText(r.House);
+        Ui.DimmedText(r.House);
 
         ImGui.TableSetColumnIndex(1);
         DrawStatus(r);
@@ -130,14 +130,14 @@ public sealed class HouseReminderWindow : Window
         ImGui.TableSetColumnIndex(2);
         ImGui.PushID(rec.Key);
         ImGui.BeginDisabled(busy != null);
-        Common.PushBlueButton();
+        Styles.PushBlueButton();
         var label = isCurrent ? "Go home" : "Log in";
         if (ImGui.Button(label, new Vector2(ButtonWidth, ImGui.GetTextLineHeightWithSpacing() * 2)))
             goHome(rec);
-        Common.PopBlueButton();
+        Styles.PopBlueButton();
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            Common.Tooltip(busy ?? (isCurrent
+            Ui.Tooltip(busy ?? (isCurrent
                 ? "Teleport to your private house. Go inside to reset the timer."
                 : $"Log in to {rec.Name} and teleport to their private house. Go inside to reset the timer."));
         ImGui.PopID();
@@ -147,24 +147,24 @@ public sealed class HouseReminderWindow : Window
     {
         if (r.LastVisitUtc is not { } last)
         {
-            Common.DimmedText("Not tracked yet");
-            Common.DimmedText("visit once to start");
+            Ui.DimmedText("Not tracked yet");
+            Ui.DimmedText("visit once to start");
             return;
         }
 
-        var daysAgo = (int)Math.Floor((DateTime.UtcNow - last).TotalDays);
-        var seen    = daysAgo <= 0 ? "visited today" : daysAgo == 1 ? "visited 1 day ago" : $"visited {daysAgo} days ago";
+        var daysAgo = TextFormat.DaysSince(last);
+        var seen    = daysAgo == 0 ? "visited today" : $"visited {TextFormat.Plural(daysAgo, "day")} ago";
         if (r.DaysLeft <= 0)
         {
-            Common.RedText("Overdue, may be gone");
+            Ui.RedText("Overdue, may be gone");
         }
         else
         {
             var left = (int)Math.Ceiling(r.DaysLeft);
-            var text = left == 1 ? "Demolished in 1 day" : $"Demolished in {left} days";
-            if (left <= 2) Common.RedText(text);
-            else Common.GoldText(text);
+            var text = $"Demolished in {TextFormat.Plural(left, "day")}";
+            if (left <= 2) Ui.RedText(text);
+            else Ui.GoldText(text);
         }
-        Common.DimmedText(seen);
+        Ui.DimmedText(seen);
     }
 }

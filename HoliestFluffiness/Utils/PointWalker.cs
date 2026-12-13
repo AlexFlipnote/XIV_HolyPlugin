@@ -57,7 +57,7 @@ public sealed unsafe class PointWalker : IDisposable
             log.Warning(ex, "[HF] PointWalker: input check sigs not found; walking to points is disabled.");
         }
 
-        walkHook = Common.TryCreateHookFromSignature<RMIWalkDelegate>(Sigs.RMIWalk, WalkDetour, gameInterop, log,
+        walkHook = Hooks.TryCreateFromSignature<RMIWalkDelegate>(Sigs.RMIWalk, WalkDetour, gameInterop, log,
             "[HF] PointWalker: RMIWalk hook failed; walking to points is disabled.", enable: false);
     }
 
@@ -72,7 +72,7 @@ public sealed unsafe class PointWalker : IDisposable
             if (destination is not { } dest || bAdditiveUnk != 0) return;
             if (*sumLeft != 0f || *sumForward != 0f) return;
             if (!isInputEnabled1!(self) || !isInputEnabled2!(self)) return;
-            if (!Common.TryGetLocalPlayer(objectTable, out var player)) return;
+            if (!Player.TryGetLocal(objectTable, out var player)) return;
 
             var dir = dest - player.Position;
             if (dir.X * dir.X + dir.Z * dir.Z < 0.0001f) return;

@@ -45,20 +45,12 @@ public sealed unsafe class ActionFadeHandler : IDisposable
         this.data        = data;
         this.log         = log;
 
-        try
-        {
-            hook = gameInterop.HookFromAddress<AddonActionBarBase.Delegates.UpdateHotbarSlot>(
-                AddonActionBarBase.MemberFunctionPointers.UpdateHotbarSlot, Detour);
-            // The game calls this for every hotbar slot every frame, so the hook only runs while the
-            // feature is on; SetEnabled flips it when the setting changes
-            if (config.ActionFadeEnabled) hook.Enable();
-            HookRegistry.Record(nameof(ActionFadeHandler), "UpdateHotbarSlot", hook);
-        }
-        catch (Exception ex)
-        {
-            HookRegistry.Record(nameof(ActionFadeHandler), "UpdateHotbarSlot", null, ex);
-            log.Error(ex, "[HF] Hooking the hotbar slot update failed, action fading is unavailable.");
-        }
+        // The game calls this for every hotbar slot every frame, so the hook only runs while the
+        // feature is on; SetEnabled flips it when the setting changes
+        hook = Hooks.TryCreate<AddonActionBarBase.Delegates.UpdateHotbarSlot>(
+            (nint)AddonActionBarBase.MemberFunctionPointers.UpdateHotbarSlot, Detour, gameInterop, log,
+            "[HF] Hooking the hotbar slot update failed, action fading is unavailable.",
+            enable: config.ActionFadeEnabled);
     }
 
     public bool IsAvailable => hook != null;

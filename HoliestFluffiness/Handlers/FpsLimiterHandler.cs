@@ -66,7 +66,7 @@ public sealed class FpsLimiterHandler : IDisposable
         {
             var inactive = gameFw->WindowInactive;
             // The object table hands out a wrapper per lookup; only pay for it when the AFK cap needs it
-            var afk      = config.FpsLimitAfkEnabled && objectTable[0] is IPlayerCharacter pc && Common.IsAfk(pc);
+            var afk      = config.FpsLimitAfkEnabled && objectTable[0] is IPlayerCharacter pc && Player.IsAfk(pc);
 
             if (inactive && config.FpsLimitBackgroundEnabled)
                 target = Math.Clamp(config.FpsLimitBackgroundTarget, MinBackgroundFps, MaxBackgroundFps);
@@ -143,7 +143,7 @@ public sealed class FpsLimiterHandler : IDisposable
     public void Dispose()
     {
         framework.Update -= OnUpdate;
-        if (timer != nint.Zero) CloseHandle(timer);
+        if (timer != nint.Zero) NativeMethods.CloseHandle(timer);
     }
 
     private const uint CreateWaitableTimerHighResolution = 0x00000002;
@@ -161,7 +161,4 @@ public sealed class FpsLimiterHandler : IDisposable
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern uint WaitForSingleObject(nint handle, uint milliseconds);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool CloseHandle(nint handle);
 }

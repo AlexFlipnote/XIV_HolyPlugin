@@ -52,7 +52,7 @@ public class CharacterPickerWindow : Window
         // forceCenter=true on first Show() so re-opens always land on center even within the same session
         ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), forceCenter ? ImGuiCond.Always : ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
         forceCenter = false;
-        Common.PushWindowTheme();
+        Styles.PushWindowTheme();
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.CellPadding,   new Vector2(8, 5));
@@ -60,7 +60,7 @@ public class CharacterPickerWindow : Window
 
     public override void PostDraw()
     {
-        Common.PopWindowTheme();
+        Styles.PopWindowTheme();
         ImGui.PopStyleVar(3);
     }
 
@@ -87,10 +87,10 @@ public class CharacterPickerWindow : Window
                 }),
             new("Name", 1, ImGuiTableColumnFlags.None, col1Width,
                 r => r.Name,
-                r => Common.GoldText(r.Name)),
+                r => Ui.GoldText(r.Name)),
             new("World/Slot", 2, ImGuiTableColumnFlags.None, col2Width,
                 r => r.World,
-                r => Common.DimmedText(r.WorldSlot)),
+                r => Ui.DimmedText(r.WorldSlot)),
         ];
     }
 
@@ -119,7 +119,7 @@ public class CharacterPickerWindow : Window
             "##charpicker",
             columns,
             ref records,
-            r => r.Slot == 0 ? int.MaxValue : r.Slot,
+            r => r.SlotSortKey,
             r => filter.Length == 0
                 || r.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
                 || r.World.Contains(filter, StringComparison.OrdinalIgnoreCase),
@@ -130,9 +130,9 @@ public class CharacterPickerWindow : Window
         const float margin = 30f;
         ImGui.SetCursorPosX(margin);
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - margin);
-        Common.PushSearchInput();
+        Styles.PushSearchInput();
         ImGui.InputTextWithHint("##pickersearch", "Search...", ref search, 128);
-        Common.PopSearchInput();
+        Styles.PopSearchInput();
 
         if (picked != null)
         {

@@ -40,7 +40,7 @@ public partial class ConfigWindow
         ImGui.BeginDisabled(!anyEnabled);
 
         SectionRow();
-        Common.DimmedText("Show as:");
+        Ui.DimmedText("Show as:");
         ImGui.SameLine();
         var loginDisplayModes = new[] { "Echo text", "Popup", "Toast" };
         ConfigCombo("##logininfodisplay", (int)configuration.LoginInfoDisplay, loginDisplayModes,
@@ -60,7 +60,7 @@ public partial class ConfigWindow
         PushButton();
         if (ImGui.Button("Test##loginall"))
         {
-            Common.CancelAndDispose(ref testAllCts);
+            Async.CancelAndDispose(ref testAllCts);
             testAllCts = new CancellationTokenSource();
             var token = testAllCts.Token; // read now: a second click disposes the source before the task runs
             Task.Run(() => loginInfoHandler.RunAsync(token, instant: true));
@@ -129,7 +129,7 @@ public partial class ConfigWindow
         PushButton();
         if (ImGui.Button("Test##accessory"))
         {
-            Common.CancelAndDispose(ref accessoryCts);
+            Async.CancelAndDispose(ref accessoryCts);
             accessoryCts = new CancellationTokenSource();
             var token = accessoryCts.Token;
             Task.Run(() => accessoryHandler.RunAsync(token));
@@ -271,7 +271,7 @@ public partial class ConfigWindow
             desc: "Accessory equip is skipped if you have this many free inventory slots or more");
 
         RowGap(4);
-        Common.DimmedText("Characters listed here will bypass all restrictions.");
+        Ui.DimmedText("Characters listed here will bypass all restrictions.");
         int removeIdx = -1;
         for (int i = 0; i < configuration.AccessoryWhitelist.Count; i++)
         {
@@ -297,7 +297,7 @@ public partial class ConfigWindow
         PushButton();
         if (ImGui.Button("+ Add current character"))
         {
-            var key = Common.CharacterKey(player!);
+            var key = Player.CharacterKey(player!);
             if (!configuration.AccessoryWhitelist.Contains(key))
             {
                 configuration.AccessoryWhitelist.Add(key);

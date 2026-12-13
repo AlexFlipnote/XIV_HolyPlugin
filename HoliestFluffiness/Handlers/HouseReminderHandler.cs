@@ -110,7 +110,7 @@ public sealed class HouseReminderHandler : IDisposable
         lastPollMs = now;
 
         if (!configuration.CharactersDbEnabled) return;
-        if (!Common.TryGetLocalPlayer(objectTable, out var player) || Common.IsBetweenAreas(condition))
+        if (!Player.TryGetLocal(objectTable, out var player) || Conditions.IsBetweenAreas(condition))
         {
             wasInsideOwnHouse = false;
             return;
@@ -166,13 +166,13 @@ public sealed class HouseReminderHandler : IDisposable
         }
 
         wasInsideOwnHouse = true;
-        var key      = Common.CharacterKey(player);
+        var key      = Player.CharacterKey(player);
         var previous = characterDb.GetAllHouseVisits().FirstOrDefault(v => v.Key == key && v.House == label);
         characterDb.SetHouseVisit(key, label, DateTime.UtcNow);
         log.Debug("[HF] House reminder: {Key} entered {House}, demolition timer reset.", key, label);
 
         if (configuration.HouseReminderEnabled)
-            Common.ShowToast("House visit recorded", VisitToastMessage(label, previous?.LastVisit));
+            Toasts.Show("House visit recorded", VisitToastMessage(label, previous?.LastVisit));
     }
 
     private static string VisitToastMessage(string house, DateTime? previousUtc)
@@ -184,10 +184,8 @@ public sealed class HouseReminderHandler : IDisposable
         }
         else
         {
-            var daysAgo = (int)Math.Floor((DateTime.UtcNow - prev).TotalDays);
-            last = daysAgo <= 0 ? "Last visit: earlier today"
-                 : daysAgo == 1 ? "Last visit: 1 day ago"
-                 : $"Last visit: {daysAgo} days ago";
+            var daysAgo = TextFormat.DaysSince(prev);
+            last = daysAgo == 0 ? "Last visit: earlier today" : $"Last visit: {TextFormat.Plural(daysAgo, "day")} ago";
         }
         return $"{house}\nDemolition timer reset to {DemolitionDays} days\n{last}";
     }

@@ -25,9 +25,9 @@ public sealed class PingChartWindow : Window
     }
 
 
-    public override void PreDraw() => Common.PushChartWindowTheme();
+    public override void PreDraw() => Styles.PushChartWindowTheme();
 
-    public override void PostDraw() => Common.PopChartWindowTheme();
+    public override void PostDraw() => Styles.PopChartWindowTheme();
 
     public override void Draw()
     {
@@ -35,7 +35,7 @@ public sealed class PingChartWindow : Window
         if (data.Length > 0 && !ReferenceEquals(cachedData, data))
         {
             cachedData = data;
-            var (samples, sAvg, sMin, sMax) = Common.ComputeSampleStats(data);
+            var (samples, sAvg, sMin, sMax) = SampleStats.Compute(data);
             cachedTimeouts = data.Length - samples;
             cachedAvg      = sAvg;
             cachedMin      = sMin;
@@ -44,13 +44,13 @@ public sealed class PingChartWindow : Window
 
         var address = handler.ConnectedAddress;
         if (IPAddress.IsLoopback(address))
-            Common.RedText("Not connected");
+            Ui.RedText("Not connected");
         else
-            Common.GoldText($"Server: {address}");
+            Ui.GoldText($"Server: {address}");
 
         if (data.Length == 0)
         {
-            Common.DimmedText("Waiting for ping data...");
+            Ui.DimmedText("Waiting for ping data...");
             return;
         }
 
@@ -60,23 +60,23 @@ public sealed class PingChartWindow : Window
         var timeouts = cachedTimeouts;
 
         var timeoutText = $"{timeouts} TimeOut";
-        Common.SameLineRight(timeoutText);
+        Ui.SameLineRight(timeoutText);
         if (timeouts > 0)
         {
             // Red count, T and O spell out what the server bar's "TO" stands for
-            Common.RedText($"{timeouts} T");
-            ImGui.SameLine(0, 0); Common.DimmedText("ime");
-            ImGui.SameLine(0, 0); Common.RedText("O");
-            ImGui.SameLine(0, 0); Common.DimmedText("ut");
+            Ui.RedText($"{timeouts} T");
+            ImGui.SameLine(0, 0); Ui.DimmedText("ime");
+            ImGui.SameLine(0, 0); Ui.RedText("O");
+            ImGui.SameLine(0, 0); Ui.DimmedText("ut");
         }
         else
-            Common.DimmedText(timeoutText);
+            Ui.DimmedText(timeoutText);
 
-        Common.GoldText($"avg {avg}ms");
+        Ui.GoldText($"avg {avg}ms");
 
         var rangeText = $"min {min}ms  max {max}ms";
-        Common.SameLineRight(rangeText);
-        Common.DimmedText(rangeText);
+        Ui.SameLineRight(rangeText);
+        Ui.DimmedText(rangeText);
 
         var plotSize = ImGui.GetContentRegionAvail();
         var scaleMax = max > 0 ? max * 1.3f : 200f;

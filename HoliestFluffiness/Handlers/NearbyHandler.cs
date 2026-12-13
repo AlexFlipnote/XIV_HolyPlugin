@@ -90,7 +90,7 @@ public sealed class NearbyHandler : IDisposable
     private bool Counts(IPlayerCharacter pc, IPlayerCharacter local) =>
         pc.GameObjectId != local.GameObjectId && pc.ObjectIndex < 240 && pc.Level != 0 &&
         !(config.NearbyFilterLowLevel && pc.Level <= 3) &&
-        !(config.NearbyFilterAfk && Common.IsAfk(pc));
+        !(config.NearbyFilterAfk && Player.IsAfk(pc));
 
     private void CountNearby(IPlayerCharacter local)
     {
@@ -128,7 +128,7 @@ public sealed class NearbyHandler : IDisposable
 
             players.Add(new NearbyPlayer(
                 pc.Name.TextValue,
-                Common.WorldName(pc) ?? "",
+                Player.WorldName(pc) ?? "",
                 fcTag,
                 JobAbbrev(pc),
                 pc.Level,
@@ -146,7 +146,7 @@ public sealed class NearbyHandler : IDisposable
             var isParty     = config.NearbyDebugSelfAs == 3;
             players.Add(new NearbyPlayer(
                 local.Name.TextValue,
-                Common.WorldName(local) ?? "",
+                Player.WorldName(local) ?? "",
                 local.CompanyTag.TextValue,
                 local.ClassJob.ValueNullable?.Abbreviation.ExtractText() ?? "?",
                 local.Level,
@@ -171,7 +171,7 @@ public sealed class NearbyHandler : IDisposable
             var existing = CurrentTargeters.FirstOrDefault(c => c.GameObjectId == local.GameObjectId);
             newCurrent.Add(existing ?? new Targeter(
                 local.Name.TextValue,
-                Common.WorldName(local) ?? "",
+                Player.WorldName(local) ?? "",
                 local.GameObjectId,
                 DateTime.Now
             ));
@@ -182,7 +182,7 @@ public sealed class NearbyHandler : IDisposable
             var existing = CurrentTargeters.FirstOrDefault(c => c.GameObjectId == local.GameObjectId);
             newCurrent.Add(existing ?? new Targeter(
                 local.Name.TextValue,
-                Common.WorldName(local) ?? "",
+                Player.WorldName(local) ?? "",
                 local.GameObjectId,
                 DateTime.Now
             ));
@@ -197,7 +197,7 @@ public sealed class NearbyHandler : IDisposable
             var existing = CurrentTargeters.FirstOrDefault(c => c.GameObjectId == pc.GameObjectId);
             newCurrent.Add(existing ?? new Targeter(
                 pc.Name.TextValue,
-                Common.WorldName(pc) ?? "",
+                Player.WorldName(pc) ?? "",
                 pc.GameObjectId,
                 DateTime.Now
             ));

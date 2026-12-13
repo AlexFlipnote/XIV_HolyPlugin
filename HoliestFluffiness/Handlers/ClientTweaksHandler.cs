@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.InteropServices;
 using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using Dalamud.Plugin.Services;
@@ -18,9 +17,6 @@ public sealed unsafe class ClientTweaksHandler : IDisposable
     private readonly IntPtr          windowHandle;
     private readonly IClientState    clientState;
 
-    [DllImport("user32.dll")]
-    private static extern int SendMessage(IntPtr hWnd, int wMsg, IntPtr wParam, IntPtr lParam);
-    private const int WM_CLOSE = 0x10;
 
     private static readonly string[] AlwaysYesAddons =
     {
@@ -56,7 +52,7 @@ public sealed unsafe class ClientTweaksHandler : IDisposable
         {
             var input = UIInputData.Instance();
             if (input != null && input->IsKeyDown(SeVirtualKey.MENU) && input->IsKeyPressed(SeVirtualKey.F4))
-                SendMessage(windowHandle, WM_CLOSE, 0, 0);
+                NativeMethods.SendMessage(windowHandle, NativeMethods.WM_CLOSE, 0, 0);
         }
 
         // The lobby idle timer only matters on the title and character select screens

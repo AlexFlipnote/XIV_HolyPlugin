@@ -141,7 +141,7 @@ public sealed class LocationDtrHandler : IDisposable
         var text = Current.CopyText;
         if (text.Length == 0) return;
         ImGui.SetClipboardText(text);
-        Common.ShowToast("Location copied", text, Common.ToastShortSec);
+        Toasts.Show("Location copied", text, Toasts.ShortSec);
     }
 
     // Fills the template. A token that comes out empty, or repeats one already shown (the area is often named after the

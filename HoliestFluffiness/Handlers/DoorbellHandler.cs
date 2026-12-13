@@ -99,7 +99,7 @@ public sealed class DoorbellHandler : IDisposable
             if (!knownPlayers.ContainsKey(id))
             {
                 var worldId = pc.HomeWorld.RowId;
-                var world   = Common.WorldName(pc) ?? "";
+                var world   = Player.WorldName(pc) ?? "";
                 var name    = pc.Name.TextValue;
                 knownPlayers[id] = new KnownPlayer { Name = name, World = world, WorldId = worldId, LastSeenMs = nowMs };
 

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Text.Json;
 using SQLite;
 
 namespace HoliestFluffiness;
@@ -53,4 +55,11 @@ public class CharacterRecord
 
     [Column("inventory")]
     public string? Inventory { get; set; }
+
+    // Characters with a known slot first, in slot order; unknown slots (0) last. Not a column.
+    [Ignore] public int SlotSortKey => Slot == 0 ? int.MaxValue : Slot;
+
+    // Tracked item id -> count, parsed from the Inventory JSON. Empty when never collected.
+    public Dictionary<uint, int> ParseInventory() =>
+        Inventory != null ? JsonSerializer.Deserialize<Dictionary<uint, int>>(Inventory) ?? [] : [];
 }

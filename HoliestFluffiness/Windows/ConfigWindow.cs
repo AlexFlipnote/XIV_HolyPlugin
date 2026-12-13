@@ -216,9 +216,9 @@ public partial class ConfigWindow : Window, IDisposable
     // Plugin unload only; tasks already hold their tokens, so disposing the sources is safe
     public void Dispose()
     {
-        Common.CancelAndDispose(ref testAllCts);
-        Common.CancelAndDispose(ref accessoryCts);
-        Common.CancelAndDispose(ref bulkUpdateCts);
+        Async.CancelAndDispose(ref testAllCts);
+        Async.CancelAndDispose(ref accessoryCts);
+        Async.CancelAndDispose(ref bulkUpdateCts);
     }
 
     public override void OnClose()
@@ -304,7 +304,7 @@ public partial class ConfigWindow : Window, IDisposable
         PushInput();
         ImGui.InputTextWithHint($"##settingssearch{searchBoxGeneration}", "Search settings...", ref searchQuery, 64);
         if (ImGui.IsItemHovered())
-            Common.Tooltip("Searches section names, group headers, and individual settings.");
+            Ui.Tooltip("Searches section names, group headers, and individual settings.");
         // Only latches search mode on; ExitSearchMode is the only thing that turns it off
         if (ImGui.IsItemActive() || ImGui.IsItemFocused())
             searchModeActive = true;
@@ -440,7 +440,7 @@ public partial class ConfigWindow : Window, IDisposable
         if (matches.Count == 0)
         {
             SectionRow();
-            Common.DimmedText("Nothing matches your search.");
+            Ui.DimmedText("Nothing matches your search.");
             return;
         }
 
@@ -485,7 +485,7 @@ public partial class ConfigWindow : Window, IDisposable
         ImGui.TextUnformatted(entry.Title);
         if (Theme.UseCustom) ImGui.PopStyleColor();
         ImGui.SameLine();
-        Common.DimmedText(entry.Kind switch
+        Ui.DimmedText(entry.Kind switch
         {
             SearchEntryKind.Section    => "[ Section ]",
             SearchEntryKind.Subsection => $"[ {SearchIndex.DisplayName(entry.Section)} / group ]",
@@ -495,7 +495,7 @@ public partial class ConfigWindow : Window, IDisposable
         if (entry.Desc != null)
         {
             ImGui.SetCursorScreenPos(new Vector2(textX, min.Y + 21f));
-            Common.DimmedTextWrapped(entry.Desc);
+            Ui.DimmedTextWrapped(entry.Desc);
         }
 
         // The SetCursorScreenPos calls above leave the cursor mid-row, so later rows would overlap
@@ -557,7 +557,7 @@ public partial class ConfigWindow : Window, IDisposable
         if (desc != null)
         {
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-            Common.DimmedTextWrapped(desc);
+            Ui.DimmedTextWrapped(desc);
         }
         ImGui.Dummy(new Vector2(0, 2));
     }
@@ -626,7 +626,7 @@ public partial class ConfigWindow : Window, IDisposable
         }
 
         var alpha = (float)Math.Clamp(remaining / FlashSeconds, 0, 1);
-        Common.DrawHighlightRect(ImGui.GetWindowDrawList(), min - new Vector2(4, 4), max + new Vector2(4, 4),
+        OverlayDraw.DrawHighlightRect(ImGui.GetWindowDrawList(), min - new Vector2(4, 4), max + new Vector2(4, 4),
             4f, Theme.ColGold with { W = alpha }, pulse: false);
     }
 
@@ -644,7 +644,7 @@ public partial class ConfigWindow : Window, IDisposable
         }
         if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
         PopInput();
-        if (hint != null) { ImGui.SameLine(); Common.DimmedText(hint); }
+        if (hint != null) { ImGui.SameLine(); Ui.DimmedText(hint); }
         ImGui.EndGroup();
         Anchor(ExtractKey(label), ExtractTitle(label), desc);
     }
@@ -662,7 +662,7 @@ public partial class ConfigWindow : Window, IDisposable
         if (changed) setter(current);
         if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
         PopInput();
-        if (hint != null) { ImGui.SameLine(); Common.DimmedText(hint); }
+        if (hint != null) { ImGui.SameLine(); Ui.DimmedText(hint); }
         ImGui.EndGroup();
         Anchor(ExtractKey(label), ExtractTitle(label), desc);
     }
@@ -677,7 +677,7 @@ public partial class ConfigWindow : Window, IDisposable
         if (Theme.UseCustom) ImGui.PopStyleColor();
         if (desc != null)
         {
-            Common.DimmedTextWrapped(desc);
+            Ui.DimmedTextWrapped(desc);
         }
         ImGui.EndGroup();
         // Keyed off their own text, so no call site has to invent an anchor id
@@ -821,7 +821,7 @@ public partial class ConfigWindow : Window, IDisposable
             }
 
             ImGui.SetCursorScreenPos(new Vector2(textX, boxMin.Y + 10f));
-            Common.DimmedTextWrapped(desc);
+            Ui.DimmedTextWrapped(desc);
         }
 
         ImGui.EndGroup();
@@ -844,7 +844,7 @@ public partial class ConfigWindow : Window, IDisposable
             configuration.Save();
         }
         PopInput();
-        if (hint != null) { ImGui.SameLine(); Common.DimmedText(hint); }
+        if (hint != null) { ImGui.SameLine(); Ui.DimmedText(hint); }
         ImGui.EndGroup();
         Anchor(ExtractKey(label), title ?? ExtractTitle(label), desc);
     }
@@ -876,7 +876,7 @@ public partial class ConfigWindow : Window, IDisposable
         }
         if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
         PopInput();
-        if (hint != null) { ImGui.SameLine(); Common.DimmedText(hint); }
+        if (hint != null) { ImGui.SameLine(); Ui.DimmedText(hint); }
         ImGui.EndGroup();
         Anchor(ExtractKey(label), ExtractTitle(label), desc);
     }
@@ -894,7 +894,7 @@ public partial class ConfigWindow : Window, IDisposable
             configuration.Save();
         }
         PopInput();
-        if (hint != null) { ImGui.SameLine(); Common.DimmedText(hint); }
+        if (hint != null) { ImGui.SameLine(); Ui.DimmedText(hint); }
         ImGui.EndGroup();
         Anchor(ExtractKey(label), ExtractTitle(label), desc);
     }

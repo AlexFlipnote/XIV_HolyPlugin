@@ -93,9 +93,9 @@ public class NotePreviewWindow : Window
         UpdateTitle();
     }
 
-    public override void PreDraw() => Common.PushChartWindowTheme();
+    public override void PreDraw() => Styles.PushChartWindowTheme();
 
-    public override void PostDraw() => Common.PopChartWindowTheme();
+    public override void PostDraw() => Styles.PopChartWindowTheme();
 
     public override void Draw()
     {
@@ -143,20 +143,20 @@ public class NotePreviewWindow : Window
         var pageText  = $"{pageIndex + 1} / {notes.Count}";
         var pageTextW = ImGui.CalcTextSize(pageText).X;
         var rowW      = ImGui.GetFrameHeight() * 2 + pageTextW + ImGui.GetStyle().ItemSpacing.X * 2;
-        Common.CenterCursorForWidth(rowW);
+        Ui.CenterCursorForWidth(rowW);
 
-        Common.PushGoldButton();
+        Styles.PushGoldButton();
         if (ImGui.ArrowButton("##noteprev", ImGuiDir.Left)) PrevPage();
-        Common.PopGoldButton();
+        Styles.PopGoldButton();
 
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(pageText);
 
         ImGui.SameLine();
-        Common.PushGoldButton();
+        Styles.PushGoldButton();
         if (ImGui.ArrowButton("##notenext", ImGuiDir.Right)) NextPage();
-        Common.PopGoldButton();
+        Styles.PopGoldButton();
     }
 
     private void PrevPage()

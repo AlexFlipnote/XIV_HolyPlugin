@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
-using System.Text.Json;
 using Dalamud.Bindings.ImGui;
 
 namespace HoliestFluffiness.Windows;
@@ -11,9 +9,7 @@ public partial class ConfigWindow
 {
     private record CharacterRow(CharacterRecord Rec, Dictionary<uint, int> Items);
 
-    private string FormatTableNum(long n) => configuration.CharactersDbShortenNumbers
-        ? Common.ShortenNumber(n)
-        : n.ToString("N0", CultureInfo.InvariantCulture);
+    private string FormatTableNum(long n) => TextFormat.Number(n, configuration.CharactersDbShortenNumbers);
 
     private List<CharacterRow>? cachedRecords;
     private string charFilter = "";
@@ -22,14 +18,8 @@ public partial class ConfigWindow
     private void LoadCharacters()
     {
         cachedRecords = [.. characterDb.GetAll()
-            .OrderBy(r => r.World).ThenBy(r => r.Slot == 0 ? int.MaxValue : r.Slot)
-            .Select(r =>
-            {
-                var items = r.Inventory != null
-                    ? JsonSerializer.Deserialize<Dictionary<uint, int>>(r.Inventory) ?? []
-                    : new Dictionary<uint, int>();
-                return new CharacterRow(r, items);
-            })];
+            .OrderBy(r => r.World).ThenBy(r => r.SlotSortKey)
+            .Select(r => new CharacterRow(r, r.ParseInventory()))];
     }
 
     private void DrawCharacterNameCell(CharacterRecord rec, bool lifestreamOn, string? currentKey)
@@ -38,7 +28,7 @@ public partial class ConfigWindow
 
         if (isCurrent)
         {
-            Common.GreenText(rec.Name);
+            Ui.GreenText(rec.Name);
         }
         else if (lifestreamOn)
         {
@@ -47,7 +37,7 @@ public partial class ConfigWindow
                 onSwitchCharacter(rec.Name, rec.World);
             ImGui.PopStyleColor();
             if (ImGui.IsItemHovered())
-                Common.Tooltip($"Click to switch to {rec.Name} on {rec.World}");
+                Ui.Tooltip($"Click to switch to {rec.Name} on {rec.World}");
         }
         else
         {
@@ -96,8 +86,8 @@ public partial class ConfigWindow
                     var fc = r.Rec.FreeCompany ?? "";
                     if (fc.Length > 0 && r.Rec.FcLeader)
                     {
-                        Common.GreenText(fc);
-                        if (ImGui.IsItemHovered()) Common.Tooltip("Leader of this Free Company");
+                        Ui.GreenText(fc);
+                        if (ImGui.IsItemHovered()) Ui.Tooltip("Leader of this Free Company");
                     }
                     else
                     {
@@ -133,7 +123,7 @@ public partial class ConfigWindow
                     if (r.Items.TryGetValue(itemId, out var qty))
                         ImGui.TextUnformatted(FormatTableNum(qty));
                     else
-                        Common.DimmedText("-");
+                        Ui.DimmedText("-");
                 }));
         }
 
@@ -144,14 +134,14 @@ public partial class ConfigWindow
             {
                 PushButton();
                 if (ImGui.SmallButton($"~##{r.Rec.Key}")) onReset(r.Rec.Key);
-                if (ImGui.IsItemHovered()) Common.Tooltip("Clear cached data for this character, it refills on next login");
+                if (ImGui.IsItemHovered()) Ui.Tooltip("Clear cached data for this character, it refills on next login");
                 ImGui.SameLine(0, 2);
                 // Ctrl gate so a stray click can't wipe a row
                 bool armed = ImGui.GetIO().KeyCtrl;
                 ImGui.PushStyleColor(ImGuiCol.Text, armed ? Theme.ColRed : Theme.ColWhiteDim);
                 if (ImGui.SmallButton($"X##{r.Rec.Key}") && armed) onDelete(r.Rec.Key);
                 ImGui.PopStyleColor();
-                if (ImGui.IsItemHovered()) Common.Tooltip("Hold Ctrl and click to delete this character from the database");
+                if (ImGui.IsItemHovered()) Ui.Tooltip("Hold Ctrl and click to delete this character from the database");
                 PopButton();
             }));
 
@@ -163,7 +153,7 @@ public partial class ConfigWindow
         if (cachedRecords == null) LoadCharacters();
 
         bool lifestreamOn = LifestreamIpc.IsLoaded(pluginInterface);
-        string? currentKey = Common.GetCurrentPlayerKey(objectTable);
+        string? currentKey = Player.CurrentKey(objectTable);
 
         BeginSection(
             "Characters",
@@ -184,7 +174,7 @@ public partial class ConfigWindow
             "##chardb",
             columns,
             ref rows,
-            r => r.Rec.Slot == 0 ? int.MaxValue : r.Rec.Slot,
+            r => r.Rec.SlotSortKey,
             r =>
             {
                 if (filter.Length == 0) return true;

@@ -68,7 +68,7 @@ public partial class ConfigWindow
             existing.Ward     = ward;
             existing.Plot     = plot;
             characterDb.UpdateAddress(existing);
-            Common.ShowToast("Address updated", $"{existing.Name}\n{existing.Label}");
+            Toasts.Show("Address updated", $"{existing.Name}\n{existing.Label}");
         }
         else
         {
@@ -81,7 +81,7 @@ public partial class ConfigWindow
                 CreatedAt = DateTime.UtcNow,
             };
             characterDb.AddAddress(added);
-            Common.ShowToast("Address added", $"{added.Name}\n{added.Label}");
+            Toasts.Show("Address added", $"{added.Name}\n{added.Label}");
         }
 
         ResetAddressForm();
@@ -130,11 +130,11 @@ public partial class ConfigWindow
 
     private void DrawAddButton()
     {
-        Common.PushGreenButton();
+        Styles.PushGreenButton();
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
         if (ImGui.Button("Add address##addradd")) OpenAddAddress();
         ImGui.PopStyleVar();
-        Common.PopGreenButton();
+        Styles.PopGreenButton();
     }
 
     private void DrawAddressModal()
@@ -155,18 +155,18 @@ public partial class ConfigWindow
         ImGui.PopStyleVar();
         if (!open) return;
 
-        Common.GoldText(editingAddressId == null ? "New address" : "Edit address");
+        Ui.GoldText(editingAddressId == null ? "New address" : "Edit address");
         ImGui.Dummy(new Vector2(0, 2));
 
         var width = ImGui.GetContentRegionAvail().X;
         PushInput();
 
-        Common.DimmedText("Name");
+        Ui.DimmedText("Name");
         ImGui.SetNextItemWidth(width);
         if (ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
         bool submit = ImGui.InputTextWithHint("##addrname", "e.g. Home", ref addressName, 64, ImGuiInputTextFlags.EnterReturnsTrue);
 
-        Common.DimmedText("District");
+        Ui.DimmedText("District");
         ImGui.SetNextItemWidth(width);
         if (ImGui.BeginCombo("##addrdistrict", AddressDistricts[Math.Clamp(addressDistrict, 0, AddressDistricts.Length - 1)]))
         {
@@ -176,12 +176,12 @@ public partial class ConfigWindow
             ImGui.EndCombo();
         }
 
-        Common.DimmedText("Ward (1-30)");
+        Ui.DimmedText("Ward (1-30)");
         ImGui.SetNextItemWidth(width);
         if (ImGui.InputInt("##addrward", ref addressWard))
             addressWard = Math.Clamp(addressWard, 1, 30);
 
-        Common.DimmedText("Plot (1-60, 31+ is the subdivision)");
+        Ui.DimmedText("Plot (1-60, 31+ is the subdivision)");
         ImGui.SetNextItemWidth(width);
         if (ImGui.InputInt("##addrplot", ref addressPlot))
             addressPlot = Math.Clamp(addressPlot, 1, 60);
@@ -227,7 +227,7 @@ public partial class ConfigWindow
                     if (ImGui.Selectable($"{a.Name}##addrgo{a.Id}", false, ImGuiSelectableFlags.None))
                         onTravelToAddress(a);
                     ImGui.PopStyleColor();
-                    if (ImGui.IsItemHovered()) Common.Tooltip($"Teleport to {a.Label}");
+                    if (ImGui.IsItemHovered()) Ui.Tooltip($"Teleport to {a.Label}");
                 }),
             new("District", 1, ImGuiTableColumnFlags.None, 0,
                 a => a.District,
@@ -250,7 +250,7 @@ public partial class ConfigWindow
                     ImGui.PushStyleColor(ImGuiCol.Text, armed ? Theme.ColRed : Theme.ColWhiteDim);
                     if (ImGui.SmallButton($"X##addrdel{a.Id}") && armed) onDelete(a.Id);
                     ImGui.PopStyleColor();
-                    if (ImGui.IsItemHovered()) Common.Tooltip("Hold Ctrl and click to delete this address");
+                    if (ImGui.IsItemHovered()) Ui.Tooltip("Hold Ctrl and click to delete this address");
                     PopButton();
                 }),
         ];

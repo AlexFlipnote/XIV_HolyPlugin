@@ -68,7 +68,7 @@ public sealed class HousingLotteryHandler : IDisposable
         if (args.Addon.IsNull) return;
         var addon = (AddonSelectYesno*)(void*)args.Addon.Address;
         if (addon == null || addon->AtkValuesCount < 1) return;
-        var text = ReadAtkString(&addon->AtkValues[0]);
+        var text = Addons.ReadAtkString(&addon->AtkValues[0]);
 
         bool isResult = text.Contains("winner of this lottery",   StringComparison.OrdinalIgnoreCase)
                      || text.Contains("full refund of your deposit", StringComparison.OrdinalIgnoreCase)
@@ -117,7 +117,7 @@ public sealed class HousingLotteryHandler : IDisposable
         if (args.Addon.IsNull) return;
         var addon = (AtkUnitBase*)(void*)args.Addon.Address;
         if (addon == null || addon->AtkValuesCount < 1) return;
-        var text = ReadAtkString(&addon->AtkValues[0]);
+        var text = Addons.ReadAtkString(&addon->AtkValues[0]);
         _pendingBidType = text.Contains("free company", StringComparison.OrdinalIgnoreCase)
             ? BidType.FC : BidType.Private;
         log.Debug("[HousingLottery] Bid confirmation: type={T}", _pendingBidType);
@@ -131,10 +131,10 @@ public sealed class HousingLotteryHandler : IDisposable
             var addon = (AtkUnitBase*)(void*)args.Addon.Address;
             if (addon == null || addon->AtkValuesCount <= IdxBidType) return;
 
-            var status   = ReadAtkString(&addon->AtkValues[IdxStatus]);
-            var location = ReadAtkString(&addon->AtkValues[IdxLocation]);
-            var bidNum   = ReadAtkString(&addon->AtkValues[IdxBidNum]);
-            var bidType  = ReadAtkString(&addon->AtkValues[IdxBidType]);
+            var status   = Addons.ReadAtkString(&addon->AtkValues[IdxStatus]);
+            var location = Addons.ReadAtkString(&addon->AtkValues[IdxLocation]);
+            var bidNum   = Addons.ReadAtkString(&addon->AtkValues[IdxBidNum]);
+            var bidType  = Addons.ReadAtkString(&addon->AtkValues[IdxBidType]);
 
             if (string.IsNullOrEmpty(location) || string.IsNullOrEmpty(bidNum)) return;
 
@@ -206,8 +206,8 @@ public sealed class HousingLotteryHandler : IDisposable
     private bool TryGetCharKey(out string charKey)
     {
         charKey = "";
-        if (objectTable[0] is not IPlayerCharacter player || string.IsNullOrEmpty(Common.WorldName(player))) return false;
-        charKey = Common.CharacterKey(player);
+        if (objectTable[0] is not IPlayerCharacter player || string.IsNullOrEmpty(Player.WorldName(player))) return false;
+        charKey = Player.CharacterKey(player);
         return true;
     }
 
@@ -264,17 +264,7 @@ public sealed class HousingLotteryHandler : IDisposable
         log.Debug("[HousingLottery] Removed {Count} bid(s) for {Key} on lottery conclusion message.", bids.Count, charKey);
     }
 
-    private static unsafe string ReadAtkString(AtkValue* val)
-    {
-        if (val == null) return string.Empty;
-        // 8 = String, 33 = String8
-        var t = (byte)val->Type;
-        if (t != 8 && t != 33) return string.Empty;
-        return val->String.ToString(); // CStringPointer.ToString() handles null safely
-    }
-
-
-    private static void Notify(string msg) => Common.ShowToast("Lottery tracker", msg);
+    private static void Notify(string msg) => Toasts.Show("Lottery tracker", msg);
 
     public void Dispose()
     {

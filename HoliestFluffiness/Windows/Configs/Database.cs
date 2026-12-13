@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
@@ -21,7 +20,7 @@ public partial class ConfigWindow
     private HouseReminderHandler houseReminderHandler = null!;
     internal void SetHouseReminderHandler(HouseReminderHandler handler) => houseReminderHandler = handler;
 
-    private static string FormatStatNum(long n, bool shorten) => shorten ? Common.ShortenNumber(n) : n.ToString("N0");
+    private static string FormatStatNum(long n, bool shorten) => TextFormat.Number(n, shorten);
 
     private static string CsvEscape(string? s)
     {
@@ -109,14 +108,14 @@ public partial class ConfigWindow
             {
                 ImGui.Dummy(new Vector2(0, 2));
                 SectionRow();
-                Common.DimmedText(csvExportMessage);
+                Ui.DimmedText(csvExportMessage);
             }
 
             DrawUpdater();
 
             ImGui.Dummy(new Vector2(0, 8));
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-            Common.GoldText("Did you know?");
+            Ui.GoldText("Did you know?");
             ImGui.Dummy(new Vector2(0, 2));
             SectionRow();
 
@@ -217,11 +216,9 @@ public partial class ConfigWindow
                 "PrivateHouse", "FcHouse", "Gil", "Mgp", "FcPoints" }
                 .Concat(tracked.Select(t => CsvEscape(t.Value)))
                 .Append("LastSeen")));
-            foreach (var r in characterDb.GetAll().OrderBy(r => r.World).ThenBy(r => r.Slot == 0 ? int.MaxValue : r.Slot))
+            foreach (var r in characterDb.GetAll().OrderBy(r => r.World).ThenBy(r => r.SlotSortKey))
             {
-                var items = r.Inventory != null
-                    ? JsonSerializer.Deserialize<Dictionary<uint, int>>(r.Inventory) ?? []
-                    : new Dictionary<uint, int>();
+                var items = r.ParseInventory();
                 sb.AppendLine(string.Join(",", new[]
                     {
                         CsvEscape(r.Key), CsvEscape(r.Name), CsvEscape(r.World), CsvEscape(r.DataCenter),
@@ -244,7 +241,7 @@ public partial class ConfigWindow
     }
 
     private static List<CharacterRecord> OrderForBulkUpdate(IEnumerable<CharacterRecord> chars) =>
-        chars.OrderBy(r => r.World).ThenBy(r => r.Slot == 0 ? int.MaxValue : r.Slot).ToList();
+        chars.OrderBy(r => r.World).ThenBy(r => r.SlotSortKey).ToList();
 
     // Stale: last seen over N days ago, or never logged into (Gil never read). Rebuilt only when the table,
     // the day setting, or someone's cutoff changes, not filtered and sorted every frame.
@@ -271,9 +268,9 @@ public partial class ConfigWindow
     {
         ImGui.Dummy(new Vector2(0, 8));
         SectionRow();
-        Common.GoldText("Updater");
+        Ui.GoldText("Updater");
         SectionRow();
-        Common.DimmedTextWrapped("Logs into your characters one by one to refresh their info. " +
+        Ui.DimmedTextWrapped("Logs into your characters one by one to refresh their info. " +
             "Stale only picks characters not seen within the set amount of days, plus any that were " +
             "only spotted on the character select screen and never logged into.");
         ImGui.Dummy(new Vector2(0, 2));
@@ -281,7 +278,7 @@ public partial class ConfigWindow
         if (bulkUpdateTotal > 0)
         {
             SectionRow();
-            Common.DimmedText($"Processing {bulkUpdateProgress}/{bulkUpdateTotal}...");
+            Ui.DimmedText($"Processing {bulkUpdateProgress}/{bulkUpdateTotal}...");
             ImGui.SameLine();
             PushButton();
             if (ImGui.Button("Cancel##bulkupdate")) bulkUpdateCts?.Cancel();
@@ -311,7 +308,7 @@ public partial class ConfigWindow
 
         ImGui.Dummy(new Vector2(0, 2));
         SectionRow();
-        Common.DimmedText(stale.Count == 0
+        Ui.DimmedText(stale.Count == 0
             ? $"All {all.Count} characters were seen within the last {days} {dayWord}, nothing is stale"
             : $"{stale.Count} will be logged in, {skipped} skipped (seen within the last {days} {dayWord})");
     }
@@ -320,7 +317,7 @@ public partial class ConfigWindow
     {
         if (chars.Count == 0) return;
         chars = [.. chars]; // the stale list is a shared cache; the run gets its own copy
-        Common.CancelAndDispose(ref bulkUpdateCts);
+        Async.CancelAndDispose(ref bulkUpdateCts);
         bulkUpdateCts = new CancellationTokenSource();
         _ = RunBulkUpdateAsync(chars, bulkUpdateCts.Token);
     }

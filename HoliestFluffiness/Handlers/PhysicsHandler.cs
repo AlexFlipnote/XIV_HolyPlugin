@@ -7,8 +7,8 @@ namespace HoliestFluffiness.Handlers;
 
 public sealed unsafe class PhysicsHandler : IDisposable
 {
-    private delegate void PhysicsDelegate(nint a1, nint a2);
-    private readonly Hook<PhysicsDelegate>? hook;
+    private delegate void BoneSimulatorUpdateDelegate(nint a1, nint a2);
+    private readonly Hook<BoneSimulatorUpdateDelegate>? hook;
     private readonly IFramework framework;
     private readonly Configuration config;
 
@@ -24,30 +24,15 @@ public sealed unsafe class PhysicsHandler : IDisposable
     {
         this.config    = config;
         this.framework = framework;
-        try
-        {
-            // ClientStructs resolves BoneSimulator::Update, so no sig of our own. Unlike ScanText it returns a silent null
-            // on failure that the catch would never see, so check it first.
-            var addr = (nint)BoneSimulator.MemberFunctionPointers.Update;
-            if (addr == 0)
-            {
-                log.Warning("[HF] Physics: ClientStructs did not resolve BoneSimulator::Update.");
-                HookRegistry.Record(nameof(PhysicsHandler), "BoneSimulator.Update", null,
-                    new InvalidOperationException("ClientStructs did not resolve the address"));
-                return;
-            }
+        // ClientStructs resolves BoneSimulator::Update, so no sig of our own
+        hook = Hooks.TryCreate<BoneSimulatorUpdateDelegate>(
+            (nint)BoneSimulator.MemberFunctionPointers.Update, Detour, gameInterop, log,
+            "[HF] Physics: hook init failed.", enable: false);
+        if (hook == null) return;
 
-            hook = gameInterop.HookFromAddress<PhysicsDelegate>(addr, Detour);
-            HookRegistry.Record(nameof(PhysicsHandler), "BoneSimulator.Update", hook);
-            Recalculate();
-            if (config.PhysicsEnabled)
-                EnableInternal();
-        }
-        catch (Exception ex)
-        {
-            HookRegistry.Record(nameof(PhysicsHandler), "BoneSimulator.Update", null, ex);
-            log.Warning(ex, "[HF] Physics: hook init failed.");
-        }
+        Recalculate();
+        if (config.PhysicsEnabled)
+            EnableInternal();
     }
 
     public void Enable()

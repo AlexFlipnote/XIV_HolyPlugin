@@ -23,33 +23,33 @@ public sealed class FpsChartWindow : Window
     }
 
 
-    public override void PreDraw() => Common.PushChartWindowTheme();
+    public override void PreDraw() => Styles.PushChartWindowTheme();
 
-    public override void PostDraw() => Common.PopChartWindowTheme();
+    public override void PostDraw() => Styles.PopChartWindowTheme();
 
     public override void Draw()
     {
         var data = handler.FpsChartData;
         if (data.Length == 0)
         {
-            Common.DimmedText("Waiting for FPS data...");
+            Ui.DimmedText("Waiting for FPS data...");
             return;
         }
 
         if (!ReferenceEquals(cachedData, data))
         {
             cachedData = data;
-            var (_, sAvg, sMin, sMax) = Common.ComputeSampleStats(data);
+            var (_, sAvg, sMin, sMax) = SampleStats.Compute(data);
             cachedAvg = sAvg;
             cachedMin = sMin;
             cachedMax = sMax;
         }
 
-        Common.GoldText($"avg {cachedAvg} fps");
+        Ui.GoldText($"avg {cachedAvg} fps");
 
         var rangeText = $"min {cachedMin}  max {cachedMax}";
-        Common.SameLineRight(rangeText);
-        Common.DimmedText(rangeText);
+        Ui.SameLineRight(rangeText);
+        Ui.DimmedText(rangeText);
 
         var plotSize = ImGui.GetContentRegionAvail();
         var scaleMax = cachedMax > 0 ? cachedMax * 1.15f : 60f;

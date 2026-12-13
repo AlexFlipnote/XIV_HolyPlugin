@@ -34,7 +34,7 @@ public sealed class BlacklistMenuHandler : IDisposable
 
         if (args.Target is not MenuTargetDefault target) return;
         if (objectTable.SearchById(target.TargetObjectId) is not IPlayerCharacter) return;
-        if (Common.TryGetLocalPlayer(objectTable, out var self) && target.TargetObjectId == self.GameObjectId) return;
+        if (Player.TryGetLocal(objectTable, out var self) && target.TargetObjectId == self.GameObjectId) return;
 
         var objectId = target.TargetObjectId;
         args.AddMenuItem(new MenuItem
@@ -46,7 +46,7 @@ public sealed class BlacklistMenuHandler : IDisposable
             {
                 // /blacklist add only accepts placeholders, not names
                 if (objectTable.SearchById(objectId) is IPlayerCharacter pc)
-                    Common.ExecuteCommandOnTarget(targetManager, pc, "/blacklist add <t>");
+                    GameCommands.ExecuteOnTarget(targetManager, pc, "/blacklist add <t>");
             },
         });
     }

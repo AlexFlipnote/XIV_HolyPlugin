@@ -81,7 +81,7 @@ public partial class ConfigWindow
 
         // ── Colours ───────────────────────────────────────────────────────────
         RowGap(2);
-        Common.DimmedTextWrapped("Colours of names inside if the character is...");
+        Ui.DimmedTextWrapped("Colours of names inside if the character is...");
         SectionRow();
         ConfigColorEdit4("Party##nearbycolparty", configuration.NearbyColParty, v => configuration.NearbyColParty = v);
         ImGui.SameLine(0, 20);
@@ -194,7 +194,7 @@ public partial class ConfigWindow
         ImGui.BeginDisabled(!configuration.CommendationEnabled);
 
         SectionRow();
-        Common.DimmedText("1/3 commends:");
+        Ui.DimmedText("1/3 commends:");
         ImGui.Dummy(new Vector2(0, 2));
         DrawSoundPicker(
             "commendot", "Commendation sound: 1/3",
@@ -205,7 +205,7 @@ public partial class ConfigWindow
             v => configuration.CommendationOneThirdVolume = v);
 
         RowGap(8);
-        Common.DimmedText("2/3 commends:");
+        Ui.DimmedText("2/3 commends:");
         ImGui.Dummy(new Vector2(0, 2));
         DrawSoundPicker(
             "commendtt", "Commendation sound: 2/3",
@@ -216,7 +216,7 @@ public partial class ConfigWindow
             v => configuration.CommendationTwoThirdsVolume = v);
 
         RowGap(8);
-        Common.DimmedText("3/3 commends:");
+        Ui.DimmedText("3/3 commends:");
         ImGui.Dummy(new Vector2(0, 2));
         DrawSoundPicker(
             "commendth", "Commendation sound: 3/3",
@@ -227,7 +227,7 @@ public partial class ConfigWindow
             v => configuration.CommendationThreeThirdsVolume = v);
 
         RowGap(8);
-        Common.DimmedText("All 7 (full party):");
+        Ui.DimmedText("All 7 (full party):");
         ImGui.Dummy(new Vector2(0, 2));
         DrawSoundPicker(
             "commendas", "Commendation sound: all 7 (full party)",
@@ -260,7 +260,7 @@ public partial class ConfigWindow
                 (ok, p) => { if (ok) setPath(p); });
         PopButton();
         ImGui.SameLine();
-        Common.DimmedText(string.IsNullOrEmpty(configPath)
+        Ui.DimmedText(string.IsNullOrEmpty(configPath)
             ? (string.IsNullOrEmpty(defaultPath) ? "No sound set" : "Default sound")
             : $"Current: {Path.GetFileName(configPath)}");
 
@@ -303,7 +303,7 @@ public partial class ConfigWindow
         if (firstSet) SectionRow();
         else RowGap(6);
 
-        Common.DimmedTextWrapped(label);
+        Ui.DimmedTextWrapped(label);
 
         ImGui.SameLine();
         PushButton();
@@ -329,7 +329,7 @@ public partial class ConfigWindow
         if (ImGui.Button($"Reset##{id}txtrst")) { setText(defaultText); configuration.Save(); }
         PopButton();
         ImGui.SameLine();
-        Common.DimmedText("<player> = name");
+        Ui.DimmedText("<player> = name");
         ImGui.EndDisabled();
 
         // Row 2: [x] Play a sound

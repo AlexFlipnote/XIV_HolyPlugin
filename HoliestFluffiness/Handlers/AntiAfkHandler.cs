@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.InteropServices;
 using System.Threading;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Plugin.Services;
@@ -16,13 +15,8 @@ public sealed class AntiAfkHandler : IDisposable
     private readonly IntPtr windowHandle;
     private CancellationTokenSource? cts;
 
-    private const uint WM_KEYDOWN = 0x100;
-    private const uint WM_KEYUP   = 0x101;
     private const int  LControl   = 162;
     private readonly Random rng = new Random();
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
 
     public AntiAfkHandler(Configuration config, IFramework framework, IObjectTable objectTable, IPluginLog log, IntPtr windowHandle)
     {
@@ -78,7 +72,7 @@ public sealed class AntiAfkHandler : IDisposable
                     if (m == null) return;
                     maxTimer = Math.Max(m->AfkTimer, Math.Max(m->ContentInputTimer, m->InputTimer));
                     if (config.AntiAfkRespectManualAfk)
-                        manualAfk = objectTable[0] is IPlayerCharacter pc && Common.IsAfk(pc);
+                        manualAfk = objectTable[0] is IPlayerCharacter pc && Player.IsAfk(pc);
                 }).GetAwaiter().GetResult();
 
                 if (manualAfk)
@@ -91,9 +85,9 @@ public sealed class AntiAfkHandler : IDisposable
                 if (maxTimer > effectiveLimit)
                 {
                     log.Debug($"[HF] AntiAfk: keypress at {maxTimer:F1}s (Limit: {effectiveLimit:F1}s)");
-                    SendMessage(windowHandle, WM_KEYDOWN, (IntPtr)LControl, IntPtr.Zero);
+                    NativeMethods.SendMessage(windowHandle, NativeMethods.WM_KEYDOWN, LControl, 0);
                     Thread.Sleep(50);
-                    SendMessage(windowHandle, WM_KEYUP, (IntPtr)LControl, IntPtr.Zero);
+                    NativeMethods.SendMessage(windowHandle, NativeMethods.WM_KEYUP, LControl, 0);
 
                     token.WaitHandle.WaitOne(5000);
                 }

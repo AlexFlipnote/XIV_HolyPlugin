@@ -28,14 +28,14 @@ public sealed class ApartmentSweepWindow : Window
     public override void PreDraw()
     {
         ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
-        Common.PushPopupTheme();
+        Styles.PushPopupTheme();
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16, 12));
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
     }
 
     public override void PostDraw()
     {
-        Common.PopPopupTheme();
+        Styles.PopPopupTheme();
         ImGui.PopStyleVar(2);
     }
 
@@ -47,14 +47,14 @@ public sealed class ApartmentSweepWindow : Window
 
     private void DrawProgress()
     {
-        Common.GoldText($"Searching {handler.District} for a vacant apartment");
+        Ui.GoldText($"Searching {handler.District} for a vacant apartment");
         ImGui.Dummy(new Vector2(0, 4));
 
         var division = handler.CurrentIsSubdivision ? "subdivision" : "main";
         ImGui.TextUnformatted($"Ward {handler.CurrentWard}, {division}");
-        Common.DimmedText(handler.Status);
+        Ui.DimmedText(handler.Status);
         if (handler.FoundCount > 0)
-            Common.DimmedText($"Found so far: {handler.FoundCount}");
+            Ui.DimmedText($"Found so far: {handler.FoundCount}");
         ImGui.Dummy(new Vector2(0, 4));
 
         var done = handler.BuildingIndex;
@@ -63,11 +63,11 @@ public sealed class ApartmentSweepWindow : Window
         ImGui.Dummy(new Vector2(0, 4));
 
         const float btnW = 80f;
-        Common.CenterCursorForWidth(btnW);
-        Common.PushGreyButton();
+        Ui.CenterCursorForWidth(btnW);
+        Styles.PushGreyButton();
         if (ImGui.Button("Cancel", new Vector2(btnW, 0)))
             handler.Cancel();
-        Common.PopGreyButton();
+        Styles.PopGreyButton();
     }
 
     private void DrawResult(ApartmentSweepResult result)
@@ -76,31 +76,31 @@ public sealed class ApartmentSweepWindow : Window
         {
             case ApartmentSweepOutcome.Found:
                 var latest = result.Found[^1];
-                Common.GoldText("Vacant apartment found!");
+                Ui.GoldText("Vacant apartment found!");
                 ImGui.Dummy(new Vector2(0, 4));
                 ImGui.TextUnformatted($"{result.District}, {Describe(latest)}");
-                Common.DimmedText(latest.Vacant > 1
+                Ui.DimmedText(latest.Vacant > 1
                     ? $"{latest.Vacant} rooms free, the first is room {latest.Room}."
                     : $"Room {latest.Room} is free.");
-                Common.DimmedText($"Checked {result.Checked} of {ApartmentSweepHandler.BuildingCount} buildings.");
+                Ui.DimmedText($"Checked {result.Checked} of {ApartmentSweepHandler.BuildingCount} buildings.");
                 if (result.Found.Count > 1)
                     DrawFoundList(result, "Found this run:");
                 break;
 
             case ApartmentSweepOutcome.Exhausted:
-                Common.GoldText(result.Found.Count == 0 ? "No vacant apartments" : "Apartment sweep finished");
+                Ui.GoldText(result.Found.Count == 0 ? "No vacant apartments" : "Apartment sweep finished");
                 ImGui.Dummy(new Vector2(0, 4));
                 if (result.Found.Count == 0)
-                    Common.DimmedText($"Every building in {result.District} is full.");
+                    Ui.DimmedText($"Every building in {result.District} is full.");
                 else
                     DrawFoundList(result, $"Buildings with vacancies in {result.District}:");
                 break;
 
             default:
-                Common.GoldText("Apartment sweep stopped");
+                Ui.GoldText("Apartment sweep stopped");
                 ImGui.Dummy(new Vector2(0, 4));
                 ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ContentWidth);
-                Common.DimmedTextWrapped(result.Error ?? "Unknown error.");
+                Ui.DimmedTextWrapped(result.Error ?? "Unknown error.");
                 ImGui.PopTextWrapPos();
                 if (result.Found.Count > 0)
                     DrawFoundList(result, "Found before stopping:");
@@ -112,23 +112,23 @@ public sealed class ApartmentSweepWindow : Window
         const float btnW = 80f;
         var canContinue = handler.CanContinue;
         var rowWidth = canContinue ? btnW * 2 + ImGui.GetStyle().ItemSpacing.X : btnW;
-        Common.CenterCursorForWidth(rowWidth);
+        Ui.CenterCursorForWidth(rowWidth);
 
         if (canContinue)
         {
-            Common.PushGreyButton();
+            Styles.PushGreyButton();
             if (ImGui.Button("Continue", new Vector2(btnW, 0)))
                 handler.Continue();
-            Common.PopGreyButton();
+            Styles.PopGreyButton();
             if (ImGui.IsItemHovered())
-                Common.Tooltip("Keep searching from the next building and collect more vacancies.");
+                Ui.Tooltip("Keep searching from the next building and collect more vacancies.");
             ImGui.SameLine();
         }
 
-        Common.PushGoldButton();
+        Styles.PushGoldButton();
         if (ImGui.Button("OK", new Vector2(btnW, 0)))
             handler.ClearResult();
-        Common.PopGoldButton();
+        Styles.PopGoldButton();
     }
 
     private static void DrawFoundList(ApartmentSweepResult result, string heading)
@@ -136,7 +136,7 @@ public sealed class ApartmentSweepWindow : Window
         ImGui.Dummy(new Vector2(0, 4));
         ImGui.TextUnformatted(heading);
         foreach (var v in result.Found)
-            Common.DimmedText($"- {Describe(v)}: {v.Vacant} free (first: room {v.Room})");
+            Ui.DimmedText($"- {Describe(v)}: {v.Vacant} free (first: room {v.Room})");
     }
 
     private static string Describe(ApartmentVacancy v) => $"Ward {v.Ward} ({(v.Subdivision ? "subdivision" : "main")})";
