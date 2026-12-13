@@ -41,12 +41,14 @@ public sealed class CharacterDb : IDisposable
         ClearStaleMapping<NoteRecord>();
         ClearStaleMapping<AddressRecord>();
         ClearStaleMapping<HouseVisitRecord>();
+        ClearStaleMapping<CharacterFolderRecord>();
         db = new SQLiteConnection(path);
         db.CreateTable<CharacterRecord>();
         db.CreateTable<HousingBidRecord>();
         db.CreateTable<NoteRecord>();
         db.CreateTable<AddressRecord>();
         db.CreateTable<HouseVisitRecord>();
+        db.CreateTable<CharacterFolderRecord>();
         AddColumnIfMissing("characters", "slot", "INTEGER");
         AddColumnIfMissing("characters", "inventory", "TEXT");
         AddColumnIfMissing("characters", "mgp", "INTEGER");
@@ -236,8 +238,10 @@ public sealed class CharacterDb : IDisposable
         {
             db.Delete<CharacterRecord>(key);
             db.Delete<HouseVisitRecord>(key);
+            db.Delete<CharacterFolderRecord>(key);
         }
         Interlocked.Increment(ref houseVisitsVersion);
+        Interlocked.Increment(ref contentIdsVersion);
         RaiseChanged();
     }
 
@@ -357,6 +361,33 @@ public sealed class CharacterDb : IDisposable
     // Bumped on every visit write, so the reminder only rebuilds its list when something changed
     private int houseVisitsVersion;
     public int HouseVisitsVersion => Volatile.Read(ref houseVisitsVersion);
+
+    // Character key -> content id, for every character seen at login or on the character select list
+    public Dictionary<string, ulong> GetAllContentIds()
+    {
+        lock (dbLock) return db.Table<CharacterFolderRecord>().ToList().ToDictionary(r => r.Key, r => (ulong)r.ContentId);
+    }
+
+    // Keyed by character, no autoincrement id, so InsertOrReplace is safe here. Only changed rows are written.
+    public void SetContentIds(IEnumerable<(string Key, ulong ContentId)> entries)
+    {
+        var changed = false;
+        lock (dbLock)
+        {
+            var known = db.Table<CharacterFolderRecord>().ToList().ToDictionary(r => r.Key, r => r.ContentId);
+            foreach (var (key, cid) in entries)
+            {
+                if (cid == 0 || (known.TryGetValue(key, out var old) && old == (long)cid)) continue;
+                db.InsertOrReplace(new CharacterFolderRecord { Key = key, ContentId = (long)cid });
+                known[key] = (long)cid;
+                changed    = true;
+            }
+        }
+        if (changed) Interlocked.Increment(ref contentIdsVersion);
+    }
+
+    private int contentIdsVersion;
+    public int ContentIdsVersion => Volatile.Read(ref contentIdsVersion);
 
     public void Dispose()
     {

@@ -75,6 +75,13 @@ public partial class ConfigWindow
             ImGui.EndDisabled();
 
             ConfigCheckbox(
+                "Allow copy character folder to other characters##chrfoldercopy",
+                configuration.CharacterFolderCopyEnabled,
+                v => configuration.CharacterFolderCopyEnabled = v,
+                "Adds an Import section to /hchr that copies keybinds, HUD layout, hotbars and other settings " +
+                "from the character you are on into another one. Their old files are backed up first.");
+
+            ConfigCheckbox(
                 "Enable private house reminder##housereminder",
                 configuration.HouseReminderEnabled,
                 v => configuration.HouseReminderEnabled = v,

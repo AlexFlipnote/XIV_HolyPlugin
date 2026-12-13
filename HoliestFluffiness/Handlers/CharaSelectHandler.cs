@@ -52,6 +52,7 @@ public sealed class CharaSelectHandler : IDisposable
         ref var entries   = ref agent->LobbyData.CharaSelectEntries;
         var worldSheet    = dataManager.GetExcelSheet<World>();
         var worldCounters = new System.Collections.Generic.Dictionary<string, int>();
+        var contentIds    = new System.Collections.Generic.List<(string, ulong)>();
 
         for (long i = 0; i < entries.LongCount; i++)
         {
@@ -72,7 +73,11 @@ public sealed class CharaSelectHandler : IDisposable
             int slot = ++worldCounters[world];
 
             characterDb.UpsertSlot($"{name}@{world}", name, world, dc, slot);
+            contentIds.Add(($"{name}@{world}", entry->ContentId));
         }
+
+        // Names each character's FFXIV_CHR settings folder, so /hchr can find characters not logged in yet
+        characterDb.SetContentIds(contentIds);
     }
 
     private void OnDialogueSetup(AddonEvent type, AddonArgs args)

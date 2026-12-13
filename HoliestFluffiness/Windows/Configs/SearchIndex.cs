@@ -66,7 +66,7 @@ public partial class ConfigWindow
                 "nameplate doorbell commendation targeting server bar");
             Seed(ConfigSection.Database, "Tracks info for your own characters only, across every world and data center you play on. " +
                 "Everything is stored in a local SQLite database on your machine, nothing is ever sent anywhere.",
-                "sqlite storage backup export house demolition reminder inactive");
+                "sqlite storage backup export house demolition reminder inactive chrdir hchr folder copy import keybinds hud hotbar");
             Seed(ConfigSection.Characters, "Cached info for every character you've logged into, including gil, MGP, houses, and tracked items.",
                 "gil mgp inventory houses submarine alt");
             Seed(ConfigSection.Bids, "Housing lottery bids tracked automatically when you place or confirm a bid.",

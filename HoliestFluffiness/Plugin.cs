@@ -44,6 +44,7 @@ public sealed class Plugin : IDalamudPlugin
     private const string WardInfoAliasCommand = "/wi";
     private const string MediaCommand         = "/media";
     private const string HdebugCommand        = "/hdebug";
+    private const string HchrCommand          = "/hchr";
 
     [PluginService] private IDalamudPluginInterface PluginInterface { get; init; } = null!;
     [PluginService] private IClientState ClientState { get; init; } = null!;
@@ -98,6 +99,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ApartmentSweepWindow apartmentSweepWindow;
     private readonly HouseReminderHandler houseReminderHandler;
     private readonly HouseReminderWindow houseReminderWindow;
+    private readonly CharacterFolderHandler characterFolderHandler;
+    private readonly CharacterFolderWindow characterFolderWindow;
     private readonly NoKillHandler noKillHandler;
     private readonly PhysicsHandler physicsHandler;
     private readonly AntiAfkHandler antiAfkHandler;
@@ -239,6 +242,9 @@ public sealed class Plugin : IDalamudPlugin
         houseReminderHandler   = new HouseReminderHandler(configuration, characterDb, Framework, ClientState, ObjectTable, Condition, Log);
         houseReminderWindow    = new HouseReminderWindow(houseReminderHandler, rec => GoToDestination(rec, "home"),
                                      () => Common.GetCurrentPlayerKey(ObjectTable), HouseReminderBusyReason);
+        characterFolderHandler = new CharacterFolderHandler(configuration, characterDb, Framework, ClientState, ObjectTable, Log,
+                                     PluginInterface.GetPluginConfigDirectory());
+        characterFolderWindow  = new CharacterFolderWindow(configuration, characterFolderHandler, characterDb);
         addressTravelHandler   = new AddressTravelHandler(characterDb, ChatGui, InvokeLifestreamTeleport, IsLifestreamBusy);
         wardInfoWindow         = new WardInfoWindow(configuration, wardInfoHandler, apartmentSweepHandler, GameGui, DataManager, InvokeLifestreamTeleport, IsLifestreamBusy);
         lotterySaleWindow      = new LotterySaleWindow(configuration, characterDb, GameGui, ObjectTable);
@@ -329,12 +335,13 @@ public sealed class Plugin : IDalamudPlugin
         windowSystem.AddWindow(estateQuickAddWindow);
         windowSystem.AddWindow(apartmentSweepWindow);
         windowSystem.AddWindow(houseReminderWindow);
+        windowSystem.AddWindow(characterFolderWindow);
         windowSystem.AddWindow(mediaWindow);
         windowSystem.AddWindow(processMonitorWindow);
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open The Holiest Fluffiness settings. Use '/hf about' for the about page, '/hf ping' for the ping chart, '/hf foodcheck' to run a food check, '/hf notes' (or '/notes') to open the notes window, '/hf house' for the private house reminder."
+            HelpMessage = "Open The Holiest Fluffiness settings. Use '/hf about' for the about page, '/hf ping' for the ping chart, '/hf foodcheck' to run a food check, '/hf notes' (or '/notes') to open the notes window, '/hf house' for the private house reminder, '/hf chr' (or '/hchr') for the character settings folder."
         });
         CommandManager.AddHandler(HwCommand, new CommandInfo(OnHwCommand)
         {
@@ -380,6 +387,10 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.AddHandler(MediaCommand, new CommandInfo(OnMediaCommand)
         {
             HelpMessage = "Open the media controls window for what is playing on your PC. /media toggle, play, pause, next, prev or now (prints the current song) work directly."
+        });
+        CommandManager.AddHandler(HchrCommand, new CommandInfo(OnHchrCommand)
+        {
+            HelpMessage = "Show your character's FFXIV_CHR settings folder, with copy and open buttons. With the character database on, it can also copy keybinds, HUD layout, hotbars and more to your other characters."
         });
         CommandManager.AddHandler(HdebugCommand, new CommandInfo(OnHdebugCommand)
         {
@@ -459,6 +470,9 @@ public sealed class Plugin : IDalamudPlugin
                 break;
             case "house" or "houses":
                 houseReminderHandler.Show();
+                break;
+            case "chr" or "chrdir":
+                characterFolderHandler.Toggle();
                 break;
             default:
                 configWindow.IsOpen = !configWindow.IsOpen;
@@ -557,6 +571,8 @@ public sealed class Plugin : IDalamudPlugin
         }
         wardInfoWindow.ShowStandalone();
     }
+
+    private void OnHchrCommand(string command, string args) => characterFolderHandler.Toggle();
 
     private void OnHdebugCommand(string command, string args) =>
         processMonitorWindow.IsOpen = !processMonitorWindow.IsOpen;
@@ -1039,6 +1055,7 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(WardInfoAliasCommand);
         CommandManager.RemoveHandler(MediaCommand);
         CommandManager.RemoveHandler(HdebugCommand);
+        CommandManager.RemoveHandler(HchrCommand);
         PluginInterface.UiBuilder.Draw -= Theme.Sync;
         PluginInterface.UiBuilder.Draw -= nearbyWindow.DrawMarkers;
         PluginInterface.UiBuilder.Draw -= mediaExpBarHandler.DrawOverlay;
@@ -1067,6 +1084,7 @@ public sealed class Plugin : IDalamudPlugin
         wardInfoHandler.Dispose();
         apartmentSweepHandler.Dispose();
         houseReminderHandler.Dispose();
+        characterFolderHandler.Dispose();
         pointWalker.Dispose();
         noKillHandler.OnLobbyError -= OnNoKillLobbyError;
         noKillHandler.Dispose();
