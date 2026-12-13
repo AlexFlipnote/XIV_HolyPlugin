@@ -472,7 +472,7 @@ public sealed class Plugin : IDalamudPlugin
                 houseReminderHandler.Show();
                 break;
             case "chr" or "chrdir":
-                characterFolderHandler.Toggle();
+                characterFolderWindow.Toggle();
                 break;
             default:
                 configWindow.IsOpen = !configWindow.IsOpen;
@@ -572,7 +572,7 @@ public sealed class Plugin : IDalamudPlugin
         wardInfoWindow.ShowStandalone();
     }
 
-    private void OnHchrCommand(string command, string args) => characterFolderHandler.Toggle();
+    private void OnHchrCommand(string command, string args) => characterFolderWindow.Toggle();
 
     private void OnHdebugCommand(string command, string args) =>
         processMonitorWindow.IsOpen = !processMonitorWindow.IsOpen;

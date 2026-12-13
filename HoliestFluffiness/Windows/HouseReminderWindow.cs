@@ -22,8 +22,7 @@ public sealed class HouseReminderWindow : Window
     public HouseReminderWindow(HouseReminderHandler handler, Action<CharacterRecord> goHome,
         Func<string?> currentCharacterKey, Func<string?> busyReason)
         : base("House Reminder##HFHouseReminder",
-               ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoScrollbar |
-               ImGuiWindowFlags.NoSavedSettings  | ImGuiWindowFlags.NoCollapse)
+               ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoCollapse)
     {
         this.handler             = handler;
         this.goHome              = goHome;
@@ -37,7 +36,8 @@ public sealed class HouseReminderWindow : Window
 
     public override void PreDraw()
     {
-        ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
+        // Centred the first time only; after that ImGui remembers where it was left
+        ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.FirstUseEver, new Vector2(0.5f, 0.5f));
         Common.PushPopupTheme();
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16, 12));
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);

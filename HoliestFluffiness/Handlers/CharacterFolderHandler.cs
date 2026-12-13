@@ -68,10 +68,23 @@ public sealed class CharacterFolderHandler : IDisposable
     private long detailsBuiltMs;
     private FolderDetails? detailsCache;
 
-    public bool IsOpen { get; set; }
+    private const long ResultShowMs = 3000;
+
+    private string? lastResult;
+    private long    lastResultAtMs;
+
     public bool Busy { get; private set; }
-    public string? LastResult { get; private set; }
     public bool LastResultFailed { get; private set; }
+
+    // The import outcome, shown for a few seconds and then dropped
+    public string? LastResult => lastResult != null && Environment.TickCount64 - lastResultAtMs < ResultShowMs ? lastResult : null;
+
+    private void SetResult(string text, bool failed)
+    {
+        LastResultFailed = failed;
+        lastResultAtMs   = Environment.TickCount64;
+        lastResult       = text;
+    }
     public string BackupRoot => backupRoot;
     public CharacterFolder? Current => current;
 
@@ -89,8 +102,6 @@ public sealed class CharacterFolderHandler : IDisposable
         framework.Update   += OnFrameworkUpdate;
         clientState.Logout += OnLogout;
     }
-
-    public void Toggle() => IsOpen = !IsOpen;
 
     // The game's own path once read, else the default install location
     private string UserPath => gameUserPath ?? Path.Combine(
@@ -178,7 +189,7 @@ public sealed class CharacterFolderHandler : IDisposable
         if (targets.Count == 0) return;
 
         Busy       = true;
-        LastResult = null;
+        lastResult = null;
         var files  = groups.SelectMany(g => g.Files).ToArray();
 
         Task.Run(() =>
@@ -200,10 +211,9 @@ public sealed class CharacterFolderHandler : IDisposable
                 }
 
                 var done = targets.Count - failed.Count;
-                LastResultFailed = failed.Count > 0;
-                LastResult = failed.Count == 0
+                SetResult(failed.Count == 0
                     ? (done == 1 ? $"Imported into {targets[0].Name}." : $"Imported into {done} characters.")
-                    : $"Imported into {done}, failed for {string.Join(", ", failed)}. See /xllog.";
+                    : $"Imported into {done}, failed for {string.Join(", ", failed)}. See /xllog.", failed.Count > 0);
             }
             finally
             {

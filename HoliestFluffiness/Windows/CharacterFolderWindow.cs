@@ -27,21 +27,17 @@ public sealed class CharacterFolderWindow : Window
 
     public CharacterFolderWindow(Configuration configuration, CharacterFolderHandler handler, CharacterDb characterDb)
         : base("Character Folder##HFCharacterFolder",
-               ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoScrollbar |
-               ImGuiWindowFlags.NoSavedSettings  | ImGuiWindowFlags.NoCollapse)
+               ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoCollapse)
     {
         this.configuration = configuration;
         this.handler       = handler;
         this.characterDb   = characterDb;
     }
 
-    public override void PreOpenCheck() => IsOpen = handler.IsOpen;
-
-    public override void OnClose() => handler.IsOpen = false;
-
     public override void PreDraw()
     {
-        ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
+        // Centred the first time only; after that ImGui remembers where it was left
+        ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.FirstUseEver, new Vector2(0.5f, 0.5f));
         Common.PushPopupTheme();
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16, 12));
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
