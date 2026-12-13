@@ -69,6 +69,12 @@ public sealed class CharacterDb : IDisposable
         }
     }
 
+    // Every table read takes the lock and copies the rows out, so callers never hold a live query
+    private List<T> All<T>() where T : new()
+    {
+        lock (dbLock) return [.. db.Table<T>()];
+    }
+
     private void AddColumnIfMissing(string table, string column, string type)
     {
         try { db.Execute($"ALTER TABLE {table} ADD COLUMN {column} {type}"); }
@@ -205,26 +211,16 @@ public sealed class CharacterDb : IDisposable
         lock (dbLock) return db.Find<CharacterRecord>(key);
     }
 
-    public CharacterRecord? GetByWorldAndSlot(string world, int slot)
-    {
-        List<CharacterRecord> all;
-        lock (dbLock) all = db.Table<CharacterRecord>().ToList();
-        return all.FirstOrDefault(r => string.Equals(r.World, world, StringComparison.OrdinalIgnoreCase) && r.Slot == slot);
-    }
+    // Read-only lookups over the shared cache (see GetAllCached)
+    public CharacterRecord? GetByWorldAndSlot(string world, int slot) =>
+        GetAllCached().FirstOrDefault(r => string.Equals(r.World, world, StringComparison.OrdinalIgnoreCase) && r.Slot == slot);
 
-    public List<CharacterRecord> GetByWorld(string world)
-    {
-        List<CharacterRecord> all;
-        lock (dbLock) all = db.Table<CharacterRecord>().ToList();
-        return [.. all
-              .Where(r => string.Equals(r.World, world, StringComparison.OrdinalIgnoreCase))
-              .OrderBy(r => r.SlotSortKey)];
-    }
+    public List<CharacterRecord> GetByWorld(string world) =>
+        [.. GetAllCached()
+            .Where(r => string.Equals(r.World, world, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(r => r.SlotSortKey)];
 
-    public List<CharacterRecord> GetAll()
-    {
-        lock (dbLock) return [.. db.Table<CharacterRecord>()];
-    }
+    public List<CharacterRecord> GetAll() => All<CharacterRecord>();
 
     // For UI that redraws every frame: one table read per change instead of per frame. Shared and
     // read-only; anything that edits a record must use GetAll/GetByKey and Upsert.
@@ -241,8 +237,8 @@ public sealed class CharacterDb : IDisposable
             db.Delete<CharacterFolderRecord>(key);
             db.Table<HousingBidRecord>().Delete(b => b.CharacterKey == key);
         }
-        Interlocked.Increment(ref houseVisitsVersion);
-        Interlocked.Increment(ref contentIdsVersion);
+        houseVisitsVersion.Bump();
+        contentIdsVersion.Bump();
         RaiseChanged();
     }
 
@@ -265,10 +261,7 @@ public sealed class CharacterDb : IDisposable
         RaiseChanged();
     }
 
-    public List<HousingBidRecord> GetAllBids()
-    {
-        lock (dbLock) return [.. db.Table<HousingBidRecord>()];
-    }
+    public List<HousingBidRecord> GetAllBids() => All<HousingBidRecord>();
 
     public List<HousingBidRecord> GetBidsByCharacter(string key)
     {
@@ -285,10 +278,7 @@ public sealed class CharacterDb : IDisposable
         lock (dbLock) db.Delete<HousingBidRecord>(id);
     }
 
-    public List<NoteRecord> GetAllNotes()
-    {
-        lock (dbLock) return [.. db.Table<NoteRecord>()];
-    }
+    public List<NoteRecord> GetAllNotes() => All<NoteRecord>();
 
     // Notes applicable to a given character: global notes plus notes authored under that character
     public List<NoteRecord> GetNotesForCharacter(string characterKey)
@@ -301,67 +291,61 @@ public sealed class CharacterDb : IDisposable
     public void AddNote(NoteRecord note)
     {
         lock (dbLock) db.Insert(note);
-        Interlocked.Increment(ref notesVersion);
+        notesVersion.Bump();
     }
 
     public void UpdateNote(NoteRecord note)
     {
         lock (dbLock) db.Update(note);
-        Interlocked.Increment(ref notesVersion);
+        notesVersion.Bump();
     }
 
     public void DeleteNote(int id)
     {
         lock (dbLock) db.Delete<NoteRecord>(id);
-        Interlocked.Increment(ref notesVersion);
+        notesVersion.Bump();
     }
 
     // Bumped on every note write, so per-frame UI can cache query results until it changes
-    private int notesVersion;
-    public int NotesVersion => Volatile.Read(ref notesVersion);
+    private readonly ChangeCounter notesVersion = new();
+    public int NotesVersion => notesVersion.Value;
 
-    public List<AddressRecord> GetAllAddresses()
-    {
-        lock (dbLock) return [.. db.Table<AddressRecord>()];
-    }
+    public List<AddressRecord> GetAllAddresses() => All<AddressRecord>();
 
     public void AddAddress(AddressRecord address)
     {
         lock (dbLock) db.Insert(address);
-        Interlocked.Increment(ref addressesVersion);
+        addressesVersion.Bump();
     }
 
     public void UpdateAddress(AddressRecord address)
     {
         lock (dbLock) db.Update(address);
-        Interlocked.Increment(ref addressesVersion);
+        addressesVersion.Bump();
     }
 
     public void DeleteAddress(int id)
     {
         lock (dbLock) db.Delete<AddressRecord>(id);
-        Interlocked.Increment(ref addressesVersion);
+        addressesVersion.Bump();
     }
 
     // Bumped on every address write, so the estate quick-add can recheck without polling the table
-    private int addressesVersion;
-    public int AddressesVersion => Volatile.Read(ref addressesVersion);
+    private readonly ChangeCounter addressesVersion = new();
+    public int AddressesVersion => addressesVersion.Value;
 
-    public List<HouseVisitRecord> GetAllHouseVisits()
-    {
-        lock (dbLock) return [.. db.Table<HouseVisitRecord>()];
-    }
+    public List<HouseVisitRecord> GetAllHouseVisits() => All<HouseVisitRecord>();
 
     // Keyed by character, no autoincrement id, so InsertOrReplace is safe here
     public void SetHouseVisit(string key, string house, DateTime visitUtc)
     {
         lock (dbLock) db.InsertOrReplace(new HouseVisitRecord { Key = key, House = house, LastVisit = visitUtc });
-        Interlocked.Increment(ref houseVisitsVersion);
+        houseVisitsVersion.Bump();
     }
 
     // Bumped on every visit write, so the reminder only rebuilds its list when something changed
-    private int houseVisitsVersion;
-    public int HouseVisitsVersion => Volatile.Read(ref houseVisitsVersion);
+    private readonly ChangeCounter houseVisitsVersion = new();
+    public int HouseVisitsVersion => houseVisitsVersion.Value;
 
     // Character key -> content id, for every character seen at login or on the character select list
     public Dictionary<string, ulong> GetAllContentIds()
@@ -384,14 +368,23 @@ public sealed class CharacterDb : IDisposable
                 changed    = true;
             }
         }
-        if (changed) Interlocked.Increment(ref contentIdsVersion);
+        if (changed) contentIdsVersion.Bump();
     }
 
-    private int contentIdsVersion;
-    public int ContentIdsVersion => Volatile.Read(ref contentIdsVersion);
+    private readonly ChangeCounter contentIdsVersion = new();
+    public int ContentIdsVersion => contentIdsVersion.Value;
 
     public void Dispose()
     {
         lock (dbLock) db.Close();
+    }
+
+    // Bumped on every write to one table, so per-frame UI can cache query results until it changes.
+    // Thread-safe: writes happen on pool threads while the UI reads on the framework thread.
+    private sealed class ChangeCounter
+    {
+        private int value;
+        public int Value => Volatile.Read(ref value);
+        public void Bump() => Interlocked.Increment(ref value);
     }
 }

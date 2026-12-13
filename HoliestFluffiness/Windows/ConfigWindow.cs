@@ -23,7 +23,7 @@ public partial class ConfigWindow : HfWindow, IDisposable
     private readonly AntiAfkHandler antiAfkHandler;
     private readonly FastMouseClickFixHandler fastMouseClickFixHandler;
     private readonly ReadyCheckHandler readyCheckHandler;
-    private FoodCheckHandler? foodCheckHandler;
+    private readonly FoodCheckHandler? foodCheckHandler;
     private readonly IObjectTable objectTable;
     private readonly CharacterDb characterDb;
     private readonly IDalamudPluginInterface pluginInterface;
@@ -34,8 +34,7 @@ public partial class ConfigWindow : HfWindow, IDisposable
     private readonly Action onClientSettingsChanged;
     private readonly FileDialogManager fileDialogManager = new() { AddedWindowFlags = ImGuiWindowFlags.NoCollapse };
 
-    private IFontHandle? titleFont;
-    internal void SetTitleFont(IFontHandle font) => titleFont = font;
+    private readonly IFontHandle? titleFont;
 
     private ConfigSection selectedSection;
     private ConfigSection currentDrawSection;
@@ -53,26 +52,39 @@ public partial class ConfigWindow : HfWindow, IDisposable
     private double flashEndTime;
     private const double FlashSeconds = 1.2; // how long a search-jump highlight stays lit
 
-    public ConfigWindow(Configuration configuration, LoginInfoHandler loginInfoHandler, AccessoryHandler accessoryHandler, RepairHandler repairHandler, NoKillHandler noKillHandler, PhysicsHandler physicsHandler, AntiAfkHandler antiAfkHandler, FastMouseClickFixHandler fastMouseClickFixHandler, ReadyCheckHandler readyCheckHandler, IObjectTable objectTable, IDalamudPluginInterface pluginInterface, CharacterDb characterDb, IClientState clientState, Action<string, string> onSwitchCharacter, Action<CharacterRecord, HousingBidRecord> onGoToBid, Action<AddressRecord> onTravelToAddress, Action onClientSettingsChanged)
+    public ConfigWindow(ConfigWindowContext ctx)
         : base($"The Holiest Fluffiness##Config")
     {
-        this.configuration = configuration;
-        this.loginInfoHandler = loginInfoHandler;
-        this.accessoryHandler = accessoryHandler;
-        this.repairHandler = repairHandler;
-        this.noKillHandler = noKillHandler;
-        this.physicsHandler = physicsHandler;
-        this.antiAfkHandler = antiAfkHandler;
-        this.fastMouseClickFixHandler = fastMouseClickFixHandler;
-        this.readyCheckHandler = readyCheckHandler;
-        this.objectTable = objectTable;
-        this.characterDb = characterDb;
-        this.pluginInterface = pluginInterface;
-        this.clientState = clientState;
-        this.onSwitchCharacter = onSwitchCharacter;
-        this.onGoToBid = onGoToBid;
-        this.onTravelToAddress = onTravelToAddress;
-        this.onClientSettingsChanged = onClientSettingsChanged;
+        configuration = ctx.Configuration;
+        characterDb = ctx.CharacterDb;
+        pluginInterface = ctx.PluginInterface;
+        clientState = ctx.ClientState;
+        objectTable = ctx.ObjectTable;
+        titleFont = ctx.TitleFont;
+        loginInfoHandler = ctx.LoginInfoHandler;
+        accessoryHandler = ctx.AccessoryHandler;
+        repairHandler = ctx.RepairHandler;
+        noKillHandler = ctx.NoKillHandler;
+        physicsHandler = ctx.PhysicsHandler;
+        antiAfkHandler = ctx.AntiAfkHandler;
+        fastMouseClickFixHandler = ctx.FastMouseClickFixHandler;
+        readyCheckHandler = ctx.ReadyCheckHandler;
+        foodCheckHandler = ctx.FoodCheckHandler;
+        clientTweaksHandler = ctx.ClientTweaksHandler;
+        renderingHandler = ctx.RenderingHandler;
+        mediaHandler = ctx.MediaHandler;
+        houseReminderHandler = ctx.HouseReminderHandler;
+        combatHitHandler = ctx.CombatHitHandler;
+        raiseCleanseOverlay = ctx.RaiseCleanseOverlay;
+        hideMpBarsHandler = ctx.HideMpBarsHandler;
+        actionFadeHandler = ctx.ActionFadeHandler;
+        locationDtrHandler = ctx.LocationDtrHandler;
+        pvpKillHandler = ctx.PvpKillHandler;
+        onSwitchCharacter = ctx.OnSwitchCharacter;
+        onGoToBid = ctx.OnGoToBid;
+        onTravelToAddress = ctx.OnTravelToAddress;
+        onClientSettingsChanged = ctx.OnClientSettingsChanged;
+        onTestDoorbell = ctx.OnTestDoorbell;
         selectedSection = (ConfigSection)configuration.LastSelectedSection;
         if (IsSectionHidden(selectedSection))
             selectedSection = ConfigSection.Database;
@@ -87,7 +99,6 @@ public partial class ConfigWindow : HfWindow, IDisposable
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
-    public void SetFoodCheckHandler(FoodCheckHandler h) => foodCheckHandler = h;
 
     public void NavigateTo(ConfigSection section)
     {

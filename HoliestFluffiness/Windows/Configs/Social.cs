@@ -7,8 +7,7 @@ namespace HoliestFluffiness.Windows;
 public partial class ConfigWindow
 {
     // Previews a doorbell event (0=enter, 1=already-here, 2=leave); wired to Plugin.TestDoorbell.
-    private Action<int>? onTestDoorbell;
-    internal void SetDoorbellTest(Action<int> test) => onTestDoorbell = test;
+    private readonly Action<int>? onTestDoorbell;
 
     private void DrawSocialSection()
     {

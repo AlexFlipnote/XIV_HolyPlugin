@@ -18,8 +18,7 @@ public partial class ConfigWindow
     private int bulkUpdateProgress;
     private int bulkUpdateTotal;
 
-    private HouseReminderHandler houseReminderHandler = null!;
-    internal void SetHouseReminderHandler(HouseReminderHandler handler) => houseReminderHandler = handler;
+    private readonly HouseReminderHandler houseReminderHandler;
 
     private static string FormatStatNum(long n, bool shorten) => TextFormat.Number(n, shorten);
 

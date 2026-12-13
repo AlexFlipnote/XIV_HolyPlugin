@@ -7,14 +7,11 @@ namespace HoliestFluffiness.Windows;
 
 public partial class ConfigWindow
 {
-    private ClientTweaksHandler clientTweaksHandler = null!;
-    internal void SetClientTweaksHandler(ClientTweaksHandler handler) => clientTweaksHandler = handler;
+    private readonly ClientTweaksHandler clientTweaksHandler;
 
-    private RenderingHandler renderingHandler = null!;
-    internal void SetRenderingHandler(RenderingHandler handler) => renderingHandler = handler;
+    private readonly RenderingHandler renderingHandler;
 
-    private MediaHandler? mediaHandler;
-    internal void SetMediaHandler(MediaHandler handler) => mediaHandler = handler;
+    private readonly MediaHandler? mediaHandler;
 
     private void DrawClientSection()
     {

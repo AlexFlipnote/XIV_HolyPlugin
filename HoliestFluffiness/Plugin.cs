@@ -1,50 +1,25 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices;
-using System.Threading;
-using System.Threading.Tasks;
+using System.Reflection;
 using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
-using Dalamud.Game.Chat;
 using Dalamud.Hooking;
-using Dalamud.Game.ClientState.Conditions;
-using Dalamud.Game.Command;
-using Dalamud.Game.Text;
 using Dalamud.Interface;
 using Dalamud.Interface.GameFonts;
-using Dalamud.Interface.ManagedFontAtlas;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using HoliestFluffiness.Handlers;
 using HoliestFluffiness.Windows;
-using System.Reflection;
-using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 
 namespace HoliestFluffiness;
 
-public sealed class Plugin : IDalamudPlugin
+public sealed partial class Plugin : IDalamudPlugin
 {
-    private const string CommandName          = "/hf";
-    private const string HwCommand            = "/hw";
-    private const string HwPlusCommand        = "/hw+";
-    private const string HwMinCommand         = "/hw-";
-    private const string HtCommand            = "/ht";
-    private const string NearbyCommand        = "/nearby";
-    private const string FoodCheckCommand     = "/foodcheck";
-    private const string FatesCommand         = "/fates";
-    private const string NotesCommand         = "/notes";
-    private const string WardInfoCommand      = "/wardinfo";
-    private const string WardInfoAliasCommand = "/wi";
-    private const string MediaCommand         = "/media";
-    private const string HdebugCommand        = "/hdebug";
-    private const string HchrCommand          = "/hchr";
-
     [PluginService] private IDalamudPluginInterface PluginInterface { get; init; } = null!;
     [PluginService] private IClientState ClientState { get; init; } = null!;
     [PluginService] private IChatGui ChatGui { get; init; } = null!;
@@ -65,132 +40,54 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] private IGameGui GameGui { get; init; } = null!;
     [PluginService] private IPartyList PartyList { get; init; } = null!;
     [PluginService] private ITargetManager TargetManager { get; init; } = null!;
-    [PluginService] private IFlyTextGui    FlyTextGui    { get; init; } = null!;
-    [PluginService] private INamePlateGui NamePlateGui  { get; init; } = null!;
+    [PluginService] private IFlyTextGui FlyTextGui { get; init; } = null!;
+    [PluginService] private INamePlateGui NamePlateGui { get; init; } = null!;
     [PluginService] private IFateTable FateTable { get; init; } = null!;
     [PluginService] private IDutyState DutyState { get; init; } = null!;
     [PluginService] private IContextMenu ContextMenu { get; init; } = null!;
 
     private readonly Configuration configuration;
     private readonly WindowSystem windowSystem = new("HoliestFluffiness");
+
+    // Everything with a Dispose, in creation order; disposed in reverse so dependents go before what they use
+    private readonly List<IDisposable> owned = [];
+
+    // Referenced after construction (commands, events, UI hooks); everything else is a constructor local
+    private readonly CharacterDb characterDb;
+    private readonly ClientWindowHandler clientWindow;
+    private readonly CharacterSwitcher switcher;
     private readonly ConfigWindow configWindow;
-    private readonly LoginInfoWindow loginInfoWindow;
+    private readonly NoKillHandler noKillHandler;
     private readonly NoKillWindow noKillWindow;
     private readonly CharacterPickerWindow charPickerWindow;
-    private readonly AccessoryHandler accessoryHandler;
-    private readonly LoginInfoHandler loginInfoHandler;
-    private readonly CharacterDb characterDb;
     private readonly NotesHandler notesHandler;
-    private readonly AddressTravelHandler addressTravelHandler;
     private readonly NotesWindow notesWindow;
     private readonly NotePreviewWindow notePreviewWindow;
-    private readonly CharaSelectHandler charaSelectHandler;
-    private readonly HousingLotteryHandler housingLotteryHandler;
-    private readonly ServerInfoHandler serverInfoHandler;
-    private readonly FpsLimiterHandler fpsLimiterHandler;
-    private readonly RepairHandler repairHandler;
-    private readonly WardInfoHandler wardInfoHandler;
-    private readonly WardInfoWindow wardInfoWindow;
-    private readonly LotterySaleWindow lotterySaleWindow;
-    private readonly EstateQuickAddWindow estateQuickAddWindow;
-    private readonly PointWalker pointWalker;
-    private readonly ApartmentSweepHandler apartmentSweepHandler;
-    private readonly ApartmentSweepWindow apartmentSweepWindow;
-    private readonly HouseReminderHandler houseReminderHandler;
-    private readonly HouseReminderWindow houseReminderWindow;
-    private readonly CharacterFolderHandler characterFolderHandler;
-    private readonly CharacterFolderWindow characterFolderWindow;
-    private readonly NoKillHandler noKillHandler;
-    private readonly PhysicsHandler physicsHandler;
-    private readonly AntiAfkHandler antiAfkHandler;
-    private readonly FastMouseClickFixHandler fastMouseClickFixHandler;
     private readonly ReadyCheckHandler readyCheckHandler;
-    private readonly ReadyCheckOverlay readyCheckOverlay;
-    private readonly RaiseCleanseOverlay raiseCleanseOverlay;
-    private readonly NearbyHandler nearbyHandler;
+    private readonly FoodCheckHandler foodCheckHandler;
+    private readonly AddressTravelHandler addressTravelHandler;
+    private readonly WardInfoWindow wardInfoWindow;
+    private readonly HouseReminderHandler houseReminderHandler;
+    private readonly CharacterFolderWindow characterFolderWindow;
     private readonly NearbyWindow nearbyWindow;
     private readonly FateListWindow fateListWindow;
     private readonly PingChartWindow pingChartWindow;
-    private readonly FpsChartWindow fpsChartWindow;
-    private readonly ProcessMonitorHandler processMonitorHandler;
     private readonly ProcessMonitorWindow processMonitorWindow;
-    private readonly CommendationHandler commendationHandler;
-    private readonly DoorbellHandler doorbellHandler;
-    private readonly CombatHitHandler combatHitHandler;
-    private readonly PvpKillHandler pvpKillHandler;
-    private readonly PvpKillOverlay pvpKillOverlay;
-    private readonly IFontHandle pvpKillFont;
-    private readonly DynamicTravelerHandler  dynamicTravelerHandler;
-    private readonly ClientTweaksHandler     clientTweaksHandler;
-    private readonly RenderingHandler        renderingHandler;
-    private readonly DrawSheatheHandler       drawSheatheHandler;
-    private readonly LootFadeHandler          lootFadeHandler;
-    private readonly ActionFadeHandler        actionFadeHandler;
-    private readonly BlacklistMenuHandler     blacklistMenuHandler;
-    private readonly HideMpBarsHandler        hideMpBarsHandler;
-    private readonly DutyTimerHandler dutyTimerHandler;
-    private readonly QueueTimerHandler queueTimerHandler;
-    private readonly CastBarHandler castBarHandler;
-    private readonly LoginEnhancementHandler loginEnhancementHandler;
-    private readonly FoodCheckHandler foodCheckHandler;
-    private readonly FoodCheckOverlay foodCheckOverlay;
     private readonly MediaHandler mediaHandler;
     private readonly MediaWindow mediaWindow;
     private readonly MediaExpBarHandler mediaExpBarHandler;
-    private readonly MediaDtrHandler mediaDtrHandler;
-    private readonly LocationDtrHandler locationDtrHandler;
-    private readonly IFontHandle titleFont;
+
     private IReadOnlyTitleScreenMenuEntry? titleMenuEntry;
-    private ISharedImmediateTexture? titleMenuIcon;
-
-    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    private static extern bool SetWindowText(IntPtr hwnd, string lpString);
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool FlashWindowEx(ref FLASHWINFO pwfi);
-
-    [DllImport("user32.dll", CharSet = CharSet.Auto, ExactSpelling = true)]
-    private static extern IntPtr GetForegroundWindow();
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct FLASHWINFO
-    {
-        public uint cbSize;
-        public IntPtr hwnd;
-        public uint dwFlags;
-        public uint uCount;
-        public uint dwTimeout;
-    }
-
-    private const uint FLASHW_ALL       = 3;
-    private const uint FLASHW_TIMERNOFG = 12;
+    private readonly ISharedImmediateTexture? titleMenuIcon;
 
     private unsafe delegate void InitiateReadyCheckDelegate(AgentReadyCheck* self);
-    private Hook<InitiateReadyCheckDelegate>? readyCheckHook;
+    private readonly Hook<InitiateReadyCheckDelegate>? readyCheckHook;
 
-    private readonly IntPtr windowHandle;
-    private readonly string originalTitle;
-    private uint? lastTitleWorldId;
-    private long  lastTitleCheck;
-
-    private CancellationTokenSource? loginCts;
-    private readonly object ctsLock = new();
-    private bool switchingCharacter;
-    private string? pendingLifestreamArgs;
-    private HousingBidRecord? pendingBid;
-    // A reference so the pool-thread read in the login sequence can't see a half-written value
-    private sealed record LoginZone(string District, int Ward);
-    private volatile LoginZone? _loginZone;
-    // The zone announcement only matters right after login; outside that window chat lines skip the regex
-    private long loginZoneUntilMs;
-    private string? lastKnownName;
-    private string? lastKnownWorld;
-
-    // The "Shirogane, Ward 7" zone announcement after logging in
-    private static readonly System.Text.RegularExpressions.Regex LoginZoneRx =
-        new($@"^({string.Join("|", HousingDistricts.Names.Select(System.Text.RegularExpressions.Regex.Escape))}), Ward (\d+)$",
-            System.Text.RegularExpressions.RegexOptions.Compiled);
+    private T Own<T>(T disposable) where T : IDisposable
+    {
+        owned.Add(disposable);
+        return disposable;
+    }
 
     public Plugin()
     {
@@ -201,202 +98,166 @@ public sealed class Plugin : IDalamudPlugin
         SoundEngine.Initialize(Log, PluginInterface.AssemblyLocation.DirectoryName!);
         LifestreamIpc.Initialize(PluginInterface);
 
-        using var proc = Process.GetCurrentProcess();
-        windowHandle  = proc.MainWindowHandle;
-        originalTitle = proc.MainWindowTitle;
-        ApplyClientTitle();
-        Framework.Update += OnClientTitleFrameworkUpdate;
+        clientWindow = Own(new ClientWindowHandler(configuration, Framework, ObjectTable, ChatGui, Condition));
+        characterDb  = Own(new CharacterDb(Path.Combine(PluginInterface.GetPluginConfigDirectory(), "storage.db")));
 
-        var dbPath = Path.Combine(PluginInterface.GetPluginConfigDirectory(), "storage.db");
-        characterDb = new CharacterDb(dbPath);
-
-        notesHandler      = new NotesHandler(characterDb, ClientState, Condition, ObjectTable, DataManager, Framework, DutyState);
+        notesHandler      = Own(new NotesHandler(characterDb, ClientState, Condition, ObjectTable, DataManager, Framework, DutyState));
         notePreviewWindow = new NotePreviewWindow();
         notesWindow       = new NotesWindow(characterDb, notesHandler, DataManager, notePreviewWindow);
-        notesHandler.RequestShowPreview += OnRequestShowNotePreview;
+        notesHandler.RequestShowPreview       += OnRequestShowNotePreview;
         notesHandler.RequestUpdateDutyPreview += OnRequestUpdateDutyPreview;
 
-        accessoryHandler    = new AccessoryHandler(configuration, ChatGui, Framework, ObjectTable);
-        loginInfoWindow     = new LoginInfoWindow(() => { configWindow!.IsOpen = true; configWindow.NavigateTo(ConfigSection.Characters); },
-                                                  () => configuration.CharactersDbEnabled);
-        loginInfoHandler    = new LoginInfoHandler(configuration, ChatGui, Framework, ObjectTable, Condition, loginInfoWindow, characterDb, Log);
-        noKillHandler          = new NoKillHandler(configuration, GameInterop, Log);
-        physicsHandler         = new PhysicsHandler(configuration, Framework, GameInterop, Log);
-        antiAfkHandler         = new AntiAfkHandler(configuration, Framework, ObjectTable, Log, windowHandle);
-        fastMouseClickFixHandler = new FastMouseClickFixHandler(configuration, SigScanner, Log);
-        readyCheckHandler      = new ReadyCheckHandler(configuration, GameInterop, ClientState, ChatGui, Framework, ObjectTable, Log);
-        readyCheckOverlay      = new ReadyCheckOverlay(configuration, readyCheckHandler, GameGui, TextureProvider, DataManager);
-        raiseCleanseOverlay    = new RaiseCleanseOverlay(configuration, GameGui, ObjectTable, ClientState, DataManager);
-        noKillWindow           = new NoKillWindow();
-        charPickerWindow       = new CharacterPickerWindow(SwitchToCharacter);
+        // Character switching and the login sequence
+        var accessoryHandler = new AccessoryHandler(configuration, ChatGui, Framework, ObjectTable);
+        var loginInfoWindow  = new LoginInfoWindow(() => OpenConfig(ConfigSection.Characters), () => configuration.CharactersDbEnabled);
+        var loginInfoHandler = new LoginInfoHandler(configuration, ChatGui, Framework, ObjectTable, Condition, loginInfoWindow, characterDb, Log);
+        noKillHandler        = Own(new NoKillHandler(configuration, GameInterop, Log));
         noKillHandler.OnLobbyError += OnNoKillLobbyError;
-        charaSelectHandler     = new CharaSelectHandler(configuration, characterDb, AddonLifecycle, DataManager, Framework, Log, noKillHandler, SwitchToCharacter);
-        housingLotteryHandler  = new HousingLotteryHandler(characterDb, AddonLifecycle, AddonEventManager, ObjectTable, ChatGui, Log);
-        serverInfoHandler      = new ServerInfoHandler(configuration, DtrBar, Framework, ClientState, ObjectTable, Log);
-        fpsLimiterHandler      = new FpsLimiterHandler(configuration, Framework, ObjectTable);
-        serverInfoHandler.SetFpsLimiter(fpsLimiterHandler);
-        repairHandler          = new RepairHandler(configuration, SigScanner, GameInterop, AddonLifecycle, ClientState, Log);
-        wardInfoHandler        = new WardInfoHandler(configuration, GameInterop, GameGui, Framework, Log, ObjectTable, TargetManager, Condition, ClientState);
-        pointWalker            = new PointWalker(ObjectTable, GameConfig, SigScanner, GameInterop, Log);
-        apartmentSweepHandler  = new ApartmentSweepHandler(configuration, PluginInterface, GameGui, Framework, AddonLifecycle, ClientState, ObjectTable, TargetManager, Condition, DataManager, pointWalker, Log);
-        apartmentSweepWindow   = new ApartmentSweepWindow(apartmentSweepHandler);
-        houseReminderHandler   = new HouseReminderHandler(configuration, characterDb, Framework, ClientState, ObjectTable, Condition, Log);
-        houseReminderWindow    = new HouseReminderWindow(houseReminderHandler, rec => GoToDestination(rec, "home"),
-                                     () => Player.CurrentKey(ObjectTable), HouseReminderBusyReason);
-        characterFolderHandler = new CharacterFolderHandler(configuration, characterDb, Framework, ClientState, ObjectTable, Log,
-                                     PluginInterface.GetPluginConfigDirectory());
-        characterFolderWindow  = new CharacterFolderWindow(configuration, characterFolderHandler, characterDb);
-        addressTravelHandler   = new AddressTravelHandler(characterDb, ChatGui, InvokeLifestreamTeleport, IsLifestreamBusy);
-        wardInfoWindow         = new WardInfoWindow(configuration, wardInfoHandler, apartmentSweepHandler, GameGui, DataManager, InvokeLifestreamTeleport, IsLifestreamBusy);
-        lotterySaleWindow      = new LotterySaleWindow(configuration, characterDb, ObjectTable);
-        estateQuickAddWindow   = new EstateQuickAddWindow(configuration, characterDb, GameGui,
-                                     (district, ward, plot) => configWindow!.OpenAddAddressPrefilled(district, ward, plot),
-                                     id => configWindow!.OpenEditAddressPrefilled(id));
-        nearbyHandler          = new NearbyHandler(configuration, ObjectTable, Framework, PartyList, TargetManager);
+        switcher = Own(new CharacterSwitcher(configuration, characterDb, loginInfoHandler, loginInfoWindow, accessoryHandler,
+            noKillHandler, Framework, ClientState, ObjectTable, Condition, ChatGui, CommandManager, Log));
+        noKillWindow     = new NoKillWindow();
+        charPickerWindow = new CharacterPickerWindow(switcher.SwitchTo);
+        Own(new CharaSelectHandler(configuration, characterDb, AddonLifecycle, DataManager, Framework, Log, noKillHandler, switcher.SwitchTo));
+
+        // Client
+        var physicsHandler           = Own(new PhysicsHandler(configuration, Framework, GameInterop, Log));
+        var antiAfkHandler           = Own(new AntiAfkHandler(configuration, Framework, ObjectTable, Log, clientWindow.Handle));
+        var fastMouseClickFixHandler = Own(new FastMouseClickFixHandler(configuration, SigScanner, Log));
+        var clientTweaksHandler      = Own(new ClientTweaksHandler(configuration, AddonLifecycle, Framework, clientWindow.Handle, ClientState));
+        var renderingHandler         = Own(new RenderingHandler(configuration, Framework, Condition, GameInterop, PluginInterface, Log));
+        Own(new DynamicTravelerHandler(configuration, NamePlateGui, DataManager, Log));
+        Own(new DrawSheatheHandler(configuration, GameInterop, Framework, ObjectTable, Log));
+        Own(new LootFadeHandler(configuration, AddonLifecycle));
+        Own(new BlacklistMenuHandler(configuration, ContextMenu, ObjectTable, TargetManager));
+        Own(new DutyTimerHandler(configuration, AddonLifecycle, DataManager));
+        Own(new QueueTimerHandler(configuration, AddonLifecycle, Log));
+        Own(new CastBarHandler(configuration, GameInterop, AddonLifecycle, DataManager, ClientState, Log));
+        Own(new LoginEnhancementHandler(configuration, GameInterop, AddonLifecycle, DataManager, Log));
+
+        // Party overlays
+        readyCheckHandler        = Own(new ReadyCheckHandler(configuration, GameInterop, ClientState, ChatGui, Framework, ObjectTable, Log));
+        var readyCheckOverlay    = Own(new ReadyCheckOverlay(configuration, readyCheckHandler, GameGui, TextureProvider, DataManager));
+        var raiseCleanseOverlay  = new RaiseCleanseOverlay(configuration, GameGui, ObjectTable, ClientState, DataManager);
+        foodCheckHandler         = Own(new FoodCheckHandler(configuration, PartyList, ObjectTable, ClientState, ChatGui, DataManager, Framework, GameInterop, Log));
+        var foodCheckOverlay     = new FoodCheckOverlay(configuration, foodCheckHandler, GameGui);
+        readyCheckHandler.ReadyCheckEnded  += foodCheckHandler.Invalidate;
+        foodCheckHandler.CountdownStarted  += OnCountdownStarted;
+        var hideMpBarsHandler    = Own(new HideMpBarsHandler(configuration, AddonLifecycle, ClientState, ObjectTable, DataManager));
+
+        // Server info bar
+        var serverInfoHandler = Own(new ServerInfoHandler(configuration, DtrBar, Framework, ClientState, ObjectTable, Log));
+        serverInfoHandler.SetFpsLimiter(Own(new FpsLimiterHandler(configuration, Framework, ObjectTable)));
+        var locationDtrHandler = Own(new LocationDtrHandler(configuration, DtrBar, Framework, ClientState, DataManager));
+
+        // Housing
+        Own(new HousingLotteryHandler(characterDb, AddonLifecycle, AddonEventManager, ObjectTable, ChatGui, Log));
+        var wardInfoHandler        = Own(new WardInfoHandler(configuration, GameInterop, GameGui, Framework, Log, ObjectTable, TargetManager, Condition, ClientState));
+        var pointWalker            = Own(new PointWalker(ObjectTable, GameConfig, SigScanner, GameInterop, Log));
+        var apartmentSweepHandler  = Own(new ApartmentSweepHandler(configuration, PluginInterface, GameGui, Framework, AddonLifecycle, ClientState, ObjectTable, TargetManager, Condition, DataManager, pointWalker, Log));
+        var apartmentSweepWindow   = new ApartmentSweepWindow(apartmentSweepHandler);
+        houseReminderHandler       = Own(new HouseReminderHandler(configuration, characterDb, Framework, ClientState, ObjectTable, Condition, Log));
+        var houseReminderWindow    = new HouseReminderWindow(houseReminderHandler, rec => switcher.GoToDestination(rec, "home"),
+                                         () => Player.CurrentKey(ObjectTable), switcher.BusyReason);
+        addressTravelHandler       = new AddressTravelHandler(characterDb, ChatGui, switcher.Teleport, LifestreamIpc.IsBusy);
+        wardInfoWindow             = new WardInfoWindow(configuration, wardInfoHandler, apartmentSweepHandler, GameGui, DataManager, switcher.Teleport, LifestreamIpc.IsBusy);
+        var lotterySaleWindow      = new LotterySaleWindow(configuration, characterDb, ObjectTable);
+        var estateQuickAddWindow   = new EstateQuickAddWindow(configuration, characterDb, GameGui,
+                                         (district, ward, plot) => configWindow!.OpenAddAddressPrefilled(district, ward, plot),
+                                         id => configWindow!.OpenEditAddressPrefilled(id));
+
+        // Character folder
+        var characterFolderHandler = Own(new CharacterFolderHandler(configuration, characterDb, Framework, ClientState, ObjectTable, Log,
+                                         PluginInterface.GetPluginConfigDirectory()));
+        characterFolderWindow      = new CharacterFolderWindow(configuration, characterFolderHandler, characterDb);
+
+        // Social
+        var nearbyHandler = Own(new NearbyHandler(configuration, ObjectTable, Framework, PartyList, TargetManager));
         serverInfoHandler.SetNearbyHandler(nearbyHandler);
-        commendationHandler    = new CommendationHandler(configuration, ClientState, Framework, PartyList);
-        doorbellHandler        = new DoorbellHandler(configuration, ClientState, ObjectTable, Framework, ChatGui);
-        combatHitHandler       = new CombatHitHandler(configuration, FlyTextGui, ObjectTable, GameInterop, Log);
-        pvpKillHandler         = new PvpKillHandler(configuration, ClientState, ObjectTable, Framework, GameInterop, Log);
-        pvpKillFont            = PluginInterface.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.TrumpGothic, 68f));
-        pvpKillOverlay         = new PvpKillOverlay(configuration, pvpKillHandler, pvpKillFont);
-        dynamicTravelerHandler  = new DynamicTravelerHandler(configuration, NamePlateGui, DataManager, Log);
-        clientTweaksHandler     = new ClientTweaksHandler(configuration, AddonLifecycle, Framework, windowHandle, ClientState);
-        renderingHandler        = new RenderingHandler(configuration, Framework, Condition, GameInterop, PluginInterface, Log);
-        drawSheatheHandler      = new DrawSheatheHandler(configuration, GameInterop, Framework, ObjectTable, Log);
-        lootFadeHandler         = new LootFadeHandler(configuration, AddonLifecycle);
-        actionFadeHandler       = new ActionFadeHandler(configuration, GameInterop, Framework, ObjectTable, DataManager, Log);
-        blacklistMenuHandler    = new BlacklistMenuHandler(configuration, ContextMenu, ObjectTable, TargetManager);
-        hideMpBarsHandler       = new HideMpBarsHandler(configuration, AddonLifecycle, ClientState, ObjectTable, DataManager);
-        dutyTimerHandler       = new DutyTimerHandler(configuration, AddonLifecycle, DataManager);
-        queueTimerHandler      = new QueueTimerHandler(configuration, AddonLifecycle, Log);
-        castBarHandler         = new CastBarHandler(configuration, GameInterop, AddonLifecycle, DataManager, ClientState, Log);
-        loginEnhancementHandler = new LoginEnhancementHandler(configuration, GameInterop, AddonLifecycle, DataManager, Log);
-        foodCheckHandler       = new FoodCheckHandler(configuration, PartyList, ObjectTable, ClientState, ChatGui, DataManager, Framework, GameInterop, Log);
-        foodCheckOverlay       = new FoodCheckOverlay(configuration, foodCheckHandler, GameGui);
-        mediaHandler           = new MediaHandler(configuration, Log);
-        mediaWindow            = new MediaWindow(mediaHandler, TextureProvider);
-        mediaExpBarHandler     = new MediaExpBarHandler(configuration, mediaHandler, AddonLifecycle, GameGui);
-        mediaExpBarHandler.SetClickAction(() => CommandManager.ProcessCommand(MediaCommand));
-        mediaDtrHandler        = new MediaDtrHandler(configuration, mediaHandler, DtrBar, Framework, ClientState);
-        mediaDtrHandler.SetClickAction(() => CommandManager.ProcessCommand(MediaCommand));
-        locationDtrHandler     = new LocationDtrHandler(configuration, DtrBar, Framework, ClientState, DataManager);
-        titleFont              = PluginInterface.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.Axis, 32f));
-        readyCheckHandler.ReadyCheckEnded += foodCheckHandler.Invalidate;
-        foodCheckHandler.CountdownStarted += OnCountdownStartedFlash;
-        nearbyWindow           = new NearbyWindow(configuration, nearbyHandler, ObjectTable, TargetManager, Condition, GameGui, ClientState);
+        nearbyWindow = new NearbyWindow(configuration, nearbyHandler, ObjectTable, TargetManager, Condition, GameGui, ClientState);
         nearbyHandler.ShouldRun    = () => !ClientState.IsPvP && (nearbyWindow.IsOpen || configuration.NearbyDtrEnabled);
         nearbyHandler.DetailWanted = () => nearbyWindow.IsOpen;
-        fateListWindow         = new FateListWindow(FateTable, TextureProvider);
-        pingChartWindow        = new PingChartWindow(serverInfoHandler);
-        fpsChartWindow         = new FpsChartWindow(serverInfoHandler);
-        processMonitorHandler  = new ProcessMonitorHandler(PluginInterface, Condition, Log);
-        processMonitorWindow   = new ProcessMonitorWindow(configuration, processMonitorHandler, SigScanner, PluginInterface);
+        Own(new CommendationHandler(configuration, ClientState, Framework, PartyList));
+        var doorbellHandler = Own(new DoorbellHandler(configuration, ClientState, ObjectTable, Framework, ChatGui));
+
+        // Combat
+        var combatHitHandler = Own(new CombatHitHandler(configuration, FlyTextGui, ObjectTable, GameInterop, Log));
+        var actionFadeHandler = Own(new ActionFadeHandler(configuration, GameInterop, Framework, ObjectTable, DataManager, Log));
+        var repairHandler    = Own(new RepairHandler(configuration, SigScanner, GameInterop, AddonLifecycle, ClientState, Log));
+        var pvpKillHandler   = Own(new PvpKillHandler(configuration, ClientState, ObjectTable, Framework, GameInterop, Log));
+        var pvpKillFont      = Own(PluginInterface.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.TrumpGothic, 68f)));
+        var pvpKillOverlay   = new PvpKillOverlay(configuration, pvpKillHandler, pvpKillFont);
+
+        // Media
+        mediaHandler       = Own(new MediaHandler(configuration, Log));
+        mediaWindow        = Own(new MediaWindow(mediaHandler, TextureProvider));
+        mediaExpBarHandler = Own(new MediaExpBarHandler(configuration, mediaHandler, AddonLifecycle, GameGui));
+        mediaExpBarHandler.SetClickAction(() => CommandManager.ProcessCommand(MediaCommand));
+        var mediaDtrHandler = Own(new MediaDtrHandler(configuration, mediaHandler, DtrBar, Framework, ClientState));
+        mediaDtrHandler.SetClickAction(() => CommandManager.ProcessCommand(MediaCommand));
+
+        // Tools
+        fateListWindow       = new FateListWindow(FateTable, TextureProvider);
+        pingChartWindow      = new PingChartWindow(serverInfoHandler);
+        var fpsChartWindow   = new FpsChartWindow(serverInfoHandler);
+        var processMonitor   = Own(new ProcessMonitorHandler(PluginInterface, Condition, Log));
+        processMonitorWindow = new ProcessMonitorWindow(configuration, processMonitor, SigScanner, PluginInterface);
         serverInfoHandler.SetNearbyClickAction(() => CommandManager.ProcessCommand(NearbyCommand));
-        serverInfoHandler.SetPingClickAction(() => pingChartWindow.Toggle());
-        serverInfoHandler.SetFpsClickAction(() => fpsChartWindow.Toggle(), () =>
+        serverInfoHandler.SetPingClickAction(pingChartWindow.Toggle);
+        serverInfoHandler.SetFpsClickAction(fpsChartWindow.Toggle, () =>
         {
             configuration.FpsLimitEnabled = !configuration.FpsLimitEnabled;
             configuration.Save();
             Toasts.Show("FPS limit", configuration.FpsLimitEnabled
                 ? $"{configuration.FpsLimitTarget} FPS (Locked)"
-                : "Unlocked", 3f);
+                : "Unlocked", Toasts.ShortSec);
         });
-        configWindow = new ConfigWindow(configuration, loginInfoHandler, accessoryHandler, repairHandler, noKillHandler, physicsHandler, antiAfkHandler, fastMouseClickFixHandler, readyCheckHandler, ObjectTable, PluginInterface, characterDb, ClientState, SwitchToCharacter, GoToBid, addressTravelHandler.Travel, UpdateClientTitle);
-        configWindow.SetTitleFont(titleFont);
-        configWindow.SetFoodCheckHandler(foodCheckHandler);
-        configWindow.SetCombatHitHandler(combatHitHandler);
-        configWindow.SetDoorbellTest(doorbellHandler.Test);
-        configWindow.SetClientTweaksHandler(clientTweaksHandler);
-        configWindow.SetRenderingHandler(renderingHandler);
-        configWindow.SetHideMpBarsHandler(hideMpBarsHandler);
-        configWindow.SetActionFadeHandler(actionFadeHandler);
-        configWindow.SetPvpKillHandler(pvpKillHandler);
-        configWindow.SetRaiseCleanseOverlay(raiseCleanseOverlay);
-        configWindow.SetMediaHandler(mediaHandler);
-        configWindow.SetLocationDtrHandler(locationDtrHandler);
-        configWindow.SetHouseReminderHandler(houseReminderHandler);
 
-        windowSystem.AddWindow(configWindow);
-        windowSystem.AddWindow(loginInfoWindow);
-        windowSystem.AddWindow(noKillWindow);
-        windowSystem.AddWindow(charPickerWindow);
-        windowSystem.AddWindow(readyCheckOverlay);
-        windowSystem.AddWindow(raiseCleanseOverlay);
-        windowSystem.AddWindow(nearbyWindow);
-        windowSystem.AddWindow(fateListWindow);
-        windowSystem.AddWindow(pingChartWindow);
-        windowSystem.AddWindow(fpsChartWindow);
-        windowSystem.AddWindow(foodCheckOverlay);
-        windowSystem.AddWindow(pvpKillOverlay);
-        windowSystem.AddWindow(notesWindow);
-        windowSystem.AddWindow(notePreviewWindow);
-        windowSystem.AddWindow(wardInfoWindow);
-        windowSystem.AddWindow(lotterySaleWindow);
-        windowSystem.AddWindow(estateQuickAddWindow);
-        windowSystem.AddWindow(apartmentSweepWindow);
-        windowSystem.AddWindow(houseReminderWindow);
-        windowSystem.AddWindow(characterFolderWindow);
-        windowSystem.AddWindow(mediaWindow);
-        windowSystem.AddWindow(processMonitorWindow);
+        var titleFont = Own(PluginInterface.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.Axis, 32f)));
+        configWindow = Own(new ConfigWindow(new ConfigWindowContext
+        {
+            Configuration            = configuration,
+            CharacterDb              = characterDb,
+            PluginInterface          = PluginInterface,
+            ClientState              = ClientState,
+            ObjectTable              = ObjectTable,
+            TitleFont                = titleFont,
+            LoginInfoHandler         = loginInfoHandler,
+            AccessoryHandler         = accessoryHandler,
+            RepairHandler            = repairHandler,
+            NoKillHandler            = noKillHandler,
+            PhysicsHandler           = physicsHandler,
+            AntiAfkHandler           = antiAfkHandler,
+            FastMouseClickFixHandler = fastMouseClickFixHandler,
+            ReadyCheckHandler        = readyCheckHandler,
+            FoodCheckHandler         = foodCheckHandler,
+            ClientTweaksHandler      = clientTweaksHandler,
+            RenderingHandler         = renderingHandler,
+            MediaHandler             = mediaHandler,
+            HouseReminderHandler     = houseReminderHandler,
+            CombatHitHandler         = combatHitHandler,
+            RaiseCleanseOverlay      = raiseCleanseOverlay,
+            HideMpBarsHandler        = hideMpBarsHandler,
+            ActionFadeHandler        = actionFadeHandler,
+            LocationDtrHandler       = locationDtrHandler,
+            PvpKillHandler           = pvpKillHandler,
+            OnSwitchCharacter        = switcher.SwitchTo,
+            OnGoToBid                = switcher.GoToBid,
+            OnTravelToAddress        = addressTravelHandler.Travel,
+            OnClientSettingsChanged  = clientWindow.UpdateTitle,
+            OnTestDoorbell           = doorbellHandler.Test,
+        }));
 
-        CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
-        {
-            HelpMessage = "Open The Holiest Fluffiness settings. Use '/hf about' for the about page, '/hf ping' for the ping chart, '/hf foodcheck' to run a food check, '/hf notes' (or '/notes') to open the notes window, '/hf house' for the private house reminder, '/hf chr' (or '/hchr') for the character settings folder."
-        });
-        CommandManager.AddHandler(HwCommand, new CommandInfo(OnHwCommand)
-        {
-            HelpMessage = "Open the character list. /hw SEARCH fuzzy-finds a character, /hw WORLD INDEX switches to a slot, and /hw WORLD INDEX DESTINATION also travels after login (e.g. /hw Ragnarok 2 fc, or /hw Ragnarok 2 mist 5 30)."
-        });
-        CommandManager.AddHandler(HwPlusCommand, new CommandInfo(OnHwPlusCommand)
-        {
-            HelpMessage = "Switch to the next character on your current world (cycles through slots 1-8). An optional trailing DESTINATION also travels after login, e.g. /hw+ fc."
-        });
-        CommandManager.AddHandler(HwMinCommand, new CommandInfo(OnHwMinusCommand)
-        {
-            HelpMessage = "Switch to the previous character on your current world (cycles through slots 1-8). An optional trailing DESTINATION also travels after login, e.g. /hw- fc."
-        });
-        CommandManager.AddHandler(HtCommand, new CommandInfo(OnHtCommand)
-        {
-            HelpMessage = "Teleport to a saved address by name; partial names work (e.g. /ht home). /ht alone opens the Addresses list. Needs the character database and Lifestream."
-        });
-        CommandManager.AddHandler(NearbyCommand, new CommandInfo(OnNearbyCommand)
-        {
-            HelpMessage = "Toggle the Nearby Players window."
-        });
-        CommandManager.AddHandler(FoodCheckCommand, new CommandInfo(OnFoodCheckCommand)
-        {
-            HelpMessage = "Run a food check on the current party (alias for /hf foodcheck)."
-        });
-        CommandManager.AddHandler(FatesCommand, new CommandInfo(OnFatesCommand)
-        {
-            HelpMessage = "Toggle the Active FATEs window."
-        });
-        CommandManager.AddHandler(NotesCommand, new CommandInfo(OnNotesCommand)
-        {
-            HelpMessage = "Toggle the Notes window."
-        });
-        CommandManager.AddHandler(WardInfoCommand, new CommandInfo(OnWardInfoCommand)
-        {
-            HelpMessage = "Show a resizable, standalone Ward Info window (usable anywhere, browses cached data from this session). Close it with its own close button."
-        });
-        CommandManager.AddHandler(WardInfoAliasCommand, new CommandInfo(OnWardInfoCommand)
-        {
-            HelpMessage = "Alias for /wardinfo.",
-            ShowInHelp = false,
-        });
-        CommandManager.AddHandler(MediaCommand, new CommandInfo(OnMediaCommand)
-        {
-            HelpMessage = "Open the media controls window for what is playing on your PC. /media toggle, play, pause, next, prev or now (prints the current song) work directly."
-        });
-        CommandManager.AddHandler(HchrCommand, new CommandInfo(OnHchrCommand)
-        {
-            HelpMessage = "Show your character's FFXIV_CHR settings folder, with copy and open buttons. With the character database on, it can also copy keybinds, HUD layout, hotbars and more to your other characters."
-        });
-        CommandManager.AddHandler(HdebugCommand, new CommandInfo(OnHdebugCommand)
-        {
-            HelpMessage = "Toggle hdebug: per-plugin frame cost, frame spikes, CPU/GPU/VRAM, threads, injected DLLs, disk, network and memory. Also '/hf hdebug'."
-        });
+        Window[] windows =
+        [
+            configWindow, loginInfoWindow, noKillWindow, charPickerWindow, readyCheckOverlay, raiseCleanseOverlay,
+            nearbyWindow, fateListWindow, pingChartWindow, fpsChartWindow, foodCheckOverlay, pvpKillOverlay,
+            notesWindow, notePreviewWindow, wardInfoWindow, lotterySaleWindow, estateQuickAddWindow,
+            apartmentSweepWindow, houseReminderWindow, characterFolderWindow, mediaWindow, processMonitorWindow,
+        ];
+        foreach (var window in windows)
+            windowSystem.AddWindow(window);
+
+        RegisterCommands();
 
         // Snapshot before anything draws, so a mid-frame toggle cannot desync the colour stack
         PluginInterface.UiBuilder.Draw += Theme.Sync;
@@ -409,6 +270,7 @@ public sealed class Plugin : IDalamudPlugin
 
         titleMenuIcon = TextureProvider.GetFromManifestResource(Assembly.GetExecutingAssembly(), "HoliestFluffiness.Images.menu_icon.png");
         SyncTitleMenuEntry();
+        Framework.Update += OnFrameworkUpdate;
 
         ClientState.Login  += OnLogin;
         ClientState.Logout += OnLogout;
@@ -416,8 +278,6 @@ public sealed class Plugin : IDalamudPlugin
         AddonLifecycle.RegisterListener(AddonEvent.PostSetup, AddonNames.TitleMenu,           OnCharaSelectForPicker);
         AddonLifecycle.RegisterListener(AddonEvent.PostSetup, AddonNames.CharaSelectListMenu, OnCharaSelectListOpened);
 
-        ChatGui.ChatMessage += OnChatMessageFlash;
-        ChatGui.ChatMessage += OnChatMessageZone;
         unsafe
         {
             readyCheckHook = Hooks.TryCreate<InitiateReadyCheckDelegate>(
@@ -425,14 +285,10 @@ public sealed class Plugin : IDalamudPlugin
                 OnReadyCheckInitiated, GameInterop, Log,
                 "ReadyCheck: InitiateReadyCheck hook failed, ready-check overlay disabled.");
         }
-
-        Condition.ConditionChange += OnConditionChange;
-        ChatGui.LogMessage += OnLogMessageFlash;
-
     }
 
-    private void OpenConfigUi() => configWindow.IsOpen = true;
-    private void OpenMainUi()   { configWindow.IsOpen = true; configWindow.NavigateTo(ConfigSection.Characters); }
+    private void OpenConfigUi() => OpenConfig();
+    private void OpenMainUi()   => OpenConfig(ConfigSection.Characters);
 
     // Toggled live, so the title-screen entry is added and removed to match the setting
     private void SyncTitleMenuEntry()
@@ -449,518 +305,47 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
-    private void OnCommand(string command, string args)
-    {
-        switch (args.Trim().ToLowerInvariant())
-        {
-            case "about":
-                configWindow.IsOpen = true;
-                configWindow.NavigateTo(ConfigSection.About);
-                break;
-            case "ping":
-                pingChartWindow.Toggle();
-                break;
-            case "hdebug":
-                processMonitorWindow.Toggle();
-                break;
-            case "foodcheck":
-                foodCheckHandler.ForceCheck();
-                break;
-            case "notes":
-                OnNotesCommand(command, "");
-                break;
-            case "house" or "houses":
-                houseReminderHandler.Show();
-                break;
-            case "chr" or "chrdir":
-                characterFolderWindow.Toggle();
-                break;
-            default:
-                configWindow.Toggle();
-                break;
-        }
-    }
+    private void OnFrameworkUpdate(IFramework fw) => SyncTitleMenuEntry();
 
-    private void OnHwCommand(string command, string args)
-    {
-        var trimmed = args.Trim();
-        if (string.IsNullOrEmpty(trimmed))
-        {
-            configWindow.IsOpen = true;
-            configWindow.NavigateTo(ConfigSection.Characters);
-            return;
-        }
-
-        // world, index, and (optionally) a Lifestream destination string
-        var parts = trimmed.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length == 1)
-        {
-            var query = parts[0];
-            var matches = characterDb.GetAll()
-                .Where(r => r.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                            r.World.Contains(query, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-            if (matches.Count == 1)
-                SwitchToCharacter(matches[0].Name, matches[0].World);
-            else if (matches.Count == 0)
-                ChatGui.PrintError($"[HF] No character matching '{query}'.");
-            else
-                ChatGui.PrintError($"[HF] Ambiguous: {string.Join(", ", matches.Select(r => $"{r.Name}@{r.World}"))}");
-        }
-        else if (int.TryParse(parts[1], out int slot) && slot >= 1 && slot <= GameConstants.MaxCharacterSlots)
-        {
-            var world = WorldResolver.Resolve(parts[0], DataManager) ?? parts[0];
-            var rec = characterDb.GetByWorldAndSlot(world, slot);
-            if (rec == null)
-            {
-                ChatGui.PrintError($"[HF] No character in slot {slot} on world '{world}'.");
-                return;
-            }
-
-            var destination = parts.Length >= 3 ? parts[2].Trim() : null;
-            if (string.IsNullOrEmpty(destination))
-                SwitchToCharacter(rec.Name, rec.World);
-            else
-                GoToDestination(rec, destination);
-        }
-        else
-        {
-            ChatGui.PrintError("[HF] Usage: /hw WORLD INDEX [DESTINATION]  (e.g. /hw Ragnarok 2, /hw Ragnarok 2 fc, /hw Ragnarok 2 mist 5 30)");
-        }
-    }
-
-    private void OnHwPlusCommand(string command, string args)  => CycleCharacter(+1, args);
-    private void OnHwMinusCommand(string command, string args) => CycleCharacter(-1, args);
-
-    private void OnFoodCheckCommand(string command, string args) => foodCheckHandler.ForceCheck();
-
-    private void OnFatesCommand(string command, string args) => fateListWindow.Toggle();
-
-    private void OnNotesCommand(string command, string args) => notesWindow.Toggle();
-
-    private void OnHtCommand(string command, string args)
-    {
-        if (!configuration.CharactersDbEnabled || !configuration.AddressesEnabled)
-        {
-            ChatGui.PrintError("[HF] Addresses are off, enable \"Enable addresses\" under Settings > Database first.");
-            return;
-        }
-
-        var query = args.Trim();
-        if (query.Length == 0)
-        {
-            configWindow.IsOpen = true;
-            configWindow.NavigateTo(ConfigSection.Addresses);
-            return;
-        }
-
-        if (!LifestreamIpc.IsLoaded())
-        {
-            ChatGui.PrintError("[HF] /ht needs Lifestream installed and loaded.");
-            return;
-        }
-
-        addressTravelHandler.TravelByName(query);
-    }
-
-    private void OnWardInfoCommand(string command, string args)
-    {
-        if (!configuration.WardInfoWindowEnabled)
-        {
-            ChatGui.PrintError("[HF] Ward Info is disabled - enable \"Show ward info panel\" under Settings > Indicators first.");
-            return;
-        }
-        wardInfoWindow.ShowStandalone();
-    }
-
-    private void OnHchrCommand(string command, string args) => characterFolderWindow.Toggle();
-
-    private void OnHdebugCommand(string command, string args) =>
-        processMonitorWindow.Toggle();
-
-    private void OnMediaCommand(string command, string args)
-    {
-        if (!configuration.MediaEnabled)
-        {
-            ChatGui.PrintError("[HF] Media controls are disabled - enable \"Enable media controls\" under Settings > Client first.");
-            return;
-        }
-        if (!mediaHandler.IsAvailable)
-        {
-            ChatGui.PrintError("[HF] Windows media sessions are not available on this system.");
-            return;
-        }
-
-        var sub = args.Trim().ToLowerInvariant();
-        if (sub.Length == 0)
-        {
-            mediaWindow.Toggle();
-            return;
-        }
-
-        // Worker may be asleep with a stale snapshot; controls go straight to it, only "now" needs data
-        var song = mediaHandler.Current;
-        if (song == null && sub is "now" or "np" or "song")
-        {
-            ChatGui.PrintError("[HF] Nothing is playing right now.");
-            return;
-        }
-
-        switch (sub)
-        {
-            case "toggle" or "pp":
-                mediaHandler.Send(MediaAction.TogglePlayPause);
-                break;
-            case "play":
-                mediaHandler.Send(MediaAction.Play);
-                break;
-            case "pause" or "stop":
-                mediaHandler.Send(MediaAction.Pause);
-                break;
-            case "next" or "skip":
-                mediaHandler.Send(MediaAction.Next);
-                break;
-            case "prev" or "previous" or "back":
-                mediaHandler.Send(MediaAction.Previous);
-                break;
-            case "now" or "np" or "song":
-                var time = song!.HasTimeline ? $" [{song.TimeText}]" : "";
-                ChatGui.Print($"[HF] {(song.IsPlaying ? "Now playing" : "Paused")}: {song.Display}{time} ({song.AppName})");
-                break;
-            default:
-                ChatGui.Print("[HF] Usage: /media [toggle|play|pause|next|prev|now], or just /media for the controls window");
-                break;
-        }
-    }
+    private void OnLogin()  => clientWindow.UpdateTitle();
+    private void OnLogout(int type, int code) => clientWindow.OnLogout();
 
     private void OnRequestShowNotePreview(List<NoteRecord> notes) => notePreviewWindow.Show(notes);
 
     private void OnRequestUpdateDutyPreview(List<NoteRecord> notes, int? dutyId) => notePreviewWindow.UpdateDutyPreview(notes, dutyId);
 
-    private void OnNearbyCommand(string command, string args)
-    {
-        if (ClientState.IsPvP)
-        {
-            ChatGui.Print("Nope, you cannot check nearby people while batteling in PvP, no cheating~");
-            return;
-        }
-        nearbyWindow.Toggle();
-    }
-
     private void OnNoKillLobbyError(bool isAuth)
     {
+        var (name, world) = (switcher.LastKnownName, switcher.LastKnownWorld);
         // Runs inside the lobby hook, so open UI on the next tick instead
         if (!configuration.NoKillDisablePopup)
         {
-            var (count, name, world) = (noKillHandler.InterceptCount, lastKnownName, lastKnownWorld);
+            var count = noKillHandler.InterceptCount;
             Framework.RunOnTick(() => noKillWindow.Show(count, name, world, noKillHandler.InterceptLog));
         }
         // Stays synchronous: the CharaSelect dialogue handler reads this target as soon as it appears
-        if (!isAuth && !string.IsNullOrEmpty(lastKnownName) && !string.IsNullOrEmpty(lastKnownWorld))
-            noKillHandler.SetAutoLoginTarget(lastKnownName, lastKnownWorld);
+        if (!isAuth && !string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(world))
+            noKillHandler.SetAutoLoginTarget(name, world);
     }
-
-    private void CycleCharacter(int direction, string args = "")
-    {
-        if (ObjectTable.LocalPlayer is not { } player) { ChatGui.PrintError("[HF] Not logged in."); return; }
-
-        var world = Player.WorldName(player);
-        if (string.IsNullOrEmpty(world)) { ChatGui.PrintError("[HF] Could not determine home world."); return; }
-
-        var slotted = characterDb.GetByWorld(world).Where(r => r.Slot > 0).ToList();
-        if (slotted.Count == 0) { ChatGui.PrintError($"[HF] No characters with known slots found for {world}."); return; }
-
-        var currentKey = Player.CharacterKey(player);
-        int idx = slotted.FindIndex(r => r.Key == currentKey);
-        if (idx < 0) idx = 0;
-
-        int nextIdx = (idx + direction + slotted.Count) % slotted.Count;
-        var next = slotted[nextIdx];
-
-        // Everything after the +/- alias is treated as a Lifestream destination, same as /hw's trailing args
-        var destination = args.Trim();
-        if (string.IsNullOrEmpty(destination))
-            SwitchToCharacter(next.Name, next.World);
-        else
-            GoToDestination(next, destination);
-    }
-
-    private void GoToBid(CharacterRecord rec, HousingBidRecord bid)
-    {
-        var args = $"{rec.World}, {bid.District}, ward {bid.Ward}, plot {bid.Plot}";
-
-        var currentKey = Player.CurrentKey(ObjectTable);
-
-        if (currentKey == rec.Key)
-        {
-            if (IsAlreadyInBidLocation(bid))
-            {
-                Log.Debug("GoToBid: Already in {D} W{W}, skipping teleport.", bid.District, bid.Ward);
-                return;
-            }
-            InvokeLifestreamTeleport(args);
-        }
-        else
-        {
-            pendingLifestreamArgs = args;
-            pendingBid            = bid;
-            SwitchToCharacter(rec.Name, rec.World);
-        }
-    }
-
-    // Lifestream parses the destination and retries plot addresses with the current world prepended
-    private void GoToDestination(CharacterRecord rec, string destination)
-    {
-        var currentKey = Player.CurrentKey(ObjectTable);
-
-        if (currentKey == rec.Key)
-        {
-            InvokeLifestreamTeleport(destination);
-        }
-        else
-        {
-            pendingLifestreamArgs = destination;
-            pendingBid            = null; // a leftover bid would make the login sequence skip this teleport
-            SwitchToCharacter(rec.Name, rec.World);
-        }
-    }
-
-    // Legacy records lack the "The" prefix on The Lavender Beds
-    private bool IsAlreadyInBidLocation(HousingBidRecord bid) =>
-        HousingDistricts.TerritoryIds.TryGetValue(HousingDistricts.Normalize(bid.District), out var expected) &&
-        ClientState.TerritoryType == expected;
-
-    private void InvokeLifestreamTeleport(string args)
-    {
-        try
-        {
-            CommandManager.ProcessCommand($"/li {args}");
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Lifestream teleport failed: {Args}", args);
-            ChatGui.PrintError("[HF] Failed to teleport via Lifestream. Is Lifestream installed and loaded?");
-        }
-    }
-
-    // async void (it's handed out as an Action), so nothing may escape: an unhandled exception here kills the game
-    private async void SwitchToCharacter(string name, string world)
-    {
-        switchingCharacter = true;
-        try
-        {
-            // Set by GoToDestination/GoToBid before switching, so the toast shows the full journey
-            var destLabel = LifestreamDestination.Describe(Volatile.Read(ref pendingLifestreamArgs));
-            await loginInfoHandler.QuickSaveAsync();
-            // IPC must be called on the framework thread; after the async save we may be on a pool thread
-            await Framework.RunOnFrameworkThread(() =>
-            {
-                Toasts.Show(
-                    "Swap character",
-                    destLabel == null
-                        ? $"Switching to {name} ({world})"
-                        : $"Switching to {name} ({world})\nDestination: {destLabel}"
-                );
-                LifestreamIpc.ChangeCharacter(name, world);
-                loginInfoWindow.SetChangingState(name, world);
-            });
-        }
-        catch (Exception ex)
-        {
-            switchingCharacter = false;
-            // Otherwise the next login, even a manual one, would run this failed switch's teleport
-            Interlocked.Exchange(ref pendingLifestreamArgs, null);
-            Interlocked.Exchange(ref pendingBid, null);
-            Log.Error(ex, "Failed during character switch to {Name}@{World}", name, world);
-            try
-            {
-                await Framework.RunOnFrameworkThread(() =>
-                    ChatGui.PrintError($"[HF] Failed to switch to {name}@{world}. Is Lifestream installed and loaded?"));
-            }
-            catch (Exception printEx) { Log.Error(printEx, "Failed to report character switch error."); }
-        }
-    }
-
-    // Polled by the house reminder every frame, so the plugin list and IPC are only asked twice a second
-    private long    houseBusyCheckedMs;
-    private string? houseBusyReason;
-
-    private string? HouseReminderBusyReason()
-    {
-        var now = Environment.TickCount64;
-        if (now - houseBusyCheckedMs < 500) return houseBusyReason;
-        houseBusyCheckedMs = now;
-        houseBusyReason =
-            !LifestreamIpc.IsLoaded() ? "Needs Lifestream installed and loaded." :
-            switchingCharacter                                  ? "Switching characters, hold on." :
-            IsLifestreamBusy()                                  ? "Lifestream is busy, wait for it to finish." :
-            ClientState.IsLoggedIn && Conditions.IsBetweenAreas(Condition) ? "Wait for the loading screen to finish." :
-            null;
-        return houseBusyReason;
-    }
-
-    private static bool IsLifestreamBusy() => LifestreamIpc.IsBusy();
 
     private void OnCharaSelectForPicker(AddonEvent type, AddonArgs args)
     {
         if (!configuration.CharacterPickerOnMainMenu) return;
-        if (switchingCharacter) return;
+        if (switcher.IsSwitching) return;
         if (noKillHandler.PendingAutoLogin || noKillHandler.IsReconnecting) return;
-        if (IsLifestreamBusy()) return;
+        if (LifestreamIpc.IsBusy()) return;
         var chars = characterDb.GetAll();
         if (chars.Count == 0) return;
         charPickerWindow.Show(chars);
     }
 
-    private void OnCharaSelectListOpened(AddonEvent type, AddonArgs args)
-    {
-        // Manual navigation to character select dismisses the picker
-        charPickerWindow.IsOpen = false;
-    }
+    // Manual navigation to character select dismisses the picker
+    private void OnCharaSelectListOpened(AddonEvent type, AddonArgs args) => charPickerWindow.IsOpen = false;
 
-    private void OnLogout(int type, int code)
-    {
-        lastTitleWorldId = null;
-        ApplyClientTitle();
-        lock (ctsLock)
-        {
-            loginCts?.Cancel();
-            loginCts?.Dispose();
-            loginCts = null;
-        }
-
-        if (configuration.NoKillEnabled && (code == 90001 || code == 90002 || code == 90006 || code == 90007))
-        {
-            if (!string.IsNullOrEmpty(lastKnownName) && !string.IsNullOrEmpty(lastKnownWorld))
-                noKillHandler.SetAutoLoginTarget(lastKnownName, lastKnownWorld);
-        }
-    }
-
-    private void OnChatMessageZone(IHandleableChatMessage message)
-    {
-        if (_loginZone != null || Environment.TickCount64 > loginZoneUntilMs) return;
-        var m = LoginZoneRx.Match(message.Message.ToString());
-        if (m.Success)
-            _loginZone = new LoginZone(m.Groups[1].Value, int.Parse(m.Groups[2].Value));
-    }
-
-    private void OnLogin()
-    {
-        _loginZone         = null;
-        loginZoneUntilMs   = Environment.TickCount64 + 60_000;
-        switchingCharacter = false;
-        if (ObjectTable.LocalPlayer is { } player)
-        {
-            lastKnownName  = player.Name.TextValue;
-            lastKnownWorld = Player.WorldName(player);
-        }
-        noKillHandler.ClearReconnecting();
-        UpdateClientTitle();
-        CancellationTokenSource newCts;
-        lock (ctsLock)
-        {
-            loginCts?.Cancel();
-            loginCts?.Dispose();
-            newCts = new CancellationTokenSource();
-            loginCts = newCts;
-        }
-
-        Task.Run(() => RunLoginSequenceAsync(newCts.Token), newCts.Token);
-    }
-
-    private async Task RunLoginSequenceAsync(CancellationToken token)
-    {
-        try
-        {
-            while (!token.IsCancellationRequested)
-            {
-                bool loading = true;
-                await Framework.RunOnFrameworkThread(() => { loading = Conditions.IsBetweenAreas(Condition); });
-                if (!loading) break;
-                await Task.Delay(500, token);
-            }
-
-            token.ThrowIfCancellationRequested();
-
-            await loginInfoHandler.RunAsync(token);
-            var equipSent = await accessoryHandler.RunAsync(token);
-
-            // Written on the framework thread; take-and-clear each in one step so a new request isn't lost or run twice
-            var tp  = Interlocked.Exchange(ref pendingLifestreamArgs, null);
-            var bid = Interlocked.Exchange(ref pendingBid, null);
-
-            if (tp != null)
-            {
-                // A /li fired while /fashion is still landing drops the accessory, so let it finish first
-                if (equipSent)
-                {
-                    await accessoryHandler.WaitForEquipAsync(5000, token);
-                    await Task.Delay(1000, token);
-                }
-
-                if (bid != null)
-                {
-                    // Wait up to 2s for the "Shirogane, Ward 7" zone announcement chat line
-                    var deadline = Environment.TickCount64 + 2000;
-                    while (_loginZone == null && Environment.TickCount64 < deadline && !token.IsCancellationRequested)
-                        await Task.Delay(100, token);
-                }
-
-                var zone = _loginZone;
-                if (bid != null && zone != null && HousingDistricts.Normalize(zone.District) == HousingDistricts.Normalize(bid.District) && zone.Ward == bid.Ward)
-                    Log.Debug("GoToBid: Already in {D} W{W} after login, skipping teleport.", bid.District, bid.Ward);
-                else
-                    await Framework.RunOnFrameworkThread(() => InvokeLifestreamTeleport(tp));
-            }
-
-            await loginInfoHandler.RunPeriodicUpdatesAsync(token);
-        }
-        catch (OperationCanceledException)
-        {
-            Log.Debug("Login sequence cancelled.");
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Error in login sequence.");
-        }
-    }
-
-    private void FlashTaskbar()
-    {
-        if (GetForegroundWindow() == windowHandle) return;
-        var fi = new FLASHWINFO
-        {
-            cbSize   = (uint)Marshal.SizeOf<FLASHWINFO>(),
-            hwnd     = windowHandle,
-            dwFlags  = FLASHW_ALL | FLASHW_TIMERNOFG,
-            uCount   = uint.MaxValue,
-            dwTimeout = 0,
-        };
-        FlashWindowEx(ref fi);
-    }
-
-    private void OnChatMessageFlash(IHandleableChatMessage message)
-    {
-        if (configuration.ClientFlashOnTell && message.LogKind == XivChatType.TellIncoming)
-            FlashTaskbar();
-    }
-
-    private void OnLogMessageFlash(ILogMessage message)
-    {
-        if (configuration.ClientFlashOnAlarm && message.LogMessageId == 3906)
-            FlashTaskbar();
-    }
-
-    private void OnConditionChange(ConditionFlag flag, bool value)
-    {
-        if (configuration.ClientFlashOnCombat && flag == ConditionFlag.InCombat && value)
-            FlashTaskbar();
-    }
-
-    private void OnCountdownStartedFlash()
+    private void OnCountdownStarted()
     {
         if (configuration.ClientFlashOnCountdown)
-            FlashTaskbar();
+            clientWindow.Flash();
     }
 
     private unsafe void OnReadyCheckInitiated(AgentReadyCheck* self)
@@ -969,147 +354,49 @@ public sealed class Plugin : IDalamudPlugin
         try
         {
             if (configuration.ClientFlashOnReadyCheck)
-                FlashTaskbar();
+                clientWindow.Flash();
             readyCheckHandler.OnBegin();
             foodCheckHandler.OnReadyCheck();
         }
         catch (Exception ex) { Log.Error(ex, "Ready check handler failed."); }
     }
 
-    private void ApplyClientTitle()
-    {
-        var prefix = configuration.ClientTitlePrefix.Trim();
-        SetWindowText(windowHandle, string.IsNullOrEmpty(prefix) ? GameConstants.DefaultWindowTitle : prefix);
-    }
-
-    private void UpdateClientTitle()
-    {
-        if (!configuration.ClientAppendNameOnLogin) { ApplyClientTitle(); return; }
-        if (ObjectTable.LocalPlayer is not { } player) { ApplyClientTitle(); return; }
-        var world  = player.CurrentWorld.ValueNullable?.Name.ExtractText() ?? "";
-        var prefix = configuration.ClientTitlePrefix.Trim();
-        SetWindowText(windowHandle, string.IsNullOrEmpty(prefix)
-            ? $"{player.Name.TextValue} @ {world}"
-            : $"{prefix} / {player.Name.TextValue} @ {world}");
-    }
-
-    private void OnClientTitleFrameworkUpdate(IFramework fw)
-    {
-        SyncTitleMenuEntry();
-
-        if (!configuration.ClientAppendNameOnLogin) return;
-
-        // World only changes on zone transitions and object table lookups allocate, so poll once a second
-        var now = Environment.TickCount64;
-        if (now - lastTitleCheck < 1000) return;
-        lastTitleCheck = now;
-
-        var player  = ObjectTable.LocalPlayer;
-        var rowId   = player?.CurrentWorld.RowId ?? 0;
-        var worldId = rowId != 0 ? (uint?)rowId : null;
-        if (worldId == lastTitleWorldId) return;
-        lastTitleWorldId = worldId;
-        UpdateClientTitle();
-    }
-
     public void Dispose()
     {
-        Framework.Update -= OnClientTitleFrameworkUpdate;
+        // Stop everything that can call back into us first
+        PluginInterface.UiBuilder.Draw -= Theme.Sync;
+        PluginInterface.UiBuilder.Draw -= windowSystem.Draw;
+        PluginInterface.UiBuilder.Draw -= nearbyWindow.DrawMarkers;
+        PluginInterface.UiBuilder.Draw -= mediaExpBarHandler.DrawOverlay;
         PluginInterface.UiBuilder.Draw -= Toasts.Draw;
-        SetWindowText(windowHandle, originalTitle);
+        PluginInterface.UiBuilder.OpenConfigUi -= OpenConfigUi;
+        PluginInterface.UiBuilder.OpenMainUi   -= OpenMainUi;
+        Framework.Update   -= OnFrameworkUpdate;
         ClientState.Login  -= OnLogin;
         ClientState.Logout -= OnLogout;
         AddonLifecycle.UnregisterListener(OnCharaSelectForPicker, OnCharaSelectListOpened);
-        ChatGui.ChatMessage -= OnChatMessageFlash;
-        ChatGui.ChatMessage -= OnChatMessageZone;
-        ChatGui.LogMessage -= OnLogMessageFlash;
-        Condition.ConditionChange -= OnConditionChange;
-        readyCheckHandler.ReadyCheckEnded -= foodCheckHandler.Invalidate;
         readyCheckHook?.Dispose();
-        lock (ctsLock)
-        {
-            loginCts?.Cancel();
-            loginCts?.Dispose();
-            loginCts = null;
-        }
-        CommandManager.RemoveHandler(CommandName);
-        CommandManager.RemoveHandler(HwCommand);
-        CommandManager.RemoveHandler(HwPlusCommand);
-        CommandManager.RemoveHandler(HwMinCommand);
-        CommandManager.RemoveHandler(HtCommand);
-        CommandManager.RemoveHandler(NearbyCommand);
-        CommandManager.RemoveHandler(FoodCheckCommand);
-        CommandManager.RemoveHandler(FatesCommand);
-        CommandManager.RemoveHandler(NotesCommand);
-        CommandManager.RemoveHandler(WardInfoCommand);
-        CommandManager.RemoveHandler(WardInfoAliasCommand);
-        CommandManager.RemoveHandler(MediaCommand);
-        CommandManager.RemoveHandler(HdebugCommand);
-        CommandManager.RemoveHandler(HchrCommand);
-        PluginInterface.UiBuilder.Draw -= Theme.Sync;
-        PluginInterface.UiBuilder.Draw -= nearbyWindow.DrawMarkers;
-        PluginInterface.UiBuilder.Draw -= mediaExpBarHandler.DrawOverlay;
-        PluginInterface.UiBuilder.Draw -= windowSystem.Draw;
-        PluginInterface.UiBuilder.OpenConfigUi -= OpenConfigUi;
-        PluginInterface.UiBuilder.OpenMainUi   -= OpenMainUi;
+        readyCheckHandler.ReadyCheckEnded  -= foodCheckHandler.Invalidate;
+        foodCheckHandler.CountdownStarted  -= OnCountdownStarted;
+        noKillHandler.OnLobbyError         -= OnNoKillLobbyError;
+        notesHandler.RequestShowPreview       -= OnRequestShowNotePreview;
+        notesHandler.RequestUpdateDutyPreview -= OnRequestUpdateDutyPreview;
+        UnregisterCommands();
+
         if (titleMenuEntry != null)
         {
             TitleScreenMenu.RemoveEntry(titleMenuEntry);
             titleMenuEntry = null;
         }
+
+        // RemoveAllWindows only unregisters from the draw loop; disposable windows are in `owned`
         windowSystem.RemoveAllWindows();
-        // RemoveAllWindows only unregisters from the draw loop, it does not dispose
-        notesHandler.RequestShowPreview -= OnRequestShowNotePreview;
-        notesHandler.RequestUpdateDutyPreview -= OnRequestUpdateDutyPreview;
-        notesHandler.Dispose();
-        processMonitorHandler.Dispose();
-        configWindow.Dispose();
+
+        for (var i = owned.Count - 1; i >= 0; i--)
+            owned[i].Dispose();
+
         HookRegistry.Clear();
         FeatureFaults.Clear();
-        charaSelectHandler.Dispose();
-        housingLotteryHandler.Dispose();
-        serverInfoHandler.Dispose();
-        fpsLimiterHandler.Dispose();
-        repairHandler.Dispose();
-        wardInfoHandler.Dispose();
-        apartmentSweepHandler.Dispose();
-        houseReminderHandler.Dispose();
-        characterFolderHandler.Dispose();
-        pointWalker.Dispose();
-        noKillHandler.OnLobbyError -= OnNoKillLobbyError;
-        noKillHandler.Dispose();
-        physicsHandler.Dispose();
-        antiAfkHandler.Dispose();
-        fastMouseClickFixHandler.Dispose();
-        readyCheckHandler.Dispose();
-        readyCheckOverlay.Dispose();
-        nearbyHandler.Dispose();
-        commendationHandler.Dispose();
-        doorbellHandler.Dispose();
-        combatHitHandler.Dispose();
-        pvpKillHandler.Dispose();
-        pvpKillFont.Dispose();
-        dynamicTravelerHandler.Dispose();
-        clientTweaksHandler.Dispose();
-        renderingHandler.Dispose();
-        drawSheatheHandler.Dispose();
-        lootFadeHandler.Dispose();
-        actionFadeHandler.Dispose();
-        blacklistMenuHandler.Dispose();
-        hideMpBarsHandler.Dispose();
-        dutyTimerHandler.Dispose();
-        queueTimerHandler.Dispose();
-        castBarHandler.Dispose();
-        loginEnhancementHandler.Dispose();
-        foodCheckHandler.CountdownStarted -= OnCountdownStartedFlash;
-        foodCheckHandler.Dispose();
-        mediaDtrHandler.Dispose();
-        locationDtrHandler.Dispose();
-        mediaWindow.Dispose();
-        mediaExpBarHandler.Dispose();
-        mediaHandler.Dispose();
-        titleFont.Dispose();
-        characterDb.Dispose();
         SoundEngine.Shutdown(); // last: handlers above can still queue a sound while disposing
     }
 }

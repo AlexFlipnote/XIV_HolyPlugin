@@ -9,23 +9,17 @@ namespace HoliestFluffiness.Windows;
 
 public partial class ConfigWindow
 {
-    private CombatHitHandler combatHitHandler = null!;
-    internal void SetCombatHitHandler(CombatHitHandler handler) => combatHitHandler = handler;
+    private readonly CombatHitHandler combatHitHandler;
 
-    private RaiseCleanseOverlay raiseCleanseOverlay = null!;
-    internal void SetRaiseCleanseOverlay(RaiseCleanseOverlay overlay) => raiseCleanseOverlay = overlay;
+    private readonly RaiseCleanseOverlay raiseCleanseOverlay;
 
-    private HideMpBarsHandler hideMpBarsHandler = null!;
-    internal void SetHideMpBarsHandler(HideMpBarsHandler handler) => hideMpBarsHandler = handler;
+    private readonly HideMpBarsHandler hideMpBarsHandler;
 
-    private ActionFadeHandler actionFadeHandler = null!;
-    internal void SetActionFadeHandler(ActionFadeHandler handler) => actionFadeHandler = handler;
+    private readonly ActionFadeHandler actionFadeHandler;
 
-    private LocationDtrHandler locationDtrHandler = null!;
-    internal void SetLocationDtrHandler(LocationDtrHandler handler) => locationDtrHandler = handler;
+    private readonly LocationDtrHandler locationDtrHandler;
 
-    private PvpKillHandler pvpKillHandler = null!;
-    internal void SetPvpKillHandler(PvpKillHandler handler) => pvpKillHandler = handler;
+    private readonly PvpKillHandler pvpKillHandler;
 
     private void DrawIndicatorsSection()
     {
