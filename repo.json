@@ -24,17 +24,17 @@
             "fluffiness",
             "cute"
         ],
-        "AssemblyVersion": "0.12.51",
+        "AssemblyVersion": "1.0.0",
         "DalamudApiLevel": 15,
         "IconUrl": "https://raw.githubusercontent.com/AlexFlipnote/XIV_HolyPlugin/master/HoliestFluffiness/Images/icon.png",
         "ImageUrls": [],
         "IsHide": false,
         "IsTestingExclusive": false,
-        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.51/latest.zip",
-        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.51/latest.zip",
-        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/0.12.51/latest.zip",
-        "Changelog": "hdebug: the FPS limiter no longer makes The Holiest Fluffiness look like a heavy plugin. The time the cap spends waiting for the next frame used to count as our Update time, so a lower cap or a lighter scene (like being indoors) made the numbers climb. That wait now shows on its own as \"FPS cap idle\" on the Frm bar, in the plugin tooltip, in spikes and in the copied report, and is left out of the plugin totals.\n\nFPS limiter: uses less CPU while capping. The focused cap spins for half as long at the end of each frame, and the background and AFK caps no longer spin at all.",
-        "DownloadCount": 622,
-        "LastUpdate": 1796328265
+        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.0.0/latest.zip",
+        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.0.0/latest.zip",
+        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.0.0/latest.zip",
+        "Changelog": "1.0.0! The Holiest Fluffiness has grown into something I am really happy with, so it is time to drop the 0.x and call it a proper release. Thank you to everyone using it and sending feedback.\n\nPvP Kill Announcer: League-style callouts for your kills in PvP, with a sound and big text on screen. Double, Triple, Quadra and Penta Kill, killing sprees from Killing Spree up to Legendary, plus Shut Down, First Blood and Ace. Only your killing blows count, and streaks reset when you die. Find it under Settings > Indicators. You can turn each callout on or off, test them with the Test button, and change the volume, streak window, text size and text height (with a reset button for the last two). Off by default, and only active inside PvP duties.\n\nSaved addresses: save housing plots under a name and teleport there with /ht NAME. Partial names work, so /ht mist finds \"Mist home\", and /ht alone opens the list. You can also click a name in the Addresses list to go there right away. Opening an estate placard now shows an \"Add to addresses\" button under it that fills in the plot for you, or \"Already added\" with an Edit button if you saved it before. Turn it on with \"Enable addresses\" under Settings > Database. Needs the character database and Lifestream.\n\nCharacters and Bids tables: columns now fit the window, with sideways scrolling when they do not. A new \"Reset widths\" button puts every column back to its default width. Deleting a row now needs Ctrl held while you click X, so a stray click no longer removes anything.\n\nStability: a round of fixes against rare crashes and errors from game windows closing at the wrong moment, during login, auto-repair, anti-AFK and lobby errors. The food check countdown is also safer after game patches, and switches off on its own instead of misbehaving if the game moves things around.",
+        "DownloadCount": 641,
+        "LastUpdate": 1797179082
     }
 ]
