@@ -20,7 +20,8 @@ public readonly record struct TableColumn<T>(
 // menu, persisted via its table-settings ini keyed on tableId.
 internal static class ConfigTable
 {
-    private const ImGuiTableFlags DefaultFlags = ImGuiTableFlags.Sortable
+    internal const ImGuiTableFlags DefaultFlags = ImGuiTableFlags.Sortable
+        | ImGuiTableFlags.Resizable
         | ImGuiTableFlags.Hideable
         | ImGuiTableFlags.Reorderable
         | ImGuiTableFlags.ScrollY
@@ -28,9 +29,20 @@ internal static class ConfigTable
         | ImGuiTableFlags.RowBg
         | ImGuiTableFlags.SizingStretchProp;
 
+    // Every column at its natural width, scrolling sideways instead of squeezing headers
+    internal const ImGuiTableFlags FitScrollFlags = (DefaultFlags & ~ImGuiTableFlags.SizingStretchProp)
+        | ImGuiTableFlags.SizingFixedFit
+        | ImGuiTableFlags.ScrollX;
+
     // Last-sorted list reference per table, so a caller swapping in a rebuilt list gets re-sorted;
     // ImGui's SpecsDirty only fires on user sort changes.
     private static readonly Dictionary<string, object?> lastSortedRows = new();
+
+    // Tables whose column widths go back to their defaults on the next draw. Only widths:
+    // ImGui's own reset would also unhide and reorder columns, which users set on purpose.
+    private static readonly HashSet<string> pendingWidthResets = [];
+
+    internal static void RequestWidthReset(string tableId) => pendingWidthResets.Add(tableId);
 
     // The leftmost visible column has no left divider for margin, so it needs a nudge.
     // Reordering can change which one that is, so find it fresh each frame by screen X.
@@ -69,6 +81,29 @@ internal static class ConfigTable
             // Header-less columns have no menu entry, so hiding one would be irreversible
             var flags = col.Label.StartsWith("##", StringComparison.Ordinal) ? col.Flags | ImGuiTableColumnFlags.NoHide : col.Flags;
             ImGui.TableSetupColumn(col.Label, flags, col.WidthOrWeight, col.UserId);
+        }
+
+        // Must run before the first row: ImGui locks the layout there and rejects width changes after
+        if (pendingWidthResets.Remove(tableId))
+        {
+            var table = ImGuiP.GetCurrentTable();
+            for (int i = 0; i < columns.Count; i++)
+            {
+                var col = columns[i];
+                if (col.Flags.HasFlag(ImGuiTableColumnFlags.WidthFixed) && col.WidthOrWeight > 0)
+                {
+                    ImGuiP.TableSetColumnWidth(i, col.WidthOrWeight);
+                    continue;
+                }
+                // What TableSetColumnWidthAutoAll does per column. TableSetColumnWidthAutoSingle can't be used
+                // in a loop: it stores one column index on the table, so each call replaces the last.
+                unsafe
+                {
+                    var column = &table.Columns.Data[i];
+                    column->CannotSkipItemsQueue = 1 << 0;
+                    column->AutoFitQueue         = 1 << 1;
+                }
+            }
         }
 
         Common.PushTableHeader();
@@ -126,7 +161,8 @@ internal static class ConfigTable
 public partial class ConfigWindow
 {
     // Filter + Refresh row, shared by every table section
-    private void DrawTableToolbar(ref string filter, string filterId, Action onRefresh, string refreshId)
+    // tableId adds a button that puts that table's column widths back to their defaults
+    private void DrawTableToolbar(ref string filter, string filterId, Action onRefresh, string refreshId, string? tableId = null)
     {
         SectionRow();
         ImGui.SetNextItemWidth(180f);
@@ -136,6 +172,12 @@ public partial class ConfigWindow
         ImGui.SameLine();
         PushButton();
         if (ImGui.Button(refreshId)) onRefresh();
+        if (tableId != null)
+        {
+            ImGui.SameLine();
+            if (ImGui.Button($"Reset widths##{tableId}")) ConfigTable.RequestWidthReset(tableId);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Put every column back to its default width. Hidden columns and column order stay as they are.");
+        }
         PopButton();
 
         ImGui.Dummy(new Vector2(0, 2));

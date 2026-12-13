@@ -21,10 +21,10 @@ public partial class ConfigWindow
     {
         return
         [
-            new("Bid placed", 0, ImGuiTableColumnFlags.DefaultSort | ImGuiTableColumnFlags.PreferSortAscending | ImGuiTableColumnFlags.WidthFixed, 90f,
+            new("Bid placed", 0, ImGuiTableColumnFlags.DefaultSort | ImGuiTableColumnFlags.PreferSortAscending, 0,
                 t => t.Bid.BidDate,
                 t => ImGui.TextUnformatted(t.Bid.BidDate.ToLocalTime().ToString("yyyy-MM-dd"))),
-            new("Character", 1, ImGuiTableColumnFlags.NoHide | ImGuiTableColumnFlags.WidthStretch, 0,
+            new("Character", 1, ImGuiTableColumnFlags.NoHide, 0,
                 t => t.Char?.Name ?? t.Bid.CharacterKey,
                 t =>
                 {
@@ -54,32 +54,33 @@ public partial class ConfigWindow
                         Common.DimmedText(bid.CharacterKey);
                     }
                 }),
-            new("World", 2, ImGuiTableColumnFlags.WidthStretch, 0,
+            new("World", 2, ImGuiTableColumnFlags.None, 0,
                 t => t.Char?.World ?? "",
                 t =>
                 {
                     if (t.Char == null) return;
                     ImGui.TextUnformatted(t.Char.WorldSlot);
                 }),
-            new("Location", 3, ImGuiTableColumnFlags.WidthStretch, 0,
+            new("Location", 3, ImGuiTableColumnFlags.None, 0,
                 t => t.Bid.District,
                 t => ImGui.TextUnformatted($"{t.Bid.District} W{t.Bid.Ward} P{t.Bid.Plot}")),
-            new("Bid#", 4, ImGuiTableColumnFlags.WidthFixed, 40f,
+            new("Bid#", 4, ImGuiTableColumnFlags.None, 0,
                 t => t.Bid.BidNumber,
                 t => ImGui.TextUnformatted(t.Bid.BidNumber.ToString())),
-            new("Type", 5, ImGuiTableColumnFlags.WidthFixed, 60f,
+            new("Type", 5, ImGuiTableColumnFlags.None, 0,
                 t => t.Bid.BidType,
                 t => ImGui.TextUnformatted(t.Bid.BidType == BidType.Private ? "Private" : "FC")),
             new("Actions", 6,
-                ImGuiTableColumnFlags.NoSort | ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoHide | ImGuiTableColumnFlags.NoHeaderLabel, 26f,
+                ImGuiTableColumnFlags.NoSort | ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoHide | ImGuiTableColumnFlags.NoResize | ImGuiTableColumnFlags.NoHeaderLabel, 0,
                 null,
                 t =>
                 {
                     PushButton();
-                    ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColRed);
-                    if (ImGui.SmallButton($"X##{t.Bid.Id}")) onDelete(t.Bid.Id);
+                    bool armed = ImGui.GetIO().KeyCtrl;
+                    ImGui.PushStyleColor(ImGuiCol.Text, armed ? Theme.ColRed : Theme.ColWhiteDim);
+                    if (ImGui.SmallButton($"X##{t.Bid.Id}") && armed) onDelete(t.Bid.Id);
                     ImGui.PopStyleColor();
-                    if (ImGui.IsItemHovered()) ImGui.SetTooltip("Delete this bid");
+                    if (ImGui.IsItemHovered()) ImGui.SetTooltip("Hold Ctrl and click to delete this bid");
                     PopButton();
                 }),
         ];
@@ -99,7 +100,7 @@ public partial class ConfigWindow
             "Once the lottery concludes, whether you win and claim the plot, get refunded, or simply lose, the entry is removed automatically, anything still listed here is still an active, unresolved bid.",
             id: "Bids");
 
-        DrawTableToolbar(ref bidFilter, "##bidfilter", LoadBids, "Refresh##bidrefresh");
+        DrawTableToolbar(ref bidFilter, "##bidfilter", LoadBids, "Refresh##bidrefresh", "##bidtable");
 
         int? pendingDelete = null;
         var columns = BuildBidColumns(lifestreamOn, currentKey, id => pendingDelete = id);
@@ -114,7 +115,8 @@ public partial class ConfigWindow
             t => filter.Length == 0
                 || (t.Char?.Name ?? "").Contains(filter, StringComparison.OrdinalIgnoreCase)
                 || (t.Char?.World ?? "").Contains(filter, StringComparison.OrdinalIgnoreCase)
-                || t.Bid.District.Contains(filter, StringComparison.OrdinalIgnoreCase));
+                || t.Bid.District.Contains(filter, StringComparison.OrdinalIgnoreCase),
+            tableFlags: ConfigTable.FitScrollFlags);
         cachedBids = rows;
 
         if (pendingDelete != null) { characterDb.DeleteBid(pendingDelete.Value); LoadBids(); }

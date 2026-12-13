@@ -55,6 +55,22 @@ public partial class ConfigWindow
         }
     }
 
+    // Multi-line info would break the row grid, so show the first line and the rest on hover
+    private static void DrawSearchInfoCell(string? info)
+    {
+        info = info?.Trim();
+        if (string.IsNullOrEmpty(info)) return;
+        var nl = info.IndexOfAny(['\r', '\n']);
+        ImGui.TextUnformatted(nl < 0 ? info : info[..nl] + " ...");
+        if (ImGui.IsItemHovered())
+        {
+            // Player-written text, so never pass it as SetTooltip's format string
+            ImGui.BeginTooltip();
+            ImGui.TextUnformatted(info);
+            ImGui.EndTooltip();
+        }
+    }
+
     private List<TableColumn<CharacterRow>> BuildCharacterColumns(bool lifestreamOn, string? currentKey, Action<string> onReset, Action<string> onDelete)
     {
         uint uid = 0;
@@ -88,9 +104,9 @@ public partial class ConfigWindow
                         ImGui.TextUnformatted(fc);
                     }
                 }),
-            new("Search Info", uid++, ImGuiTableColumnFlags.None, 0,
+            new("Search Info", uid++, ImGuiTableColumnFlags.WidthFixed, 220f,
                 r => r.Rec.SearchInfo ?? "",
-                r => ImGui.TextUnformatted(r.Rec.SearchInfo ?? "")),
+                r => DrawSearchInfoCell(r.Rec.SearchInfo)),
             new("Private House", uid++, ImGuiTableColumnFlags.None, 0,
                 r => r.Rec.PrivateHouse ?? "",
                 r => ImGui.TextUnformatted(r.Rec.PrivateHouse ?? "")),
@@ -122,18 +138,20 @@ public partial class ConfigWindow
         }
 
         columns.Add(new TableColumn<CharacterRow>("Actions", uid,
-            ImGuiTableColumnFlags.NoSort | ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoHide | ImGuiTableColumnFlags.NoHeaderLabel, 60f,
+            ImGuiTableColumnFlags.NoSort | ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoHide | ImGuiTableColumnFlags.NoResize | ImGuiTableColumnFlags.NoHeaderLabel, 0,
             null,
             r =>
             {
                 PushButton();
                 if (ImGui.SmallButton($"~##{r.Rec.Key}")) onReset(r.Rec.Key);
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip("Reset cached data for this character");
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("Clear cached data for this character, it refills on next login");
                 ImGui.SameLine(0, 2);
-                ImGui.PushStyleColor(ImGuiCol.Text, Theme.ColRed);
-                if (ImGui.SmallButton($"X##{r.Rec.Key}")) onDelete(r.Rec.Key);
+                // Ctrl gate so a stray click can't wipe a row
+                bool armed = ImGui.GetIO().KeyCtrl;
+                ImGui.PushStyleColor(ImGuiCol.Text, armed ? Theme.ColRed : Theme.ColWhiteDim);
+                if (ImGui.SmallButton($"X##{r.Rec.Key}") && armed) onDelete(r.Rec.Key);
                 ImGui.PopStyleColor();
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip("Delete this character from the database");
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("Hold Ctrl and click to delete this character from the database");
                 PopButton();
             }));
 
@@ -151,7 +169,7 @@ public partial class ConfigWindow
             "Characters",
             "Shows cached info for every character you've logged into, including gil, MGP, houses, and tracked items like FC submarine materials.");
 
-        DrawTableToolbar(ref charFilter, "##charfilter", LoadCharacters, "Refresh##charrefresh");
+        DrawTableToolbar(ref charFilter, "##charfilter", LoadCharacters, "Refresh##charrefresh", "##chardb");
 
         string? pendingReset = null;
         string? pendingDelete = null;
@@ -178,7 +196,8 @@ public partial class ConfigWindow
                     || Has(r.Rec.SearchInfo)
                     || Has(r.Rec.PrivateHouse)
                     || Has(r.Rec.FcHouse);
-            });
+            },
+            tableFlags: ConfigTable.FitScrollFlags);
         cachedRecords = rows;
 
         if (pendingReset != null) { characterDb.Reset(pendingReset); LoadCharacters(); }
