@@ -24,17 +24,17 @@
             "fluffiness",
             "cute"
         ],
-        "AssemblyVersion": "1.0.1",
+        "AssemblyVersion": "1.0.2",
         "DalamudApiLevel": 15,
         "IconUrl": "https://raw.githubusercontent.com/AlexFlipnote/XIV_HolyPlugin/master/HoliestFluffiness/Images/icon.png",
         "ImageUrls": [],
         "IsHide": false,
         "IsTestingExclusive": false,
-        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.0.1/latest.zip",
-        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.0.1/latest.zip",
-        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.0.1/latest.zip",
-        "Changelog": "Private house reminder: a popup on game start when one of your characters' private houses is getting close to the 45 day auto-demolition. Each house shows how many days are left and when it was last visited, with a button that logs in to that character and teleports home, or \"Go home\" if it is the one you are on. Going inside resets the timer and the house drops off the list right away. Houses the plugin has not seen you enter yet show as \"Not tracked yet\" until you go inside once. Apartments are left out, since they are never demolished. Turn it on with \"Enable private house reminder\" under Settings > Database, pick how many days of warning you want (5 by default), or open it any time with /hf house. Needs the character database, and Lifestream for the travel buttons.\n\nCharacter folder: /hchr (also /hf chr) shows the settings folder of the character you are on, the FFXIV_CHR folder in My Games. Copy the folder name, full path or content ID with one click, or open the folder in Explorer.\n\nImport settings: turn on \"Allow copy character folder to other characters\" under Settings > Database and /hchr can copy keybinds, controls, character config, HUD layout, chat log filters, hotbars and macros from the character you are on into your other characters. Tick the settings you want, search and pick one or more characters, and press Import. Their old files are backed up first (the newest 10 per character, see \"Open backups\"), and the new settings load the next time they log in. The character you are logged in as can't be imported into, since the game rewrites its own files when you log out. Your other characters show up after you open the character select screen once.",
+        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.0.2/latest.zip",
+        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.0.2/latest.zip",
+        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.0.2/latest.zip",
+        "Changelog": "Character folder: the X button on the /hchr window now closes it. Before, it would pop right back open.\n\nImport settings: the \"Imported into...\" message now goes away on its own after 3 seconds.\n\nPopup positions: the /hchr window and the private house reminder now remember where you left them, instead of jumping back to the middle of the screen every time they open.",
         "DownloadCount": 642,
-        "LastUpdate": 1797182890
+        "LastUpdate": 1797183202
     }
 ]
