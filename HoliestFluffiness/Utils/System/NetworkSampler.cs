@@ -4,7 +4,7 @@ using System.Linq;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 
-namespace HoliestFluffiness.Handlers;
+namespace HoliestFluffiness;
 
 internal sealed class ConnRow
 {

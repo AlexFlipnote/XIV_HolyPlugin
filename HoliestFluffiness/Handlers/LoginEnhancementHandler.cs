@@ -23,7 +23,7 @@ public sealed unsafe class LoginEnhancementHandler : IDisposable
     private readonly IDataManager    dataManager;
     private readonly IPluginLog      log;
 
-    private ushort _currentTerritoryType;
+    private ushort currentTerritoryType;
 
     public LoginEnhancementHandler(Configuration config, IGameInteropProvider gameInterop,
         IAddonLifecycle addonLifecycle, IDataManager dataManager, IPluginLog log)
@@ -66,12 +66,12 @@ public sealed unsafe class LoginEnhancementHandler : IDisposable
         var retVal = charaSelectHook!.Original(self, index, a2);
         try
         {
-            if (index < 0) { _currentTerritoryType = 0; return retVal; }
+            if (index < 0) { currentTerritoryType = 0; return retVal; }
 
             var adjustedIndex = index >= 100 ? (sbyte)(index - 100) : index;
             var entry         = self->LobbyData.GetCharacterEntryByIndex(0, self->WorldIndex, adjustedIndex);
             if (entry != null)
-                _currentTerritoryType = entry->ClientSelectData.TerritoryType;
+                currentTerritoryType = entry->ClientSelectData.TerritoryType;
         }
         catch (Exception ex) { log.Debug(ex, "LoginEnhancement: chara select detour failed."); }
         return retVal;
@@ -89,9 +89,9 @@ public sealed unsafe class LoginEnhancementHandler : IDisposable
 
     private void PreloadCurrentTerritory()
     {
-        if (_currentTerritoryType == 0) return;
+        if (currentTerritoryType == 0) return;
 
-        var territoryId = (uint)_currentTerritoryType;
+        var territoryId = (uint)currentTerritoryType;
         if (HousingDistricts.InteriorToOutdoor.TryGetValue(territoryId, out var outdoor))
             territoryId = outdoor;
 

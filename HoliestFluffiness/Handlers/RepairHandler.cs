@@ -1,6 +1,5 @@
 using System;
 using System.Runtime.InteropServices;
-using System.Text;
 using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using Dalamud.Hooking;
@@ -31,8 +30,7 @@ public sealed unsafe class RepairHandler : IDisposable
     private nint   ourCompAddr;
     private nint   hoveredComp;
     private ushort cachedAddonId;
-    private bool   tooltipShown;
-    private readonly nint tooltipMemory = Marshal.AllocHGlobal(1024);
+    private readonly NativeTooltip tooltip = new(1024);
 
     private const int    IconLow      = 215289;
     private const int    IconCritical = 215290;
@@ -129,7 +127,7 @@ public sealed unsafe class RepairHandler : IDisposable
         if (loadIcon == null || !clientState.IsLoggedIn || (!config.RepairLowEnabled && !config.RepairCriticalEnabled))
         {
             HideOurNode(addon);
-            HideTooltip(addon->Id);
+            tooltip.Hide();
             return;
         }
 
@@ -137,7 +135,7 @@ public sealed unsafe class RepairHandler : IDisposable
         var isCritical = config.RepairCriticalEnabled && lowestPct <= config.RepairCriticalThreshold;
         var isLow      = !isCritical && config.RepairLowEnabled && lowestPct <= config.RepairLowThreshold;
 
-        if (!isCritical && !isLow) { HideOurNode(addon); HideTooltip(addon->Id); return; }
+        if (!isCritical && !isLow) { HideOurNode(addon); tooltip.Hide(); return; }
 
         // Use count from the most recent PostRequestedUpdate; fall back to live on first frame.
         var gameCount = cachedGameCount >= 0 ? cachedGameCount : CountGameNodes(addon);
@@ -145,7 +143,7 @@ public sealed unsafe class RepairHandler : IDisposable
 
         if (slotIdx < NodeMin || slotIdx >= addon->UldManager.NodeListCount)
         {
-            HideTooltip(addon->Id);
+            tooltip.Hide();
             return;
         }
 
@@ -175,29 +173,12 @@ public sealed unsafe class RepairHandler : IDisposable
             var msg = isCritical
                 ? $"Your gear is really damaged ({lowestPct:F0}%), repair now!!"
                 : $"Gear at {lowestPct:F0}%, consider repairing";
-            WriteTooltipText(msg);
-            AtkStage.Instance()->TooltipManager.ShowTooltip(cachedAddonId, container, (byte*)tooltipMemory);
-            tooltipShown = true;
+            tooltip.Show(cachedAddonId, container, msg);
         }
         else
         {
-            HideTooltip(addon->Id);
+            tooltip.Hide();
         }
-    }
-
-    private void HideTooltip(int addonId)
-    {
-        if (!tooltipShown) return;
-        AtkStage.Instance()->TooltipManager.HideTooltip((ushort)addonId);
-        tooltipShown = false;
-    }
-
-    private void WriteTooltipText(string text)
-    {
-        var bytes = Encoding.UTF8.GetBytes(text);
-        var len   = Math.Min(bytes.Length, 1022);
-        Marshal.Copy(bytes, 0, tooltipMemory, len);
-        Marshal.WriteByte(tooltipMemory + len, 0);
     }
 
     private static int CountGameNodes(AtkUnitBase* addon)
@@ -259,8 +240,8 @@ public sealed unsafe class RepairHandler : IDisposable
     public void Dispose()
     {
         addonLifecycle.UnregisterListener(OnRequestedUpdate, OnPostUpdate);
-        if (tooltipShown) AtkStage.Instance()->TooltipManager.HideTooltip(cachedAddonId);
+        tooltip.Hide();
         receiveEventHook?.Dispose();
-        Marshal.FreeHGlobal(tooltipMemory);
+        tooltip.Dispose();
     }
 }

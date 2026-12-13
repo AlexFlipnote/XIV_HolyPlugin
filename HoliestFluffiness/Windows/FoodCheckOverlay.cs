@@ -44,7 +44,7 @@ public class FoodCheckOverlay : HfOverlayWindow
     private static unsafe void DrawMember(FoodCheckEntry entry, AddonPartyList* pList,
         ImDrawListPtr drawList, Vector4 color, string label)
     {
-        if ((nint)pList == nint.Zero || !Addons.IsAddonVisible(&pList->AtkUnitBase)) return;
+        if (pList == null || !Addons.IsAddonVisible(&pList->AtkUnitBase)) return;
 
         if (!Addons.TryGetPartyRowRect(pList, entry.HudSlot, out var min, out var max, out var rounding, out var scale)) return;
         OverlayDraw.DrawHighlightRect(drawList, min, max, rounding, color, label, pulse: true, scale);

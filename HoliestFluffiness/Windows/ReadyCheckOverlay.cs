@@ -72,7 +72,7 @@ public class ReadyCheckOverlay : HfOverlayWindow, IDisposable
 
     private unsafe void DrawPartyList(int idx, ReadyCheckStatus state, AddonPartyList* pList, ImDrawListPtr drawList)
     {
-        if (idx is < 0 or > 7 || (nint)pList == nint.Zero || !Addons.IsAddonVisible(&pList->AtkUnitBase)) return;
+        if (idx is < 0 or > 7 || pList == null || !Addons.IsAddonVisible(&pList->AtkUnitBase)) return;
         var m    = pList->PartyMembers[idx];
         // All 8 slots exist even in a smaller party, and sub-nodes are built lazily, so an empty
         // or mid-transition slot hands back nulls.
@@ -90,7 +90,7 @@ public class ReadyCheckOverlay : HfOverlayWindow, IDisposable
 
     private unsafe void DrawAlliance(int idx, ReadyCheckStatus state, AddonAllianceListX* pList, ImDrawListPtr drawList)
     {
-        if (idx is < 0 or > 7 || (nint)pList == nint.Zero || !Addons.IsAddonVisible(&pList->AtkUnitBase)) return;
+        if (idx is < 0 or > 7 || pList == null || !Addons.IsAddonVisible(&pList->AtkUnitBase)) return;
         var m = pList->AllianceMembers[idx];
         if (m.ComponentBase == null) return;
         var node     = m.ComponentBase->OwnerNode;
@@ -107,7 +107,7 @@ public class ReadyCheckOverlay : HfOverlayWindow, IDisposable
 
     private unsafe void DrawCrossWorld(int groupIdx, int memberIdx, ReadyCheckStatus state, AddonAlliance48* pList, ImDrawListPtr drawList)
     {
-        if (groupIdx is < 1 or > 5 || memberIdx is < 0 or > 7 || (nint)pList == nint.Zero || !Addons.IsAddonVisible(&pList->AtkUnitBase)) return;
+        if (groupIdx is < 1 or > 5 || memberIdx is < 0 or > 7 || pList == null || !Addons.IsAddonVisible(&pList->AtkUnitBase)) return;
         var alliance = pList->Alliances[groupIdx - 1];
         if (alliance.ComponentBase == null) return;
         var aNode  = alliance.ComponentBase->OwnerNode;

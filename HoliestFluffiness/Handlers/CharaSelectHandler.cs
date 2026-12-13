@@ -11,7 +11,7 @@ namespace HoliestFluffiness.Handlers;
 
 public sealed class CharaSelectHandler : IDisposable
 {
-    private readonly Configuration configuration;
+    private readonly Configuration config;
     private readonly CharacterDb characterDb;
     private readonly IAddonLifecycle addonLifecycle;
     private readonly IDataManager dataManager;
@@ -21,9 +21,9 @@ public sealed class CharaSelectHandler : IDisposable
     private readonly Action<string, string>? onAutoLogin;
     private CancellationTokenSource? autoLoginCts;
 
-    public CharaSelectHandler(Configuration configuration, CharacterDb characterDb, IAddonLifecycle addonLifecycle, IDataManager dataManager, IFramework framework, IPluginLog log, NoKillHandler? noKillHandler = null, Action<string, string>? onAutoLogin = null)
+    public CharaSelectHandler(Configuration config, CharacterDb characterDb, IAddonLifecycle addonLifecycle, IDataManager dataManager, IFramework framework, IPluginLog log, NoKillHandler? noKillHandler = null, Action<string, string>? onAutoLogin = null)
     {
-        this.configuration  = configuration;
+        this.config  = config;
         this.characterDb    = characterDb;
         this.addonLifecycle = addonLifecycle;
         this.dataManager    = dataManager;
@@ -39,7 +39,7 @@ public sealed class CharaSelectHandler : IDisposable
 
     private void OnCharaSelectList(AddonEvent type, AddonArgs args)
     {
-        if (!configuration.CharactersDbEnabled) return;
+        if (!config.CharactersDbEnabled) return;
         framework.RunOnFrameworkThread(ImportCharactersUnsafe);
     }
 

@@ -50,7 +50,7 @@ public partial class ConfigWindow
         ConfigCheckbox(
             "Fast mouse click fix##fastmouseclickfix",
             fastMouseClickFixHandler.IsEnabled,
-            v => { if (v) fastMouseClickFixHandler.Enable(); else fastMouseClickFixHandler.Disable(); },
+            v => { configuration.FastMouseClickFixEnabled = v; fastMouseClickFixHandler.SetEnabled(v); },
             fastMouseClickFixHandler.IsAvailable
                 ? "Removes an artificial delay the client imposes between mouse clicks."
                 : "Unavailable: the memory signature for this fix could not be found on your current game version.");
@@ -260,7 +260,7 @@ public partial class ConfigWindow
         ConfigCheckbox(
             "High FPS physics fix##physicsenable",
             physicsHandler.IsEnabled,
-            v => { if (v) physicsHandler.Enable(); else physicsHandler.Disable(); },
+            v => { configuration.PhysicsEnabled = v; physicsHandler.SetEnabled(v); },
             "Limits physics updates to a target FPS so hair/cloth physics behave correctly at high frame rates.");
 
         ImGui.BeginDisabled(!physicsHandler.IsEnabled);

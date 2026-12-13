@@ -6,7 +6,7 @@ namespace HoliestFluffiness.Handlers;
 
 public sealed class CommendationHandler : IDisposable
 {
-    private readonly Configuration configuration;
+    private readonly Configuration config;
     private readonly IClientState  clientState;
     private readonly IFramework    framework;
     private readonly IPartyList    partyList;
@@ -15,14 +15,13 @@ public sealed class CommendationHandler : IDisposable
     private int   currentPartySize;
     private int   largestPartySize;
     private int   lastAreaPartySize;
-    private long  nextPartyPollMs;
 
-    private const long PartyPollIntervalMs = 1000;
+    private readonly Throttle partyPoll = new(1000);
 
 
-    public CommendationHandler(Configuration configuration, IClientState clientState, IFramework framework, IPartyList partyList)
+    public CommendationHandler(Configuration config, IClientState clientState, IFramework framework, IPartyList partyList)
     {
-        this.configuration = configuration;
+        this.config = config;
         this.clientState   = clientState;
         this.framework     = framework;
         this.partyList     = partyList;
@@ -52,9 +51,7 @@ public sealed class CommendationHandler : IDisposable
     {
         if (!clientState.IsLoggedIn) return;
         // Party size only matters at the next territory change, so once a second is plenty
-        var nowMs = Environment.TickCount64;
-        if (nowMs < nextPartyPollMs) return;
-        nextPartyPollMs = nowMs + PartyPollIntervalMs;
+        if (!partyPoll.Due()) return;
         currentPartySize = Math.Max(partyList.Length, 1);
         if (currentPartySize > largestPartySize) largestPartySize = currentPartySize;
     }
@@ -64,10 +61,10 @@ public sealed class CommendationHandler : IDisposable
     {
         var norm = count / (float)matchmadePlayers;
         var (path, file, volume) =
-            count == 7     ? (configuration.CommendationAllSevenPath,    SoundPaths.CommendAllSeven,    configuration.CommendationAllSevenVolume) :
-            norm > 2f / 3f ? (configuration.CommendationThreeThirdsPath, SoundPaths.CommendThreeThirds, configuration.CommendationThreeThirdsVolume) :
-            norm > 1f / 3f ? (configuration.CommendationTwoThirdsPath,   SoundPaths.CommendTwoThirds,   configuration.CommendationTwoThirdsVolume) :
-                             (configuration.CommendationOneThirdPath,    SoundPaths.CommendOneThird,    configuration.CommendationOneThirdVolume);
+            count == 7     ? (config.CommendationAllSevenPath,    SoundPaths.CommendAllSeven,    config.CommendationAllSevenVolume) :
+            norm > 2f / 3f ? (config.CommendationThreeThirdsPath, SoundPaths.CommendThreeThirds, config.CommendationThreeThirdsVolume) :
+            norm > 1f / 3f ? (config.CommendationTwoThirdsPath,   SoundPaths.CommendTwoThirds,   config.CommendationTwoThirdsVolume) :
+                             (config.CommendationOneThirdPath,    SoundPaths.CommendOneThird,    config.CommendationOneThirdVolume);
         SoundEngine.PlayConfigured(path, file, volume);
     }
 
@@ -75,7 +72,7 @@ public sealed class CommendationHandler : IDisposable
     {
         if (!clientState.IsLoggedIn) return;
         var current = GetCommendations();
-        if (lastCommendationCount >= 0 && current > lastCommendationCount && configuration.CommendationEnabled)
+        if (lastCommendationCount >= 0 && current > lastCommendationCount && config.CommendationEnabled)
             PlayCommendationSound(current - lastCommendationCount, Math.Max(largestPartySize - lastAreaPartySize, 1));
         lastCommendationCount = current;
         lastAreaPartySize     = currentPartySize;

@@ -9,7 +9,7 @@ using FFXIVClientStructs.FFXIV.Client.UI.Info;
 
 namespace HoliestFluffiness.Handlers;
 
-public class ReadyCheckHandler : IDisposable
+public sealed class ReadyCheckHandler : IDisposable
 {
     private readonly Configuration config;
     private readonly IClientState clientState;
@@ -25,10 +25,8 @@ public class ReadyCheckHandler : IDisposable
 
     private List<ReadyCheckEntry> data = [];
     private bool active;
-    private long nextProcessMs;   // throttles the per-frame ProcessData rebuild while a check is live
-    private const long ProcessIntervalMs = 200;
-    private long nextPartyCheckMs; // throttles the party-change scan while the overlay lingers
-    private const long PartyCheckIntervalMs = 500;
+    private readonly Throttle processThrottle    = new(200); // per-frame ProcessData rebuild while a check is live
+    private readonly Throttle partyCheckThrottle = new(500); // party-change scan while the overlay lingers
     private CancellationTokenSource? clearCts;
     private CancellationTokenSource? notReadyCts;
     private HashSet<ulong> savedPartyIds = [];
@@ -75,11 +73,11 @@ public class ReadyCheckHandler : IDisposable
     {
         savedPartyIds.Clear();
         var gm = GroupManager.Instance();
-        if ((nint)gm == nint.Zero) return;
+        if (gm == null) return;
         for (var i = 0; i < gm->MainGroup.MemberCount; i++)
         {
             var m = gm->MainGroup.GetPartyMemberByIndex(i);
-            if ((nint)m != nint.Zero)
+            if (m != null)
                 savedPartyIds.Add((ulong)m->ContentId);
         }
     }
@@ -88,13 +86,13 @@ public class ReadyCheckHandler : IDisposable
     {
         if (savedPartyIds.Count == 0) return;
         var gm = GroupManager.Instance();
-        if ((nint)gm == nint.Zero) return;
+        if (gm == null) return;
         var count = gm->MainGroup.MemberCount;
         if (count != savedPartyIds.Count) { Invalidate(); return; }
         for (var i = 0; i < count; i++)
         {
             var m = gm->MainGroup.GetPartyMemberByIndex(i);
-            if ((nint)m == nint.Zero || !savedPartyIds.Contains((ulong)m->ContentId))
+            if (m == null || !savedPartyIds.Contains((ulong)m->ContentId))
             {
                 Invalidate();
                 return;
@@ -134,16 +132,12 @@ public class ReadyCheckHandler : IDisposable
     {
         if (clientState.IsLoggedIn && active)
         {
-            var nowMs = Environment.TickCount64;
-            if (nowMs < nextProcessMs) return;
-            nextProcessMs = nowMs + ProcessIntervalMs;
+            if (!processThrottle.Due()) return;
             ProcessData();
         }
         else if (IsValid && !active)
         {
-            var nowMs = Environment.TickCount64;
-            if (nowMs < nextPartyCheckMs) return;
-            nextPartyCheckMs = nowMs + PartyCheckIntervalMs;
+            if (!partyCheckThrottle.Due()) return;
             CheckPartyChanged();
         }
     }
@@ -152,7 +146,7 @@ public class ReadyCheckHandler : IDisposable
     {
         var proxy = InfoProxyCrossRealm.Instance();
         var gm = GroupManager.Instance();
-        if ((nint)proxy == nint.Zero || (nint)gm == nint.Zero) return;
+        if (proxy == null || gm == null) return;
 
         if (proxy->IsCrossRealm && !proxy->IsInAllianceRaid && gm->MainGroup.MemberCount < 1)
             ProcessCrossWorld();
@@ -174,7 +168,7 @@ public class ReadyCheckHandler : IDisposable
                 for (var i = 0; i < GameConstants.PartySize; i++)
                 {
                     var m = gm->MainGroup.GetAllianceMemberByGroupAndIndex(j, i);
-                    if ((nint)m != nint.Zero)
+                    if (m != null)
                         alliance.TryAdd(m->EntityId, ((ulong)m->ContentId, m->NameString, (byte)(j + 1), (byte)i));
                 }
 
@@ -183,7 +177,7 @@ public class ReadyCheckHandler : IDisposable
                 if (i < gm->MainGroup.MemberCount)
                 {
                     var m = gm->MainGroup.GetPartyMemberByIndex(i);
-                    if ((nint)m == nint.Zero) continue;
+                    if (m == null) continue;
                     var name = m->NameString;
                     if (m->EntityId == objectTable.LocalPlayer?.EntityId)
                     {
@@ -217,7 +211,7 @@ public class ReadyCheckHandler : IDisposable
                 CrossRealmMember* m = e.ContentId > uint.MaxValue
                     ? InfoProxyCrossRealm.GetMemberByContentId(e.ContentId)
                     : InfoProxyCrossRealm.GetMemberByEntityId((uint)e.ContentId);
-                if ((nint)m != nint.Zero)
+                if (m != null)
                     result.Add(new(m->NameString, m->ContentId, m->EntityId, e.Status, m->GroupIndex, m->MemberIndex));
             }
             data = result;
@@ -228,7 +222,7 @@ public class ReadyCheckHandler : IDisposable
     public unsafe void Simulate()
     {
         var hud = AgentHUD.Instance();
-        if ((nint)hud == nint.Zero) return;
+        if (hud == null) return;
 
         var result = new List<ReadyCheckEntry>();
         var statuses = new[] { ReadyCheckStatus.Ready, ReadyCheckStatus.NotReady, ReadyCheckStatus.MemberNotPresent };

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Bindings.ImGui;
+using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
@@ -152,7 +153,7 @@ public partial class ConfigWindow
     {
         if (cachedRecords == null) LoadCharacters();
 
-        bool lifestreamOn = LifestreamIpc.IsLoaded(pluginInterface);
+        bool lifestreamOn = LifestreamIpc.IsLoaded();
         string? currentKey = Player.CurrentKey(objectTable);
 
         BeginSection(

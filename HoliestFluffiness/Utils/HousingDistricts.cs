@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Dalamud.Plugin.Services;
 using Lumina.Excel.Sheets;
 
@@ -7,35 +8,27 @@ namespace HoliestFluffiness;
 
 internal static class HousingDistricts
 {
-    internal static readonly Dictionary<string, ushort> TerritoryIds = new()
-    {
-        ["Mist"]              = 339,
-        ["The Lavender Beds"] = 340,
-        ["The Goblet"]        = 341,
-        ["Shirogane"]         = 641,
-        ["Empyreum"]          = 979,
-    };
+    // One row per residential district, in the fixed order every list and walk uses.
+    // Gateway: the main-city aetheryte whose "Residential District Aethernet" menu leads there (IDs match
+    // Lifestream's ResidentialAetheryteKind), and the territory that aetheryte stands in.
+    // LandSet: the HousingLandSet row holding per-plot sizes. Keyword: matches in-game location strings.
+    internal sealed record District(string Name, ushort TerritoryId, uint GatewayAetheryteId, ushort GatewayTerritoryId,
+        uint LandSetId, string Keyword);
 
-    // Districts are entered from a main-city aetheryte's "Residential District Aethernet" menu.
-    // IDs match Lifestream's ResidentialAetheryteKind.
-    internal static readonly Dictionary<string, uint> GatewayAetheryteIds = new()
-    {
-        ["Mist"]              = 8,   // Limsa Lominsa
-        ["The Lavender Beds"] = 2,   // New Gridania
-        ["The Goblet"]        = 9,   // Ul'dah - Steps of Nald
-        ["Shirogane"]         = 111, // Kugane
-        ["Empyreum"]          = 70,  // Foundation
-    };
+    internal static readonly District[] All =
+    [
+        new("Mist",              339, 8,   129, 0, "Mist"),      // Limsa Lominsa Lower Decks
+        new("The Lavender Beds", 340, 2,   132, 1, "Lavender"),  // New Gridania
+        new("The Goblet",        341, 9,   130, 2, "Goblet"),    // Ul'dah - Steps of Nald
+        new("Shirogane",         641, 111, 628, 3, "Shirogane"), // Kugane
+        new("Empyreum",          979, 70,  418, 4, "Empyreum"),  // Foundation
+    ];
 
-    // Territory each GatewayAetheryteIds entry stands in.
-    internal static readonly Dictionary<string, ushort> GatewayTerritoryIds = new()
-    {
-        ["Mist"]              = 129, // Limsa Lominsa Lower Decks
-        ["The Lavender Beds"] = 132, // New Gridania
-        ["The Goblet"]        = 130, // Ul'dah - Steps of Nald
-        ["Shirogane"]         = 628, // Kugane
-        ["Empyreum"]          = 418, // Foundation
-    };
+    internal static readonly string[] Names = [.. All.Select(d => d.Name)];
+
+    internal static readonly Dictionary<string, ushort> TerritoryIds        = All.ToDictionary(d => d.Name, d => d.TerritoryId);
+    internal static readonly Dictionary<string, uint>   GatewayAetheryteIds = All.ToDictionary(d => d.Name, d => d.GatewayAetheryteId);
+    internal static readonly Dictionary<string, ushort> GatewayTerritoryIds = All.ToDictionary(d => d.Name, d => d.GatewayTerritoryId);
 
     // Housing interior territory types mapped to their outdoor district territory, for zone preload.
     internal static readonly Dictionary<uint, uint> InteriorToOutdoor = new()
@@ -65,40 +58,19 @@ internal static class HousingDistricts
         1374, 1375, 1376,          // Minimalist Dark (7.5)
     ];
 
-    internal static string? FromTerritoryId(ushort id) => id switch
-    {
-        339 => "Mist",
-        340 => "The Lavender Beds",
-        341 => "The Goblet",
-        641 => "Shirogane",
-        979 => "Empyreum",
-        _   => null,
-    };
+    internal static string? FromTerritoryId(ushort id) => All.FirstOrDefault(d => d.TerritoryId == id)?.Name;
 
     // Fuzzy match from in-game location strings (e.g. "The Lavender Beds (Ward 3)"); also normalizes
     // legacy records missing the "The" prefix.
-    internal static string Normalize(string raw) => raw switch
-    {
-        var s when s.Contains("Mist",      StringComparison.OrdinalIgnoreCase) => "Mist",
-        var s when s.Contains("Lavender",  StringComparison.OrdinalIgnoreCase) => "The Lavender Beds",
-        var s when s.Contains("Goblet",    StringComparison.OrdinalIgnoreCase) => "The Goblet",
-        var s when s.Contains("Shirogane", StringComparison.OrdinalIgnoreCase) => "Shirogane",
-        var s when s.Contains("Empyreum",  StringComparison.OrdinalIgnoreCase) => "Empyreum",
-        _                                                                       => raw,
-    };
+    internal static string Normalize(string raw) =>
+        All.FirstOrDefault(d => raw.Contains(d.Keyword, StringComparison.OrdinalIgnoreCase))?.Name ?? raw;
 
     // Per-plot size (S/M/L) by district + 0-based plot index, from the HousingLandSet sheet since
     // the ward-info wire data lacks it.
-    private static uint ToLandSetId(short territoryTypeId) => (ushort)territoryTypeId switch
-    {
-        641 => 3, // Shirogane
-        979 => 4, // Empyreum
-        _   => (uint)(territoryTypeId - 339), // Mist=0, Lavender Beds=1, Goblet=2
-    };
-
     internal static byte? PlotSize(IDataManager dataManager, short territoryTypeId, int plotIndex)
     {
-        var row = dataManager.GetExcelSheet<HousingLandSet>().GetRowOrDefault(ToLandSetId(territoryTypeId));
+        if (All.FirstOrDefault(d => d.TerritoryId == territoryTypeId) is not { } district) return null;
+        var row = dataManager.GetExcelSheet<HousingLandSet>().GetRowOrDefault(district.LandSetId);
         if (row is null || plotIndex < 0 || plotIndex >= row.Value.LandSet.Count) return null;
         return row.Value.LandSet[plotIndex].PlotSize;
     }

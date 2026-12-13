@@ -59,8 +59,8 @@ public sealed unsafe class ActionFadeHandler : IDisposable
     public void SetEnabled(bool enabled)
     {
         if (hook == null) return;
-        if (enabled) { hook.Enable(); return; }
-        hook.Disable();
+        hook.SetEnabled(enabled);
+        if (enabled) return;
         if (wasActive) ResetAll();
         wasActive = false;
     }

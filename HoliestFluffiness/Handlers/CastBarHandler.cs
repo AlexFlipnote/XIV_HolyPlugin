@@ -28,9 +28,9 @@ public sealed unsafe class CastBarHandler : IDisposable
     private readonly IClientState    clientState;
     private readonly IPluginLog      log;
 
-    private bool         _isTeleportCast;
-    private TeleportInfo _teleportInfo;
-    private bool         _hasTeleportInfo;
+    private bool         isTeleportCast;
+    private TeleportInfo teleportInfo;
+    private bool         hasTeleportInfo;
 
     public CastBarHandler(Configuration config, IGameInteropProvider gameInterop,
         IAddonLifecycle addonLifecycle, IDataManager dataManager, IClientState clientState, IPluginLog log)
@@ -58,20 +58,20 @@ public sealed unsafe class CastBarHandler : IDisposable
         // Never let our bookkeeping throw out of a detour; the game is on the other side.
         try
         {
-            _hasTeleportInfo = false;
+            hasTeleportInfo = false;
             foreach (var info in self->TeleportList)
             {
                 if (info.AetheryteId == aetheryteId && info.SubIndex == subIndex)
                 {
-                    _teleportInfo    = info;
-                    _hasTeleportInfo = true;
+                    teleportInfo    = info;
+                    hasTeleportInfo = true;
                     break;
                 }
             }
         }
         catch (Exception ex)
         {
-            _hasTeleportInfo = false;
+            hasTeleportInfo = false;
             log.Debug(ex, "CastBar: teleport detour failed.");
         }
         return teleportHook!.Original(self, aetheryteId, subIndex);
@@ -80,19 +80,19 @@ public sealed unsafe class CastBarHandler : IDisposable
     private void OpenCastBarDetour(ActionManager* self, BattleChara* character, ActionType actionType,
         uint actionId, uint spellId, uint extraParam, float castTimeElapsed, float castTimeTotal)
     {
-        _isTeleportCast = actionType == ActionType.Action && actionId == 5;
+        isTeleportCast = actionType == ActionType.Action && actionId == 5;
         castBarOpenHook!.Original(self, character, actionType, actionId, spellId, extraParam, castTimeElapsed, castTimeTotal);
     }
 
     private void OnCastBarPreRefresh(AddonEvent type, AddonArgs args)
     {
-        if (!config.CastBarAetheryteEnabled || !_isTeleportCast || !_hasTeleportInfo)
+        if (!config.CastBarAetheryteEnabled || !isTeleportCast || !hasTeleportInfo)
         {
             ClearState();
             return;
         }
 
-        var name = ResolveAetheryteName(_teleportInfo);
+        var name = ResolveAetheryteName(teleportInfo);
         if (!string.IsNullOrEmpty(name))
         {
             var castBarText = AtkStage.Instance()->GetStringArrayData(StringArrayType.CastBar);
@@ -114,8 +114,8 @@ public sealed unsafe class CastBarHandler : IDisposable
 
     private void ClearState()
     {
-        _isTeleportCast  = false;
-        _hasTeleportInfo = false;
+        isTeleportCast  = false;
+        hasTeleportInfo = false;
     }
 
     private string? ResolveAetheryteName(TeleportInfo info)

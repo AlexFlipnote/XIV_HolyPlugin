@@ -7,7 +7,7 @@ using System.Runtime.Loader;
 using Dalamud.Plugin;
 using TerraFX.Interop.DirectX;
 
-namespace HoliestFluffiness.Handlers;
+namespace HoliestFluffiness;
 
 internal sealed class ModuleRow
 {

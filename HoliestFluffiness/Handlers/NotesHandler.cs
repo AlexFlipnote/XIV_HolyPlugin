@@ -7,7 +7,7 @@ using Dalamud.Plugin.Services;
 
 namespace HoliestFluffiness.Handlers;
 
-public class NotesHandler : IDisposable
+public sealed class NotesHandler : IDisposable
 {
     private readonly CharacterDb characterDb;
     private readonly IClientState clientState;

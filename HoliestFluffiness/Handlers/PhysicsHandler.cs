@@ -35,18 +35,11 @@ public sealed unsafe class PhysicsHandler : IDisposable
             EnableInternal();
     }
 
-    public void Enable()
+    // Called from the settings toggle, which stores and saves the config value itself
+    public void SetEnabled(bool enabled)
     {
-        config.PhysicsEnabled = true;
-        config.Save();
-        EnableInternal();
-    }
-
-    public void Disable()
-    {
-        config.PhysicsEnabled = false;
-        config.Save();
-        DisableInternal();
+        if (enabled) EnableInternal();
+        else DisableInternal();
     }
 
     private void EnableInternal()

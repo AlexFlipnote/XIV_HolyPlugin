@@ -187,8 +187,9 @@ public sealed class Plugin : IDalamudPlugin
     private string? lastKnownName;
     private string? lastKnownWorld;
 
+    // The "Shirogane, Ward 7" zone announcement after logging in
     private static readonly System.Text.RegularExpressions.Regex LoginZoneRx =
-        new(@"^(Mist|The Lavender Beds|The Goblet|Shirogane|Empyreum), Ward (\d+)$",
+        new($@"^({string.Join("|", HousingDistricts.Names.Select(System.Text.RegularExpressions.Regex.Escape))}), Ward (\d+)$",
             System.Text.RegularExpressions.RegexOptions.Compiled);
 
     public Plugin()
@@ -198,6 +199,7 @@ public sealed class Plugin : IDalamudPlugin
         Theme.Config = configuration;
         Theme.Sync();
         SoundEngine.Initialize(Log, PluginInterface.AssemblyLocation.DirectoryName!);
+        LifestreamIpc.Initialize(PluginInterface);
 
         using var proc = Process.GetCurrentProcess();
         windowHandle  = proc.MainWindowHandle;
@@ -552,7 +554,7 @@ public sealed class Plugin : IDalamudPlugin
             return;
         }
 
-        if (!LifestreamIpc.IsLoaded(PluginInterface))
+        if (!LifestreamIpc.IsLoaded())
         {
             ChatGui.PrintError("[HF] /ht needs Lifestream installed and loaded.");
             return;
@@ -759,9 +761,7 @@ public sealed class Plugin : IDalamudPlugin
                         ? $"Switching to {name} ({world})"
                         : $"Switching to {name} ({world})\nDestination: {destLabel}"
                 );
-                // Return type is ErrorCode enum, use object to avoid InvalidCastException
-                PluginInterface.GetIpcSubscriber<string, string, object>(LifestreamIpc.ChangeCharacter)
-                               .InvokeFunc(name, world);
+                LifestreamIpc.ChangeCharacter(name, world);
                 loginInfoWindow.SetChangingState(name, world);
             });
         }
@@ -791,7 +791,7 @@ public sealed class Plugin : IDalamudPlugin
         if (now - houseBusyCheckedMs < 500) return houseBusyReason;
         houseBusyCheckedMs = now;
         houseBusyReason =
-            !LifestreamIpc.IsLoaded(PluginInterface) ? "Needs Lifestream installed and loaded." :
+            !LifestreamIpc.IsLoaded() ? "Needs Lifestream installed and loaded." :
             switchingCharacter                                  ? "Switching characters, hold on." :
             IsLifestreamBusy()                                  ? "Lifestream is busy, wait for it to finish." :
             ClientState.IsLoggedIn && Conditions.IsBetweenAreas(Condition) ? "Wait for the loading screen to finish." :
@@ -799,11 +799,7 @@ public sealed class Plugin : IDalamudPlugin
         return houseBusyReason;
     }
 
-    private bool IsLifestreamBusy()
-    {
-        try { return PluginInterface.GetIpcSubscriber<bool>(LifestreamIpc.IsBusy).InvokeFunc(); }
-        catch { return false; }
-    }
+    private static bool IsLifestreamBusy() => LifestreamIpc.IsBusy();
 
     private void OnCharaSelectForPicker(AddonEvent type, AddonArgs args)
     {

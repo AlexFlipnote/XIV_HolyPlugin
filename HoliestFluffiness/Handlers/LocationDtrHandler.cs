@@ -18,7 +18,7 @@ public sealed class LocationDtrHandler : IDisposable
     private readonly IFramework    framework;
     private readonly IClientState  clientState;
     private readonly IDataManager  data;
-    private readonly IDtrBarEntry  entry;
+    private readonly DtrEntry      entry;
 
     // Everything the text depends on; nothing is looked up or rebuilt until one of these changes
     private (uint Territory, uint Area, uint SubArea, uint Instance, sbyte Ward, sbyte Plot, short Room, byte Division, string Format, string Tooltip) lastKey;
@@ -33,9 +33,7 @@ public sealed class LocationDtrHandler : IDisposable
         this.clientState = clientState;
         this.data        = data;
 
-        entry       = dtrBar.Get("[HF] Location");
-        entry.Shown = false;
-        entry.OnClick = OnClick;
+        entry = new DtrEntry(dtrBar, "[HF] Location") { OnClick = OnClick };
 
         framework.Update += OnUpdate;
     }
@@ -45,7 +43,7 @@ public sealed class LocationDtrHandler : IDisposable
         var shown = config.LocationDtrEnabled && clientState.IsLoggedIn;
         if (!shown)
         {
-            if (entry.Shown) entry.Shown = false;
+            entry.Shown = false;
             dirty = true;
             return;
         }
@@ -78,15 +76,14 @@ public sealed class LocationDtrHandler : IDisposable
         var text = Format(config.LocationDtrFormat, Current, Configuration.DefaultLocationDtrFormat);
         if (text.Length == 0)
         {
-            if (entry.Shown) entry.Shown = false;
+            entry.Shown = false;
             return;
         }
 
         var tooltip = Format(config.LocationDtrTooltipFormat, Current, Configuration.DefaultLocationDtrTooltipFormat);
-        entry.Text    = text;
-        if (tooltip.Length > 0) entry.Tooltip = tooltip;
-        else entry.Tooltip = null;
-        if (!entry.Shown) entry.Shown = true;
+        entry.SetText(text);
+        entry.SetTooltip(tooltip);
+        entry.Shown = true;
     }
 
     private unsafe LocationInfo Resolve(uint territoryId, uint areaId, uint subAreaId, uint instance,
@@ -213,8 +210,7 @@ public sealed class LocationDtrHandler : IDisposable
     public void Dispose()
     {
         framework.Update -= OnUpdate;
-        entry.OnClick = null;
-        entry.Remove();
+        entry.Dispose();
     }
 }
 

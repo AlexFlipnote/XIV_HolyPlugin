@@ -13,9 +13,9 @@ using FFXIVClientStructs.FFXIV.Client.UI.Info;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using HoliestFluffiness.Windows;
 
-namespace HoliestFluffiness;
+namespace HoliestFluffiness.Handlers;
 
-public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFramework framework, IObjectTable objectTable, ICondition condition, LoginInfoWindow loginInfoWindow, CharacterDb characterDb, IPluginLog log)
+public sealed class LoginInfoHandler(Configuration config, IChatGui chatGui, IFramework framework, IObjectTable objectTable, ICondition condition, LoginInfoWindow loginInfoWindow, CharacterDb characterDb, IPluginLog log)
 {
     public static readonly Dictionary<uint, string> TrackedItems = new()
     {
@@ -56,14 +56,14 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
     // Retries every second for up to 10s waiting for data to load
     public async Task RunAsync(CancellationToken token, bool instant = false)
     {
-        bool characterWanted    = configuration.ShowCharacterInfo;
-        bool fcWanted           = configuration.InfoEnabled;
-        bool plateWanted        = configuration.AdventurePlateEnabled;
-        bool privateHouseWanted = configuration.ShowPrivateHouseLocation;
-        bool fcHouseWanted      = configuration.ShowFcHouseLocation;
-        bool dbEnabled          = configuration.CharactersDbEnabled;
+        bool characterWanted    = config.ShowCharacterInfo;
+        bool fcWanted           = config.InfoEnabled;
+        bool plateWanted        = config.AdventurePlateEnabled;
+        bool privateHouseWanted = config.ShowPrivateHouseLocation;
+        bool fcHouseWanted      = config.ShowFcHouseLocation;
+        bool dbEnabled          = config.CharactersDbEnabled;
 
-        if (!characterWanted && !fcWanted && !plateWanted && !privateHouseWanted && !fcHouseWanted && !dbEnabled && !configuration.AccessoryEnabled) return;
+        if (!characterWanted && !fcWanted && !plateWanted && !privateHouseWanted && !fcHouseWanted && !dbEnabled && !config.AccessoryEnabled) return;
 
         if (await IsOnDifferentWorldAsync())
         {
@@ -200,7 +200,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
 
         // Only safe to force the FC window open/closed now that login has settled. Always forced:
         // there is no passive "never requested" signal to wait on.
-        if (dbEnabled && configuration.FcPointsTrackingEnabled && fc != null && charInfo != null)
+        if (dbEnabled && config.FcPointsTrackingEnabled && fc != null && charInfo != null)
         {
             var dbKey = charInfo.DbKey;
             _ = Task.Run(async () =>
@@ -259,7 +259,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
 
     public async Task QuickSaveAsync()
     {
-        if (!configuration.CharactersDbEnabled) return;
+        if (!config.CharactersDbEnabled) return;
         if (await IsOnDifferentWorldAsync()) return;
 
         var charInfo = await CollectCharacterAsync(CancellationToken.None);
@@ -277,7 +277,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
 
     public async Task RunPeriodicUpdatesAsync(CancellationToken token)
     {
-        if (!configuration.CharactersDbEnabled) return;
+        if (!config.CharactersDbEnabled) return;
 
         var charInfo = await CollectCharacterAsync(token);
         if (charInfo == null) return;
@@ -287,7 +287,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
             await Task.Delay(TimeSpan.FromMinutes(2), token);
             token.ThrowIfCancellationRequested();
 
-            if (!configuration.CharactersDbEnabled) continue;
+            if (!config.CharactersDbEnabled) continue;
 
             try
             {
@@ -407,10 +407,10 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
 
     private async Task ShowData(string? character, string? fc, SeString? plate, string? privateHouse, string? fcHouse)
     {
-        switch (configuration.LoginInfoDisplay)
+        switch (config.LoginInfoDisplay)
         {
             case LoginInfoDisplay.Popup:
-                var order = configuration.LoginInfoOrder;
+                var order = config.LoginInfoOrder;
                 await framework.RunOnFrameworkThread(() =>
                     loginInfoWindow.SetData(character, fc, plate?.ToString(), privateHouse, fcHouse, order));
                 break;
@@ -452,7 +452,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
             return prefix;
         }
 
-        foreach (var slot in configuration.LoginInfoOrder)
+        foreach (var slot in config.LoginInfoOrder)
         {
             switch (slot)
             {
@@ -567,7 +567,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
 
     private async Task<SeString?> CollectPlateAsync(CancellationToken token, bool retry = false)
     {
-        if (!configuration.AdventurePlateEnabled && !configuration.CharactersDbEnabled) return null;
+        if (!config.AdventurePlateEnabled && !config.CharactersDbEnabled) return null;
 
         var attempts = retry ? 10 : 1;
         for (var i = 0; i < attempts; i++)
@@ -599,13 +599,13 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
 
     private async Task<string?> CollectPrivateHouseAsync(CancellationToken token)
     {
-        if (!configuration.ShowPrivateHouseLocation && !configuration.CharactersDbEnabled) return null;
+        if (!config.ShowPrivateHouseLocation && !config.CharactersDbEnabled) return null;
         return await CollectHouseLocationAsync(token, EstateType.PersonalEstate, allowApartment: true);
     }
 
     private async Task<string?> CollectFcHouseAsync(CancellationToken token)
     {
-        if (!configuration.ShowFcHouseLocation && !configuration.CharactersDbEnabled) return null;
+        if (!config.ShowFcHouseLocation && !config.CharactersDbEnabled) return null;
         return await CollectHouseLocationAsync(token, EstateType.FreeCompanyEstate, allowApartment: false);
     }
 
@@ -664,7 +664,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
     // indistinguishable from a genuine zero; allowForceRefresh triggers that request.
     private async Task<long> CollectFcPointsAsync(CancellationToken token, bool allowForceRefresh = false)
     {
-        if (!configuration.CharactersDbEnabled || !configuration.FcPointsTrackingEnabled) return -1;
+        if (!config.CharactersDbEnabled || !config.FcPointsTrackingEnabled) return -1;
         token.ThrowIfCancellationRequested();
 
         if (!allowForceRefresh) return await ReadFcPointsRawAsync(token);
@@ -745,7 +745,7 @@ public class LoginInfoHandler(Configuration configuration, IChatGui chatGui, IFr
 
     private async Task<string?> CollectInventoryAsync(CancellationToken token)
     {
-        if (!configuration.CharactersDbEnabled) return null;
+        if (!config.CharactersDbEnabled) return null;
         token.ThrowIfCancellationRequested();
 
         // null means the inventory manager was unavailable; a non-null result always lists every

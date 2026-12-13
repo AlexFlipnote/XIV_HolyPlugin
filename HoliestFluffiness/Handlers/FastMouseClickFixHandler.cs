@@ -11,7 +11,6 @@ public sealed class FastMouseClickFixHandler : IDisposable
     private static readonly byte[] OriginalBytes = [0xEB, 0x3F];
     private static readonly byte[] PatchedBytes  = [0x90, 0x90];
 
-    private readonly Configuration config;
     private readonly IPluginLog log;
 
     private nint address;
@@ -22,8 +21,7 @@ public sealed class FastMouseClickFixHandler : IDisposable
 
     public FastMouseClickFixHandler(Configuration config, ISigScanner sigScanner, IPluginLog log)
     {
-        this.config = config;
-        this.log    = log;
+        this.log = log;
 
         try
         {
@@ -38,18 +36,11 @@ public sealed class FastMouseClickFixHandler : IDisposable
         }
     }
 
-    public void Enable()
+    // Called from the settings toggle, which stores and saves the config value itself
+    public void SetEnabled(bool enabled)
     {
-        config.FastMouseClickFixEnabled = true;
-        config.Save();
-        EnableInternal();
-    }
-
-    public void Disable()
-    {
-        config.FastMouseClickFixEnabled = false;
-        config.Save();
-        DisableInternal();
+        if (enabled) EnableInternal();
+        else DisableInternal();
     }
 
     private void EnableInternal()

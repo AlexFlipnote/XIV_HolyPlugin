@@ -225,14 +225,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         addonLifecycle.RegisterListener(AddonEvent.PostSetup, AddonNames.MansionSelectRoom, OnRoomListSetup);
     }
 
-    public bool IsLifestreamAvailable
-    {
-        get
-        {
-            try { pluginInterface.GetIpcSubscriber<bool>(LifestreamIpc.IsBusy).InvokeFunc(); return true; }
-            catch { return false; }
-        }
-    }
+    public bool IsLifestreamAvailable => LifestreamIpc.Responds();
 
     public bool CanStart(LandIdent? ward) =>
         !IsRunning && Result == null && ward != null &&
@@ -460,7 +453,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         bool accepted;
         try
         {
-            accepted = pluginInterface.GetIpcSubscriber<uint, bool>(LifestreamIpc.HousingAethernetTeleportById).InvokeFunc(aethernetTarget);
+            accepted = LifestreamIpc.HousingAethernetTeleport(aethernetTarget);
         }
         catch (Exception ex)
         {
@@ -881,7 +874,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
             1, 1, CurrentIsSubdivision, false, "");
         try
         {
-            pluginInterface.GetIpcSubscriber<LifestreamAddress, object>(LifestreamIpc.GoToHousingAddress).InvokeAction(entry);
+            LifestreamIpc.GoToHousingAddress(entry);
         }
         catch (Exception ex)
         {
@@ -1109,22 +1102,14 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     // Lifestream's own abort leaves /automove running if it was mid-approach.
     private void AbortLifestream()
     {
-        try { pluginInterface.GetIpcSubscriber<object>(LifestreamIpc.Abort).InvokeAction(); }
+        try { LifestreamIpc.Abort(); }
         catch (Exception ex) { log.Warning(ex, "ApartmentSweep: Lifestream.Abort failed."); }
         GameCommands.StopAutoMove();
     }
 
-    private bool IsLifestreamBusy()
-    {
-        try { return pluginInterface.GetIpcSubscriber<bool>(LifestreamIpc.IsBusy).InvokeFunc(); }
-        catch { return false; }
-    }
+    private static bool IsLifestreamBusy() => LifestreamIpc.IsBusy();
 
-    private uint GetActiveResidentialAetheryte()
-    {
-        try { return pluginInterface.GetIpcSubscriber<uint>(LifestreamIpc.GetActiveResidentialAetheryte).InvokeFunc(); }
-        catch { return 0; }
-    }
+    private static uint GetActiveResidentialAetheryte() => LifestreamIpc.ActiveResidentialAetheryte();
 
     // ── Addon helpers ───────────────────────────────────────────────────────
 

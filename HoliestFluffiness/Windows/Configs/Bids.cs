@@ -90,7 +90,7 @@ public partial class ConfigWindow
     {
         if (cachedBids == null) LoadBids();
 
-        bool lifestreamOn  = LifestreamIpc.IsLoaded(pluginInterface);
+        bool lifestreamOn  = LifestreamIpc.IsLoaded();
         string? currentKey = Player.CurrentKey(objectTable);
 
         int bidCount = cachedBids?.Count ?? 0;

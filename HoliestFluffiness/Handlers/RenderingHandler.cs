@@ -56,11 +56,7 @@ public sealed unsafe class RenderingHandler : IDisposable
         framework.Update += OnFrameworkUpdate;
     }
 
-    public void SetSkipFade(bool enabled)
-    {
-        if (enabled) fadeHook?.Enable();
-        else         fadeHook?.Disable();
-    }
+    public void SetSkipFade(bool enabled) => fadeHook.SetEnabled(enabled);
 
     // Not calling the original is the whole tweak: the fade never draws
     private static void FadeDetour(nint addon) { }

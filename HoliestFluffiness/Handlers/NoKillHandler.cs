@@ -50,11 +50,7 @@ public sealed class NoKillHandler : IDisposable
             "NoKill: sig scan failed.", enable: config.NoKillEnabled);
     }
 
-    public void SetEnabled(bool enabled)
-    {
-        if (enabled) hook?.Enable();
-        else         hook?.Disable();
-    }
+    public void SetEnabled(bool enabled) => hook.SetEnabled(enabled);
 
     private char Detour(long a1, long a2, long a3)
     {

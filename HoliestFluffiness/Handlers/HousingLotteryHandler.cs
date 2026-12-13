@@ -20,7 +20,7 @@ public sealed class HousingLotteryHandler : IDisposable
     private readonly IChatGui chatGui;
     private readonly IPluginLog log;
 
-    private IAddonEventHandle? _resultYesHandle;
+    private IAddonEventHandle? resultYesHandle;
 
 
     // AtkValues indices for the housing lottery entry block
@@ -30,12 +30,12 @@ public sealed class HousingLotteryHandler : IDisposable
     private const int IdxBidType  = 123;
 
     // Deduplication: only process when the key fields change
-    private string _lastLocation = string.Empty;
-    private string _lastBidNum   = string.Empty;
-    private string _lastStatus   = string.Empty;
+    private string lastLocation = string.Empty;
+    private string lastBidNum   = string.Empty;
+    private string lastStatus   = string.Empty;
 
     // Captured from SelectYesNoTextScroll (bid confirmation dialog) before chat message fires
-    private BidType _pendingBidType = BidType.Private;
+    private BidType pendingBidType = BidType.Private;
 
     private static readonly Regex LocationRx = new(@"Plot (\d+), (\d+)\w+ Ward, ([^(\r\n]+)", RegexOptions.Compiled);
     private static readonly Regex BidNumRx   = new(@"Lottery Number:\s*(\d+)", RegexOptions.Compiled);
@@ -75,8 +75,8 @@ public sealed class HousingLotteryHandler : IDisposable
         if (!isResult) return;
 
         if (addon->YesButton == null || addon->YesButton->OwnerNode == null) return;
-        if (_resultYesHandle != null) { addonEventManager.RemoveEvent(_resultYesHandle); _resultYesHandle = null; }
-        _resultYesHandle = addonEventManager.AddEvent(
+        if (resultYesHandle != null) { addonEventManager.RemoveEvent(resultYesHandle); resultYesHandle = null; }
+        resultYesHandle = addonEventManager.AddEvent(
             (nint)addon, (nint)addon->YesButton->OwnerNode,
             AddonEventType.ButtonClick, OnResultYesClicked);
         log.Debug("HousingLottery: Result dialog detected, hooked Yes button.");
@@ -84,16 +84,16 @@ public sealed class HousingLotteryHandler : IDisposable
 
     private void OnAddonFinalize(AddonEvent type, AddonArgs args)
     {
-        _lastLocation = string.Empty;
-        _lastBidNum   = string.Empty;
-        _lastStatus   = string.Empty;
+        lastLocation = string.Empty;
+        lastBidNum   = string.Empty;
+        lastStatus   = string.Empty;
     }
 
     private void OnResultYesnoFinalize(AddonEvent type, AddonArgs args)
     {
-        if (_resultYesHandle == null) return;
-        addonEventManager.RemoveEvent(_resultYesHandle);
-        _resultYesHandle = null;
+        if (resultYesHandle == null) return;
+        addonEventManager.RemoveEvent(resultYesHandle);
+        resultYesHandle = null;
     }
 
     private void OnResultYesClicked(AddonEventType type, AddonEventData data)
@@ -117,9 +117,9 @@ public sealed class HousingLotteryHandler : IDisposable
         var addon = (AtkUnitBase*)(void*)args.Addon.Address;
         if (addon == null || addon->AtkValuesCount < 1) return;
         var text = Addons.ReadAtkString(&addon->AtkValues[0]);
-        _pendingBidType = text.Contains("free company", StringComparison.OrdinalIgnoreCase)
+        pendingBidType = text.Contains("free company", StringComparison.OrdinalIgnoreCase)
             ? BidType.FC : BidType.Private;
-        log.Debug("HousingLottery: Bid confirmation: type={T}", _pendingBidType);
+        log.Debug("HousingLottery: Bid confirmation: type={T}", pendingBidType);
     }
 
     private void OnAddon(AddonEvent type, AddonArgs args)
@@ -137,10 +137,10 @@ public sealed class HousingLotteryHandler : IDisposable
 
             if (string.IsNullOrEmpty(location) || string.IsNullOrEmpty(bidNum)) return;
 
-            if (location == _lastLocation && bidNum == _lastBidNum && status == _lastStatus) return;
-            _lastLocation = location;
-            _lastBidNum   = bidNum;
-            _lastStatus   = status;
+            if (location == lastLocation && bidNum == lastBidNum && status == lastStatus) return;
+            lastLocation = location;
+            lastBidNum   = bidNum;
+            lastStatus   = status;
 
             log.Debug("HousingLottery: status={S} location={L} bidNum={N} type={T}", status, location, bidNum, bidType);
             ProcessEntry(status, location, bidNum, bidType);
@@ -179,12 +179,17 @@ public sealed class HousingLotteryHandler : IDisposable
             return;
         }
 
-        bool exists = characterDb.GetBidsByCharacter(charKey)
-            .Exists(b => IsSameBid(b, district, ward, plot, bidNum));
-        if (exists) return;
-
         var bType = bidTypeStr.Contains("Free Company", StringComparison.OrdinalIgnoreCase)
             ? BidType.FC : BidType.Private;
+        if (TrackBid(charKey, district, ward, plot, bidNum, bType))
+            log.Debug("HousingLottery: Added bid for {Key}: {D} W{W} P{P} #{N}", charKey, district, ward, plot, bidNum);
+    }
+
+    // Stores the bid unless this character already has it; true when it was new
+    private bool TrackBid(string charKey, string district, int ward, int plot, int bidNum, BidType type)
+    {
+        if (characterDb.GetBidsByCharacter(charKey).Exists(b => IsSameBid(b, district, ward, plot, bidNum)))
+            return false;
 
         characterDb.AddBid(new HousingBidRecord
         {
@@ -193,11 +198,11 @@ public sealed class HousingLotteryHandler : IDisposable
             Ward         = ward,
             Plot         = plot,
             BidNumber    = bidNum,
-            BidType      = bType,
+            BidType      = type,
             BidDate      = DateTime.UtcNow,
         });
         Notify($"Lottery bid tracked: {district} W{ward} P{plot} #{bidNum}.");
-        log.Debug("HousingLottery: Added bid for {Key}: {D} W{W} P{P} #{N}", charKey, district, ward, plot, bidNum);
+        return true;
     }
 
     // The local character's key, or false while the home world can't be resolved yet: bids are
@@ -229,23 +234,8 @@ public sealed class HousingLotteryHandler : IDisposable
             var district = HousingDistricts.Normalize(sub.Groups[3].Value.Trim());
             int bidNum   = int.Parse(sub.Groups[4].Value);
 
-            bool exists = characterDb.GetBidsByCharacter(charKey)
-                .Exists(b => IsSameBid(b, district, ward, plot, bidNum));
-            if (!exists)
-            {
-                characterDb.AddBid(new HousingBidRecord
-                {
-                    CharacterKey = charKey,
-                    District     = district,
-                    Ward         = ward,
-                    Plot         = plot,
-                    BidNumber    = bidNum,
-                    BidType      = _pendingBidType,
-                    BidDate      = DateTime.UtcNow,
-                });
-                Notify($"Lottery bid tracked: {district} W{ward} P{plot} #{bidNum}.");
+            if (TrackBid(charKey, district, ward, plot, bidNum, pendingBidType))
                 log.Debug("HousingLottery: Captured from submission message: {D} W{W} P{P} #{N}", district, ward, plot, bidNum);
-            }
             return;
         }
 
@@ -268,7 +258,7 @@ public sealed class HousingLotteryHandler : IDisposable
     public void Dispose()
     {
         addonLifecycle.UnregisterListener(OnAddon, OnAddonFinalize, OnBidConfirmSetup, OnResultYesnoSetup, OnResultYesnoFinalize);
-        if (_resultYesHandle != null) { addonEventManager.RemoveEvent(_resultYesHandle); _resultYesHandle = null; }
+        if (resultYesHandle != null) { addonEventManager.RemoveEvent(resultYesHandle); resultYesHandle = null; }
         chatGui.ChatMessage -= OnChatMessage;
     }
 }

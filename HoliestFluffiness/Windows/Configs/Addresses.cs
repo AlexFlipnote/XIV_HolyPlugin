@@ -260,7 +260,7 @@ public partial class ConfigWindow
     {
         if (cachedAddresses == null) LoadAddresses();
 
-        bool lifestreamOn = LifestreamIpc.IsLoaded(pluginInterface);
+        bool lifestreamOn = LifestreamIpc.IsLoaded();
 
         int count = cachedAddresses?.Count ?? 0;
         BeginSection(

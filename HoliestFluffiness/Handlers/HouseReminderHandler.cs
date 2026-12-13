@@ -15,11 +15,11 @@ public sealed class HouseReminderHandler : IDisposable
 {
     public const int DemolitionDays = 45;
 
-    private const long PollIntervalMs  = 1000;
+    private readonly Throttle poll = new(1000);
     private const long AutoShowDelayMs = 5000;
     private const long ListRefreshMs   = 30_000;
 
-    private readonly Configuration configuration;
+    private readonly Configuration config;
     private readonly CharacterDb characterDb;
     private readonly IFramework framework;
     private readonly IClientState clientState;
@@ -27,7 +27,6 @@ public sealed class HouseReminderHandler : IDisposable
     private readonly ICondition condition;
     private readonly IPluginLog log;
 
-    private long lastPollMs;
     private bool wasInsideOwnHouse;
     private bool loggedUnmatchedHouse;
 
@@ -43,10 +42,10 @@ public sealed class HouseReminderHandler : IDisposable
 
     public bool IsOpen { get; private set; }
 
-    public HouseReminderHandler(Configuration configuration, CharacterDb characterDb, IFramework framework,
+    public HouseReminderHandler(Configuration config, CharacterDb characterDb, IFramework framework,
         IClientState clientState, IObjectTable objectTable, ICondition condition, IPluginLog log)
     {
-        this.configuration = configuration;
+        this.config = config;
         this.characterDb   = characterDb;
         this.framework     = framework;
         this.clientState   = clientState;
@@ -70,7 +69,7 @@ public sealed class HouseReminderHandler : IDisposable
     {
         var all     = characterDb.GetAllCached();
         var version = characterDb.HouseVisitsVersion;
-        var days    = configuration.HouseReminderDays;
+        var days    = config.HouseReminderDays;
         var now     = Environment.TickCount64;
         if (ReferenceEquals(all, riskSource) && version == riskVisitsVersion && days == riskDays &&
             now - riskBuiltMs < ListRefreshMs)
@@ -105,11 +104,10 @@ public sealed class HouseReminderHandler : IDisposable
 
     private void OnFrameworkUpdate(IFramework fw)
     {
+        if (!poll.Due()) return;
         var now = Environment.TickCount64;
-        if (now - lastPollMs < PollIntervalMs) return;
-        lastPollMs = now;
 
-        if (!configuration.CharactersDbEnabled) return;
+        if (!config.CharactersDbEnabled) return;
         if (!Player.TryGetLocal(objectTable, out var player) || Conditions.IsBetweenAreas(condition))
         {
             wasInsideOwnHouse = false;
@@ -128,7 +126,7 @@ public sealed class HouseReminderHandler : IDisposable
         if (!autoShown && autoShowAtMs != 0 && now >= autoShowAtMs)
         {
             autoShowAtMs = 0;
-            if (configuration.HouseReminderEnabled && GetAtRisk().Count > 0)
+            if (config.HouseReminderEnabled && GetAtRisk().Count > 0)
             {
                 autoShown = true;
                 IsOpen    = true;
@@ -171,7 +169,7 @@ public sealed class HouseReminderHandler : IDisposable
         characterDb.SetHouseVisit(key, label, DateTime.UtcNow);
         log.Debug("House reminder: {Key} entered {House}, demolition timer reset.", key, label);
 
-        if (configuration.HouseReminderEnabled)
+        if (config.HouseReminderEnabled)
             Toasts.Show("House visit recorded", VisitToastMessage(label, previous?.LastVisit));
     }
 

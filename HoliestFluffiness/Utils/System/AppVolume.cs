@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using NAudio.CoreAudioApi;
 
-namespace HoliestFluffiness.Handlers;
+namespace HoliestFluffiness;
 
 // Per-app volume through Windows' audio sessions (the Volume Mixer slider). Matched by process name, and every matching
 // session on every device moves together, since browsers play from several child processes. Media worker thread only.

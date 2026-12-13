@@ -4,14 +4,11 @@ using System.Diagnostics;
 using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Game.Gui.Dtr;
 using Dalamud.Plugin.Services;
 using Dalamud.Utility;
-using Dalamud.Bindings.ImGui;
-using FFXIVClientStructs.FFXIV.Component.GUI;
 using GameFramework = FFXIVClientStructs.FFXIV.Client.System.Framework.Framework;
 
 namespace HoliestFluffiness.Handlers;
@@ -24,13 +21,9 @@ public sealed class ServerInfoHandler : IDisposable
     private readonly IObjectTable objectTable;
     private readonly IPluginLog log;
 
-    private readonly IDtrBarEntry dtrPing;
-    private readonly IDtrBarEntry dtrFps;
-    private readonly IDtrBarEntry dtrNearby;
-
-    // Native string for re-shown tooltips; the game may read it after ShowTooltip returns
-    private const int TooltipBufferSize = 256;
-    private readonly nint tooltipBuffer = Marshal.AllocHGlobal(TooltipBufferSize);
+    private readonly DtrEntry dtrPing;
+    private readonly DtrEntry dtrFps;
+    private readonly DtrEntry dtrNearby;
 
     private NearbyHandler? nearbyHandler;
 
@@ -56,8 +49,7 @@ public sealed class ServerInfoHandler : IDisposable
     // FPS history for the FPS chart, sampled on a fixed interval on Framework.Update.
     private readonly Queue<float> fpsHistory = new();
     private const int  FpsHistorySize      = 60;
-    private const long FpsSampleIntervalMs = 1000;
-    private long lastFpsSampleTick;
+    private readonly Throttle fpsSample = new(1000);
     public float[] FpsChartData { get; private set; } = [];
 
     private int lastFps;
@@ -91,14 +83,9 @@ public sealed class ServerInfoHandler : IDisposable
         this.objectTable = objectTable;
         this.log         = log;
 
-        dtrPing   = dtrBar.Get("[HF] Ping");
-        dtrPing.Shown = false;
-
-        dtrFps   = dtrBar.Get("[HF] FPS");
-        dtrFps.Shown = false;
-
-        dtrNearby = dtrBar.Get("[HF] Nearby");
-        dtrNearby.Shown = false;
+        dtrPing   = new DtrEntry(dtrBar, "[HF] Ping");
+        dtrFps    = new DtrEntry(dtrBar, "[HF] FPS");
+        dtrNearby = new DtrEntry(dtrBar, "[HF] Nearby");
 
         framework.Update += OnUpdate;
         Task.Run(() => PingLoop(cts.Token));
@@ -117,7 +104,7 @@ public sealed class ServerInfoHandler : IDisposable
 
     // The ping loop sleeps on this while nothing shows a ping, instead of waking every second
     private readonly SemaphoreSlim pingSignal = new(0, 1);
-    private long nextDcCheckMs;
+    private readonly Throttle dcCheck = new(1000);
 
     private unsafe void OnUpdate(IFramework fw)
     {
@@ -126,19 +113,15 @@ public sealed class ServerInfoHandler : IDisposable
         pingWanted = wanted;
         if (!clientState.IsLoggedIn)
         {
-            if (dtrPing.Shown)   dtrPing.Shown   = false;
-            if (dtrFps.Shown)    dtrFps.Shown    = false;
-            if (dtrNearby.Shown) dtrNearby.Shown = false;
+            dtrPing.Shown   = false;
+            dtrFps.Shown    = false;
+            dtrNearby.Shown = false;
             return;
         }
 
         // Only the ping fallback needs the data centre, and it only changes with the world
-        var nowMs = Environment.TickCount64;
-        if (pingWanted && nowMs >= nextDcCheckMs)
-        {
-            nextDcCheckMs = nowMs + 1000;
+        if (pingWanted && dcCheck.Due())
             UpdateDcAddress();
-        }
         UpdateFps();
         UpdatePingEntry();
         UpdateNearbyEntry();
@@ -147,14 +130,14 @@ public sealed class ServerInfoHandler : IDisposable
     private void UpdateNearbyEntry()
     {
         var shown = config.NearbyDtrEnabled && !clientState.IsPvP;
-        if (dtrNearby.Shown != shown) dtrNearby.Shown = shown;
+        dtrNearby.Shown = shown;
         if (!shown) return;
 
         var count = nearbyHandler?.NearbyCount ?? 0;
         if (count == lastNearbyCount) return;
         lastNearbyCount = count;
-        dtrNearby.Text    = $"\U0000e033 {count}";
-        SetTooltip(dtrNearby, $"{count} nearby");
+        dtrNearby.SetText($"\U0000e033 {count}");
+        dtrNearby.SetTooltip($"{count} nearby");
     }
 
     private void UpdateDcAddress()
@@ -184,17 +167,15 @@ public sealed class ServerInfoHandler : IDisposable
     private unsafe void UpdateFps()
     {
         var shown = config.ServerInfoFpsEnabled;
-        if (dtrFps.Shown != shown) dtrFps.Shown = shown;
+        dtrFps.Shown = shown;
         if (!shown) return;
 
         var gameFw  = GameFramework.Instance();
         if (gameFw == null) return;
         var gameFps = (int)(gameFw->FrameRate + 0.5f);
 
-        var now = Environment.TickCount64;
-        if (now - lastFpsSampleTick >= FpsSampleIntervalMs)
+        if (fpsSample.Due())
         {
-            lastFpsSampleTick = now;
             fpsHistory.Enqueue(gameFps);
             if (fpsHistory.Count > FpsHistorySize) fpsHistory.Dequeue();
             FpsChartData = [.. fpsHistory];
@@ -213,11 +194,12 @@ public sealed class ServerInfoHandler : IDisposable
         lastFpsGreen = green;
 
         var text = $"{fps} fps";
-        dtrFps.Text = green
-            ? new Lumina.Text.SeStringBuilder().PushColorRgba(Theme.GameGreen).Append(text).PopColor()
-                .ToReadOnlySeString().ToDalamudString()
-            : text;
-        SetTooltip(dtrFps, green ? $"{text} (limited to {fpsLimiter!.ActiveTarget})" : text);
+        if (green)
+            dtrFps.SetText(new Lumina.Text.SeStringBuilder().PushColorRgba(Theme.GameGreen).Append(text).PopColor()
+                .ToReadOnlySeString().ToDalamudString());
+        else
+            dtrFps.SetText(text);
+        dtrFps.SetTooltip(green ? $"{text} (limited to {fpsLimiter!.ActiveTarget})" : text);
     }
 
     private int SampleLiveFps(int fallback)
@@ -245,14 +227,15 @@ public sealed class ServerInfoHandler : IDisposable
     private void UpdatePingEntry()
     {
         var shown = config.ServerInfoPingEnabled;
-        if (dtrPing.Shown != shown) dtrPing.Shown = shown;
+        dtrPing.Shown = shown;
         if (!shown) return;
 
         if (!pingDirty)
         {
             if (lastRtt == 0 && !pingPlaceholderSet)
             {
-                dtrPing.Text = "0ms"; SetTooltip(dtrPing, "0ms");
+                dtrPing.SetText("0ms");
+                dtrPing.SetTooltip("0ms");
                 pingPlaceholderSet = true;
             }
             return;
@@ -270,41 +253,8 @@ public sealed class ServerInfoHandler : IDisposable
         if (recentTimeouts > 0)
             pingText += $" / {recentTimeouts}TO";
 
-        dtrPing.Text    = pingText;
-        SetTooltip(dtrPing, pingText);
-    }
-
-    // Dalamud only pushes a DTR tooltip to the game on mouse over, so one that changes while hovered goes stale.
-    // While hovered, re-show it ourselves on the entry's text node so it follows the text.
-    private unsafe void SetTooltip(IDtrBarEntry entry, string text)
-    {
-        if (entry.Tooltip?.TextValue == text) return;
-        entry.Tooltip = text;
-
-        var (min, max) = entry.ScreenBounds;
-        var mouse = ImGui.GetIO().MousePos;
-        if (mouse.X < min.X || mouse.X > max.X || mouse.Y < min.Y || mouse.Y > max.Y) return;
-
-        var addon = Addons.GetAddon(AddonNames.Dtr);
-        if (addon == null || !addon->IsVisible) return;
-
-        // The entry's text node is the one sitting at the left edge of its bounds
-        AtkResNode* target = null;
-        for (var i = 0; i < addon->UldManager.NodeListCount; i++)
-        {
-            var node = addon->UldManager.NodeList[i];
-            if (node == null || node->Type != NodeType.Text || !node->IsVisible()) continue;
-            if (Math.Abs(node->ScreenX - min.X) > 1f || node->ScreenY < min.Y - 1f || node->ScreenY > max.Y) continue;
-            target = node;
-            break;
-        }
-        if (target == null) return;
-
-        var bytes = System.Text.Encoding.UTF8.GetBytes(text);
-        var len   = Math.Min(bytes.Length, TooltipBufferSize - 1);
-        Marshal.Copy(bytes, 0, tooltipBuffer, len);
-        Marshal.WriteByte(tooltipBuffer + len, 0);
-        AtkStage.Instance()->TooltipManager.ShowTooltip(addon->Id, target, (byte*)tooltipBuffer);
+        dtrPing.SetText(pingText);
+        dtrPing.SetTooltip(pingText);
     }
 
     // Called only from the background PingLoop thread
@@ -382,9 +332,8 @@ public sealed class ServerInfoHandler : IDisposable
         cts.Cancel();
         cts.Dispose();
         ping.Dispose();
-        dtrPing.Remove();
-        dtrFps.Remove();
-        dtrNearby.Remove();
-        Marshal.FreeHGlobal(tooltipBuffer);
+        dtrPing.Dispose();
+        dtrFps.Dispose();
+        dtrNearby.Dispose();
     }
 }

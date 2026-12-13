@@ -5,14 +5,14 @@ using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 
-namespace HoliestFluffiness;
+namespace HoliestFluffiness.Handlers;
 
-public class AccessoryHandler(Configuration configuration, IChatGui chatGui, IFramework framework, IObjectTable objectTable)
+public sealed class AccessoryHandler(Configuration config, IChatGui chatGui, IFramework framework, IObjectTable objectTable)
 {
     // True only when /fashion was actually sent, so callers know whether to give it time to land
     public async Task<bool> RunAsync(CancellationToken token)
     {
-        if (!configuration.AccessoryEnabled) return false;
+        if (!config.AccessoryEnabled) return false;
 
         var alreadyEquipped = await framework.RunOnFrameworkThread(IsEquipped);
 
@@ -22,22 +22,22 @@ public class AccessoryHandler(Configuration configuration, IChatGui chatGui, IFr
             return false;
         }
 
-        if (configuration.AccessoryInventory >= 1 || configuration.AccessoryInventoryMin >= 1)
+        if (config.AccessoryInventory >= 1 || config.AccessoryInventoryMin >= 1)
         {
             var whitelisted = await framework.RunOnFrameworkThread(() =>
-                objectTable.LocalPlayer is { } player && configuration.AccessoryWhitelist.Contains(Player.CharacterKey(player)));
+                objectTable.LocalPlayer is { } player && config.AccessoryWhitelist.Contains(Player.CharacterKey(player)));
 
             if (!whitelisted)
             {
                 var freeSlots = await framework.RunOnFrameworkThread(GetFreeInventorySlots);
 
-                if (configuration.AccessoryInventory >= 1 && freeSlots <= configuration.AccessoryInventory)
+                if (config.AccessoryInventory >= 1 && freeSlots <= config.AccessoryInventory)
                 {
                     await framework.RunOnFrameworkThread(() => chatGui.Print("Not enough empty space, stopping equip"));
                     return false;
                 }
 
-                if (configuration.AccessoryInventoryMin >= 1 && freeSlots >= configuration.AccessoryInventoryMin)
+                if (config.AccessoryInventoryMin >= 1 && freeSlots >= config.AccessoryInventoryMin)
                 {
                     await framework.RunOnFrameworkThread(() => chatGui.Print("Too much empty space, stopping equip"));
                     return false;
@@ -47,7 +47,7 @@ public class AccessoryHandler(Configuration configuration, IChatGui chatGui, IFr
 
         token.ThrowIfCancellationRequested();
 
-        await framework.RunOnFrameworkThread(() => GameCommands.Execute($"/fashion \"{configuration.AccessoryName}\""));
+        await framework.RunOnFrameworkThread(() => GameCommands.Execute($"/fashion \"{config.AccessoryName}\""));
         return true;
     }
 

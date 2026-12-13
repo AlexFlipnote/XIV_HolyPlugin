@@ -34,9 +34,7 @@ public sealed unsafe class PointWalker : IDisposable
         set
         {
             destination = value;
-            if (walkHook == null) return;
-            if (value != null && IsAvailable) walkHook.Enable();
-            else walkHook.Disable();
+            walkHook.SetEnabled(value != null && IsAvailable);
         }
     }
 

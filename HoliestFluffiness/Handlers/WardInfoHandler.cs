@@ -24,8 +24,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
     private const int ConsecutiveMissLimit = 2;
 
     // Fixed walk order, so it doesn't depend on dictionary enumeration order
-    private static readonly string[] AutoSweepDistricts =
-        ["Mist", "The Lavender Beds", "The Goblet", "Shirogane", "Empyreum"];
+    private static readonly string[] AutoSweepDistricts = HousingDistricts.Names;
 
     private const string ResidentialDistrictEntryText = "Residential District Aethernet";
     private const string GoToSpecifiedWardEntryText    = "Go to specified ward. (Review Tabs)";

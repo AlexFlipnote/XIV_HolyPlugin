@@ -25,6 +25,14 @@ internal static class Hooks
         [CallerFilePath] string callerFile = "") where T : Delegate =>
         Create(() => gameInterop.HookFromSignature(signature, detour), log, failureMessage, enable, callerFile);
 
+    // Enables or disables a hook that may have failed to create; a no-op when already in that state
+    internal static void SetEnabled<T>(this Hook<T>? hook, bool enabled) where T : Delegate
+    {
+        if (hook == null || hook.IsEnabled == enabled) return;
+        if (enabled) hook.Enable();
+        else hook.Disable();
+    }
+
     private static Hook<T>? Create<T>(Func<Hook<T>> make, IPluginLog log, string failureMessage, bool enable,
         string callerFile) where T : Delegate
     {

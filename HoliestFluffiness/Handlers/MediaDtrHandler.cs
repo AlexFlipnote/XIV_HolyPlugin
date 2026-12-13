@@ -1,5 +1,4 @@
 using System;
-using Dalamud.Game.Gui.Dtr;
 using Dalamud.Plugin.Services;
 
 namespace HoliestFluffiness.Handlers;
@@ -13,14 +12,11 @@ public sealed class MediaDtrHandler : IDisposable
     private readonly MediaHandler  media;
     private readonly IFramework    framework;
     private readonly IClientState  clientState;
-    private readonly IDtrBarEntry  entry;
+    private readonly DtrEntry      entry;
 
-    private string lastText    = "";
-    private string lastTooltip = "";
-    private long   nextRefreshMs;
 
     // Song info only changes about once a second, so formatting every frame just makes garbage
-    private const int RefreshMs = 250;
+    private readonly Throttle refresh = new(250);
 
     public MediaDtrHandler(Configuration config, MediaHandler media, IDtrBar dtrBar, IFramework framework, IClientState clientState)
     {
@@ -29,8 +25,7 @@ public sealed class MediaDtrHandler : IDisposable
         this.framework   = framework;
         this.clientState = clientState;
 
-        entry       = dtrBar.Get("[HF] Media");
-        entry.Shown = false;
+        entry = new DtrEntry(dtrBar, "[HF] Media");
 
         framework.Update += OnUpdate;
     }
@@ -42,30 +37,20 @@ public sealed class MediaDtrHandler : IDisposable
         // Reading Current keeps the media worker polling, so only read it when the entry could show
         var song  = config.MediaEnabled && config.MediaDtrEnabled && clientState.IsLoggedIn ? media.Current : null;
         var shown = song is { Title.Length: > 0 };
-        if (entry.Shown != shown) entry.Shown = shown;
+        entry.Shown = shown;
         if (!shown || song == null) return;
 
-        var now = Environment.TickCount64;
-        if (now < nextRefreshMs) return;
-        nextRefreshMs = now + RefreshMs;
+        if (!refresh.Due()) return;
 
         // Note and double bar are both in the game font, so they render like the rest of the bar
         var display = Format(config.MediaDtrFormat, song);
         if (display.Length > MaxLength) display = display[..(MaxLength - 3)].TrimEnd() + "...";
         var text = $"{(song.IsPlaying ? "♪" : "II")} {display}";
-        if (text != lastText)
-        {
-            entry.Text = text;
-            lastText   = text;
-        }
+        entry.SetText(text);
 
         var time    = song.HasTimeline ? $"\n{song.TimeText}" : "";
         var tooltip = $"{song.Display}\n{(song.IsPlaying ? "Playing" : "Paused")} in {song.AppName}{time}";
-        if (tooltip != lastTooltip)
-        {
-            entry.Tooltip = tooltip;
-            lastTooltip   = tooltip;
-        }
+        entry.SetTooltip(tooltip);
     }
 
     // Fills the user's template; separators left dangling by an empty token (no artist, no timeline)
@@ -85,6 +70,6 @@ public sealed class MediaDtrHandler : IDisposable
     public void Dispose()
     {
         framework.Update -= OnUpdate;
-        entry.Remove();
+        entry.Dispose();
     }
 }

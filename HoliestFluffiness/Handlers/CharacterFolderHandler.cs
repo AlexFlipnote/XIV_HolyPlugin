@@ -28,7 +28,7 @@ public sealed record FolderDetails(int FileCount, long TotalSize, DateTime? Last
 // logout, so the logged in character is never an import target: its files get overwritten when it logs out.
 public sealed class CharacterFolderHandler : IDisposable
 {
-    private const long PollIntervalMs = 2000;
+    private readonly Throttle poll = new(2000);
     private const long CacheMs        = 2000;
     private const int  MaxBackups     = 10;
 
@@ -43,7 +43,7 @@ public sealed class CharacterFolderHandler : IDisposable
         new("macros",   "Macros",           "Individual macros (MACRO.DAT). Shared macros are already the same on every character.", false, "MACRO.DAT"),
     ];
 
-    private readonly Configuration configuration;
+    private readonly Configuration config;
     private readonly CharacterDb characterDb;
     private readonly IFramework framework;
     private readonly IClientState clientState;
@@ -52,7 +52,6 @@ public sealed class CharacterFolderHandler : IDisposable
     private readonly string backupRoot;
 
     private volatile string? gameUserPath;
-    private long lastPollMs;
 
     // Read on the framework thread, used by the draw thread
     private volatile CharacterFolder? current;
@@ -88,10 +87,10 @@ public sealed class CharacterFolderHandler : IDisposable
     public string BackupRoot => backupRoot;
     public CharacterFolder? Current => current;
 
-    public CharacterFolderHandler(Configuration configuration, CharacterDb characterDb, IFramework framework,
+    public CharacterFolderHandler(Configuration config, CharacterDb characterDb, IFramework framework,
         IClientState clientState, IObjectTable objectTable, IPluginLog log, string configDirectory)
     {
-        this.configuration = configuration;
+        this.config = config;
         this.characterDb   = characterDb;
         this.framework     = framework;
         this.clientState   = clientState;
@@ -262,9 +261,7 @@ public sealed class CharacterFolderHandler : IDisposable
 
     private unsafe void OnFrameworkUpdate(IFramework fw)
     {
-        var now = Environment.TickCount64;
-        if (now - lastPollMs < PollIntervalMs) return;
-        lastPollMs = now;
+        if (!poll.Due()) return;
 
         if (gameUserPath == null)
         {
@@ -290,7 +287,7 @@ public sealed class CharacterFolderHandler : IDisposable
             current = Folder(key, player.Name.TextValue, world, cid);
 
         // Remembered once per login, or as soon as the database gets switched on
-        if (configuration.CharactersDbEnabled && storedKey != key)
+        if (config.CharactersDbEnabled && storedKey != key)
         {
             characterDb.SetContentIds([(key, cid)]);
             storedKey = key;

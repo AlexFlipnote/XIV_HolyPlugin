@@ -146,11 +146,7 @@ public sealed unsafe class PvpKillHandler : IDisposable
         if (queue.Count > 0 && Environment.TickCount64 - lastAnnounceTick >= CalloutGapMs)
             Play(queue.Dequeue());
 
-        if (actorControlHook == null) return;
-        var want = config.PvpKillEnabled && pvp;
-        if (want == actorControlHook.IsEnabled) return;
-        if (want) actorControlHook.Enable();
-        else actorControlHook.Disable();
+        actorControlHook.SetEnabled(config.PvpKillEnabled && pvp);
     }
 
     private void OnActorControl(uint entityId, uint category, uint p1, uint p2, uint p3, uint p4,

@@ -34,7 +34,7 @@ public sealed class NearbyHandler : IDisposable
     private readonly IPartyList     partyList;
     private readonly ITargetManager targetManager;
 
-    private DateTime lastUpdate = DateTime.MinValue;
+    private readonly Throttle scanThrottle = new(100);
 
 
     public Func<bool>? ShouldRun { get; set; }
@@ -67,11 +67,15 @@ public sealed class NearbyHandler : IDisposable
     private readonly HashSet<uint>            partyIds    = [];
     private readonly Dictionary<uint, string> jobAbbrevs  = [];
 
+    // The existing entry keeps its first-seen time; a new targeter starts now
+    private Targeter KeepOrCreateTargeter(IPlayerCharacter pc) =>
+        CurrentTargeters.FirstOrDefault(c => c.GameObjectId == pc.GameObjectId)
+        ?? new Targeter(pc.Name.TextValue, Player.WorldName(pc) ?? "", pc.GameObjectId, DateTime.Now);
+
     private void OnUpdate(IFramework fw)
     {
         if (ShouldRun?.Invoke() != true) return;
-        if (DateTime.Now - lastUpdate < TimeSpan.FromMilliseconds(100)) return;
-        lastUpdate = DateTime.Now;
+        if (!scanThrottle.Due()) return;
 
         var local = objectTable.LocalPlayer;
         if (local == null) return;
@@ -168,24 +172,12 @@ public sealed class NearbyHandler : IDisposable
 
         if (config.NearbyDebugSelf && config.NearbyDebugSelfAs == 4)
         {
-            var existing = CurrentTargeters.FirstOrDefault(c => c.GameObjectId == local.GameObjectId);
-            newCurrent.Add(existing ?? new Targeter(
-                local.Name.TextValue,
-                Player.WorldName(local) ?? "",
-                local.GameObjectId,
-                DateTime.Now
-            ));
+            newCurrent.Add(KeepOrCreateTargeter(local));
         }
 
         if (config.NearbyTargeterTrackSelf && targetManager.Target?.GameObjectId == local.GameObjectId)
         {
-            var existing = CurrentTargeters.FirstOrDefault(c => c.GameObjectId == local.GameObjectId);
-            newCurrent.Add(existing ?? new Targeter(
-                local.Name.TextValue,
-                Player.WorldName(local) ?? "",
-                local.GameObjectId,
-                DateTime.Now
-            ));
+            newCurrent.Add(KeepOrCreateTargeter(local));
         }
 
         foreach (var obj in objectTable)
@@ -194,13 +186,7 @@ public sealed class NearbyHandler : IDisposable
             if (pc.GameObjectId == local.GameObjectId) continue;
             if (pc.TargetObjectId != local.GameObjectId) continue;
 
-            var existing = CurrentTargeters.FirstOrDefault(c => c.GameObjectId == pc.GameObjectId);
-            newCurrent.Add(existing ?? new Targeter(
-                pc.Name.TextValue,
-                Player.WorldName(pc) ?? "",
-                pc.GameObjectId,
-                DateTime.Now
-            ));
+            newCurrent.Add(KeepOrCreateTargeter(pc));
         }
 
         // One sound per new targeter; ShouldRun already keeps this out of PvP

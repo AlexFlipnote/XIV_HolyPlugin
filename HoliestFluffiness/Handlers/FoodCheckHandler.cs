@@ -10,7 +10,7 @@ using Dalamud.Plugin.Services;
 
 namespace HoliestFluffiness.Handlers;
 
-public class FoodCheckHandler : IDisposable
+public sealed class FoodCheckHandler : IDisposable
 {
     private const uint WellFedStatusId = 48;
 
