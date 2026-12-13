@@ -113,6 +113,9 @@ public sealed class Plugin : IDalamudPlugin
     private readonly CommendationHandler commendationHandler;
     private readonly DoorbellHandler doorbellHandler;
     private readonly CombatHitHandler combatHitHandler;
+    private readonly PvpKillHandler pvpKillHandler;
+    private readonly PvpKillOverlay pvpKillOverlay;
+    private readonly IFontHandle pvpKillFont;
     private readonly DynamicTravelerHandler  dynamicTravelerHandler;
     private readonly ClientTweaksHandler     clientTweaksHandler;
     private readonly RenderingHandler        renderingHandler;
@@ -242,6 +245,9 @@ public sealed class Plugin : IDalamudPlugin
         commendationHandler    = new CommendationHandler(configuration, ClientState, Framework, PartyList);
         doorbellHandler        = new DoorbellHandler(configuration, ClientState, ObjectTable, Framework, ChatGui);
         combatHitHandler       = new CombatHitHandler(configuration, FlyTextGui, ObjectTable, GameInterop, Log);
+        pvpKillHandler         = new PvpKillHandler(configuration, ClientState, ObjectTable, Framework, GameInterop, Log);
+        pvpKillFont            = PluginInterface.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.TrumpGothic, 68f));
+        pvpKillOverlay         = new PvpKillOverlay(configuration, pvpKillHandler, pvpKillFont);
         dynamicTravelerHandler  = new DynamicTravelerHandler(configuration, NamePlateGui, DataManager, Log);
         clientTweaksHandler     = new ClientTweaksHandler(configuration, AddonLifecycle, Framework, windowHandle, ClientState);
         renderingHandler        = new RenderingHandler(configuration, Framework, Condition, GameInterop, PluginInterface, Log);
@@ -293,6 +299,7 @@ public sealed class Plugin : IDalamudPlugin
         configWindow.SetRenderingHandler(renderingHandler);
         configWindow.SetHideMpBarsHandler(hideMpBarsHandler);
         configWindow.SetActionFadeHandler(actionFadeHandler);
+        configWindow.SetPvpKillHandler(pvpKillHandler);
         configWindow.SetRaiseCleanseOverlay(raiseCleanseOverlay);
         configWindow.SetMediaHandler(mediaHandler);
         configWindow.SetLocationDtrHandler(locationDtrHandler);
@@ -308,6 +315,7 @@ public sealed class Plugin : IDalamudPlugin
         windowSystem.AddWindow(pingChartWindow);
         windowSystem.AddWindow(fpsChartWindow);
         windowSystem.AddWindow(foodCheckOverlay);
+        windowSystem.AddWindow(pvpKillOverlay);
         windowSystem.AddWindow(notesWindow);
         windowSystem.AddWindow(notePreviewWindow);
         windowSystem.AddWindow(wardInfoWindow);
@@ -1042,6 +1050,8 @@ public sealed class Plugin : IDalamudPlugin
         commendationHandler.Dispose();
         doorbellHandler.Dispose();
         combatHitHandler.Dispose();
+        pvpKillHandler.Dispose();
+        pvpKillFont.Dispose();
         dynamicTravelerHandler.Dispose();
         clientTweaksHandler.Dispose();
         renderingHandler.Dispose();

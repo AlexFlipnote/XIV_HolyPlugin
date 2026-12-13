@@ -56,6 +56,10 @@ public partial class ConfigWindow
             format: "%.2f", hint: "(1.00 = solid)",
             desc: "Fades the window backgrounds so you can see through them. Text and highlights stay solid.");
 
+        SubsectionLabel("Credits",
+            "The PvP kill announcer voices are from League of Legends. HoliestFluffiness was created under Riot Games' " +
+            "\"Legal Jibber Jabber\" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.");
+
         EndSection(10);
     }
 

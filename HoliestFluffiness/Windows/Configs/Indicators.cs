@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
@@ -23,6 +25,9 @@ public partial class ConfigWindow
 
     private LocationDtrHandler locationDtrHandler = null!;
     internal void SetLocationDtrHandler(LocationDtrHandler handler) => locationDtrHandler = handler;
+
+    private PvpKillHandler pvpKillHandler = null!;
+    internal void SetPvpKillHandler(PvpKillHandler handler) => pvpKillHandler = handler;
 
     private void DrawIndicatorsSection()
     {
@@ -440,7 +445,103 @@ public partial class ConfigWindow
             configuration.CombatChtSound,     v => { configuration.CombatChtSound    = v; configuration.Save(); },
             configuration.CombatChtVol,       v => configuration.CombatChtVol       = v);
 
+        DrawPvpKillSettings();
+
         EndSection(10);
+    }
+
+    private void DrawPvpKillSettings()
+    {
+        // ── PvP multikill ─────────────────────────────────────────────────────
+        SubsectionLabel("PvP Kill Announcer",
+            "League-style callouts for your kills in PvP, with a sound and big text. Only killing blows count, and streaks reset when you die.");
+
+        ImGui.BeginDisabled(!pvpKillHandler.IsAvailable);
+        ConfigCheckbox(
+            "Enable kill announcer##pvpkill",
+            configuration.PvpKillEnabled,
+            v => configuration.PvpKillEnabled = v,
+            pvpKillHandler.IsAvailable ? "Only active inside PvP duties." : "Unavailable: the game function could not be hooked.");
+        ImGui.EndDisabled();
+
+        ImGui.BeginDisabled(!configuration.PvpKillEnabled);
+        ConfigCheckbox(
+            "Play sound##pvpkillsound",
+            configuration.PvpKillSound,
+            v => configuration.PvpKillSound = v);
+
+        ConfigCheckbox(
+            "Show text##pvpkilltext",
+            configuration.PvpKillShowText,
+            v => configuration.PvpKillShowText = v);
+
+        ConfigSliderInt("Streak window (s)##pvpkillwindow", configuration.PvpKillWindowSeconds, 3, 60,
+            v => configuration.PvpKillWindowSeconds = v,
+            hint: "(default 10)", desc: "How long after a kill the next one still adds to the streak. After a quadra kill, a penta gets at least 30s, like in League.");
+
+        ConfigSliderFloat("Volume##pvpkillvol", configuration.PvpKillVolume * 100f, 0f, 100f,
+            v => configuration.PvpKillVolume = v / 100f, format: "%.0f%%");
+
+        ConfigSliderFloat("Text size##pvpkillscale", configuration.PvpKillTextScale, 0.5f, 2f,
+            v => configuration.PvpKillTextScale = v, format: "%.2fx");
+
+        ConfigSliderFloat("Text height##pvpkillheight", configuration.PvpKillTextHeight * 100f, 5f, 90f,
+            v => configuration.PvpKillTextHeight = v / 100f, format: "%.0f%% from top");
+
+        DrawPvpKillCallouts("Multikills", PvpKillHandler.Multikills);
+        DrawPvpKillCallouts("Killing sprees", PvpKillHandler.Sprees);
+        DrawPvpKillCallouts("Other", PvpKillHandler.Others);
+        ImGui.EndDisabled();
+    }
+
+    // Name and a short "how to get it" line per callout id; {0} is the streak window in seconds
+    private static readonly Dictionary<string, (string Name, string Desc)> PvpKillCalloutInfo = new()
+    {
+        ["kill"]          = ("Kill",          "A kill that earns nothing else"),
+        ["double_kill"]   = ("Double Kill",   "2 kills within {0}s"),
+        ["triple_kill"]   = ("Triple Kill",   "3 kills within {0}s"),
+        ["quadra_kill"]   = ("Quadra Kill",   "4 kills within {0}s"),
+        ["penta_kill"]    = ("Penta Kill",    "5 kills (5th within 30s)"),
+        ["killing_spree"] = ("Killing Spree", "3 kills without dying"),
+        ["rampage"]       = ("Rampage",       "4 kills without dying"),
+        ["unstoppable"]   = ("Unstoppable",   "5 kills without dying"),
+        ["dominating"]    = ("Dominating",    "6 kills without dying"),
+        ["godlike"]       = ("Godlike",       "7 kills without dying"),
+        ["legendary"]     = ("Legendary",     "8+ kills without dying"),
+        ["ace"]           = ("Ace",           "Whole enemy team down (CC)"),
+        ["shutdown"]      = ("Shut Down",     "Kill a player on a spree"),
+        ["first_blood"]   = ("First Blood",   "First kill of the match"),
+    };
+
+    // Where the Test buttons line up, measured from the checkbox
+    private const float PvpKillTestColumn = 200f;
+
+    // One group of callouts: a header, then each callout as a toggle with its trigger underneath,
+    // and a full-size Test button to the right, centred on the two lines
+    private void DrawPvpKillCallouts(string header, PvpKillHandler.Callout[] callouts)
+    {
+        RowGap(6);
+        Common.DimmedText(header);
+
+        foreach (var c in callouts)
+        {
+            var (name, desc) = PvpKillCalloutInfo.TryGetValue(c.Id, out var info) ? info : (c.Text, "");
+            ConfigCheckbox(
+                $"{name}##pvpkillon{c.Id}",
+                pvpKillHandler.IsOn(c),
+                v => pvpKillHandler.SetOn(c, v),
+                string.Format(CultureInfo.InvariantCulture, desc, configuration.PvpKillWindowSeconds));
+
+            var rowMin = ImGui.GetItemRectMin();
+            var rowMax = ImGui.GetItemRectMax();
+            ImGui.SameLine();
+            ImGui.SetCursorScreenPos(new Vector2(
+                Math.Max(rowMin.X + PvpKillTestColumn, rowMax.X + 12f),
+                rowMin.Y + (rowMax.Y - rowMin.Y - ImGui.GetFrameHeight()) * 0.5f));
+            PushButton();
+            if (ImGui.Button($"Test##pvpkilltest{c.Id}")) pvpKillHandler.Test(c);
+            PopButton();
+        }
     }
 
     // Dims unticked districts so it's clear which ones auto-sweep-all will visit.

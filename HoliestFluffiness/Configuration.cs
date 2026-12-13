@@ -278,6 +278,17 @@ public class Configuration : IPluginConfiguration
     public bool   CombatChtShowText { get; set; } = false;
     public string CombatChtText     { get; set; } = "THANK YOUR HEALER!";
 
+    // PvP multikill announcer
+    public bool  PvpKillEnabled       { get; set; } = false;
+    // Per-callout on/off by callout id; a missing id uses the callout's default
+    public Dictionary<string, bool> PvpKillCallouts { get; set; } = new();
+    public bool  PvpKillSound         { get; set; } = true;
+    public bool  PvpKillShowText      { get; set; } = true;
+    public float PvpKillVolume        { get; set; } = 0.5f;
+    public int   PvpKillWindowSeconds { get; set; } = 10;
+    public float PvpKillTextScale     { get; set; } = 1f;
+    public float PvpKillTextHeight    { get; set; } = 0.25f;
+
     private IDalamudPluginInterface pluginInterface = null!;
 
     public void Initialize(IDalamudPluginInterface pi)
