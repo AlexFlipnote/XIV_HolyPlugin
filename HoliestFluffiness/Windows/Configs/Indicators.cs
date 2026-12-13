@@ -402,7 +402,7 @@ public partial class ConfigWindow
     // Name and a short "how to get it" line per callout id; {0} is the streak window in seconds
     private static readonly Dictionary<string, (string Name, string Desc)> PvpKillCalloutInfo = new()
     {
-        ["kill"]          = ("Kill",          "A kill that earns nothing else"),
+        ["kill"]          = ("Enemy Slain",   "A kill that earns nothing else"),
         ["double_kill"]   = ("Double Kill",   "2 kills within {0}s"),
         ["triple_kill"]   = ("Triple Kill",   "3 kills within {0}s"),
         ["quadra_kill"]   = ("Quadra Kill",   "4 kills within {0}s"),

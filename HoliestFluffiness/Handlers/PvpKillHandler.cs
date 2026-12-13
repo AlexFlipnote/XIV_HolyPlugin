@@ -16,7 +16,7 @@ namespace HoliestFluffiness.Handlers;
 // "You defeat X." line, which is locale-dependent, so this reads the packet instead.
 public sealed unsafe class PvpKillHandler : IDisposable
 {
-    // Sparkle: 0 for none, 1 to 3 for how much the overlay sparkles around the text
+    // Sparkle: 0 for none, 1 to 4 for how much the overlay sparkles around the text
     public sealed record Callout(string Text, string Sound, Vector4 Color, int Sparkle = 0)
     {
         // Stable settings key, taken from the sound file name (kill, double_kill, ...)
@@ -31,26 +31,26 @@ public sealed unsafe class PvpKillHandler : IDisposable
     // Index = kills in the streak window - 1. Like League, nothing past a penta; the spree callouts carry on from there.
     public static readonly Callout[] Multikills =
     [
-        new("KILL",           "Sounds/PvP/kill.ogg",          White),
+        new("ENEMY SLAIN",    "Sounds/PvP/kill.ogg",          White),
         new("DOUBLE KILL",    "Sounds/PvP/double_kill.ogg",   White, 1),
-        new("TRIPLE KILL",    "Sounds/PvP/triple_kill.ogg",   Theme.ColBlue, 1),
-        new("QUADRA KILL",    "Sounds/PvP/quadra_kill.ogg",   Purple, 2),
-        new("PENTA KILL",     "Sounds/PvP/penta_kill.ogg",    Orange, 3),
+        new("TRIPLE KILL",    "Sounds/PvP/triple_kill.ogg",   Theme.ColBlue, 2),
+        new("QUADRA KILL",    "Sounds/PvP/quadra_kill.ogg",   Purple, 3),
+        new("PENTA KILL",     "Sounds/PvP/penta_kill.ogg",    Orange, 4),
     ];
 
     // Kills without dying, no time limit. Index = kills - 3; past the end repeats the last, like League.
     public static readonly Callout[] Sprees =
     [
-        new("KILLING SPREE",  "Sounds/PvP/killing_spree.ogg", Theme.ColBlue),
-        new("RAMPAGE",        "Sounds/PvP/rampage.ogg",       Purple),
-        new("UNSTOPPABLE",    "Sounds/PvP/unstoppable.ogg",   Orange, 1),
+        new("KILLING SPREE",  "Sounds/PvP/killing_spree.ogg", Theme.ColBlue, 1),
+        new("RAMPAGE",        "Sounds/PvP/rampage.ogg",       Purple, 1),
+        new("UNSTOPPABLE",    "Sounds/PvP/unstoppable.ogg",   Orange, 2),
         new("DOMINATING",     "Sounds/PvP/dominating.ogg",    Orange, 2),
-        new("GODLIKE",        "Sounds/PvP/godlike.ogg",       Theme.ColRed, 2),
-        new("LEGENDARY",      "Sounds/PvP/legendary.ogg",     Gold, 3),
+        new("GODLIKE",        "Sounds/PvP/godlike.ogg",       Theme.ColRed, 3),
+        new("LEGENDARY",      "Sounds/PvP/legendary.ogg",     Gold, 4),
     ];
     private const int SpreeStart = 3;
 
-    public static readonly Callout Ace        = new("ACE!",        "Sounds/PvP/ace.ogg",           Gold, 3);
+    public static readonly Callout Ace        = new("ACE!",        "Sounds/PvP/ace.ogg",           Gold, 4);
     public static readonly Callout Shutdown   = new("SHUT DOWN",   "Sounds/PvP/shutdown.ogg",      Theme.ColRed, 2);
     public static readonly Callout FirstBlood = new("FIRST BLOOD", "Sounds/PvP/first_blood.ogg",   Theme.ColRed, 2);
 
