@@ -69,6 +69,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly WardInfoWindow wardInfoWindow;
     private readonly HouseReminderHandler houseReminderHandler;
     private readonly CharacterFolderWindow characterFolderWindow;
+    private readonly CharacterFolderHandler characterFolderHandler;
     private readonly NearbyWindow nearbyWindow;
     private readonly FateListWindow fateListWindow;
     private readonly PingChartWindow pingChartWindow;
@@ -166,7 +167,7 @@ public sealed partial class Plugin : IDalamudPlugin
                                          id => configWindow!.OpenEditAddressPrefilled(id));
 
         // Character folder
-        var characterFolderHandler = Own(new CharacterFolderHandler(configuration, characterDb, Framework, ClientState, ObjectTable, Log,
+        characterFolderHandler     = Own(new CharacterFolderHandler(configuration, characterDb, Framework, ClientState, ObjectTable, Log, ChatGui,
                                          PluginInterface.GetPluginConfigDirectory()));
         characterFolderWindow      = new CharacterFolderWindow(configuration, characterFolderHandler, characterDb);
 

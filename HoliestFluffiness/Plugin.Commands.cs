@@ -67,9 +67,9 @@ public sealed partial class Plugin
             {
                 HelpMessage = "Open the media controls window for what is playing on your PC. /media toggle, play, pause, next, prev or now (prints the current song) work directly."
             }),
-            ("/hchr", new CommandInfo((_, _) => characterFolderWindow.Toggle())
+            ("/hchr", new CommandInfo(OnHchrCommand)
             {
-                HelpMessage = "Show your character's FFXIV_CHR settings folder, with copy and open buttons. With the character database on, it can also copy keybinds, HUD layout, hotbars and more to your other characters."
+                HelpMessage = "Show your character's FFXIV_CHR settings folder, with copy and open buttons. /hchr dir prints the path to chat as a link that opens it. With the character database on, it can also copy keybinds, HUD layout, hotbars and more to your other characters."
             }),
             ("/hdebug", new CommandInfo((_, _) => processMonitorWindow.Toggle())
             {
@@ -105,6 +105,15 @@ public sealed partial class Plugin
             case "chr" or "chrdir":   characterFolderWindow.Toggle(); break;
             default:                  configWindow.Toggle(); break;
         }
+    }
+
+    // /hchr dir prints the folder to chat as a clickable link (gamepad friendly), anything else toggles the window
+    private void OnHchrCommand(string command, string args)
+    {
+        if (args.Trim().Equals("dir", StringComparison.OrdinalIgnoreCase))
+            characterFolderHandler.PrintToChat();
+        else
+            characterFolderWindow.Toggle();
     }
 
     private void OnHwCommand(string command, string args)

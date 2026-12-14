@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Dalamud.Game.Text.SeStringHandling;
+using Dalamud.Game.Text.SeStringHandling.Payloads;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using GameFramework = FFXIVClientStructs.FFXIV.Client.System.Framework.Framework;
@@ -49,7 +51,13 @@ public sealed class CharacterFolderHandler : IDisposable
     private readonly IClientState clientState;
     private readonly IObjectTable objectTable;
     private readonly IPluginLog log;
+    private readonly IChatGui chatGui;
     private readonly string backupRoot;
+
+    // Chat link that opens the folder last printed by PrintToChat
+    private const uint OpenFolderLinkId = 1;
+    private readonly DalamudLinkPayload openFolderLink;
+    private string? linkPath;
 
     private volatile string? gameUserPath;
 
@@ -88,7 +96,7 @@ public sealed class CharacterFolderHandler : IDisposable
     public CharacterFolder? Current => current;
 
     public CharacterFolderHandler(Configuration config, CharacterDb characterDb, IFramework framework,
-        IClientState clientState, IObjectTable objectTable, IPluginLog log, string configDirectory)
+        IClientState clientState, IObjectTable objectTable, IPluginLog log, IChatGui chatGui, string configDirectory)
     {
         this.config = config;
         this.characterDb   = characterDb;
@@ -96,10 +104,16 @@ public sealed class CharacterFolderHandler : IDisposable
         this.clientState   = clientState;
         this.objectTable   = objectTable;
         this.log           = log;
+        this.chatGui       = chatGui;
         backupRoot         = Path.GetFullPath(Path.Combine(configDirectory, "chr_backups"));
 
         framework.Update   += OnFrameworkUpdate;
         clientState.Logout += OnLogout;
+
+        openFolderLink = chatGui.AddChatLinkHandler(OpenFolderLinkId, (_, _) =>
+        {
+            if (linkPath != null) OpenInExplorer(linkPath);
+        });
     }
 
     // The game's own path once read, else the default install location
@@ -176,6 +190,32 @@ public sealed class CharacterFolderHandler : IDisposable
         {
             log.Warning(ex, "Character folder: could not open {Path}.", path);
         }
+    }
+
+    // Prints the current character's folder path to chat as a link that opens it, like the game's own /chrdir
+    public void PrintToChat()
+    {
+        if (current is not { } c)
+        {
+            chatGui.PrintError("[HF] Log in to a character to see their settings folder.");
+            return;
+        }
+
+        var builder = new SeStringBuilder().AddText("[HF] Character folder:").Add(NewLinePayload.Payload);
+        if (c.Exists)
+        {
+            linkPath = c.Path;
+            builder.AddUiForeground(500)
+                   .Add(openFolderLink)
+                   .AddText(c.Path)
+                   .Add(RawPayload.LinkTerminator)
+                   .AddUiForegroundOff();
+        }
+        else
+        {
+            builder.AddText($"{c.Path} (does not exist yet)");
+        }
+        chatGui.Print(builder.Build());
     }
 
     // Copies the chosen groups from the logged in character into target on a pool thread. The target's
@@ -298,5 +338,6 @@ public sealed class CharacterFolderHandler : IDisposable
     {
         framework.Update   -= OnFrameworkUpdate;
         clientState.Logout -= OnLogout;
+        chatGui.RemoveChatLinkHandler(OpenFolderLinkId);
     }
 }
