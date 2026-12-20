@@ -29,6 +29,15 @@ internal static class LifestreamDestination
         };
     }
 
+    // District, ward and plot of a plain plot address ("lavender 11 15"), or null for anything else
+    // (apartments, subdivision-only, aliases like "fc")
+    internal static (string District, int Ward, int Plot)? ParsePlot(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        var m = Rx.Match(FormatHousingAddress(raw) ?? "", @"^(.+), Ward (\d+), Plot (\d+)");
+        return m.Success ? (m.Groups[1].Value, int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value)) : null;
+    }
+
     private static readonly (string Alias, string Name)[] DistrictAliases =
     {
         ("the lavender beds", "The Lavender Beds"),

@@ -37,6 +37,8 @@ public sealed class CharacterSwitcher : IDisposable
     private CancellationTokenSource? loginCts;
     private readonly object ctsLock = new();
     private string? pendingLifestreamArgs;
+    // An extra line for the switch toast, such as the /hw bid type
+    private string? pendingToastNote;
     private HousingBidRecord? pendingBid;
 
     // A reference so the pool-thread read in the login sequence can't see a half-written value
@@ -50,6 +52,11 @@ public sealed class CharacterSwitcher : IDisposable
     private string? busyReason;
 
     public bool IsSwitching { get; private set; }
+
+    // A teleport queued for after the next login that hasn't been sent to Lifestream yet, including the
+    // pause between taking it and sending it while the accessory lands
+    public bool HasPendingTeleport => Volatile.Read(ref pendingLifestreamArgs) != null || teleportInFlight;
+    private volatile bool teleportInFlight;
 
     // The last character seen logged in, for no-kill's automatic re-login
     public string? LastKnownName  { get; private set; }
@@ -129,7 +136,7 @@ public sealed class CharacterSwitcher : IDisposable
     }
 
     // Lifestream parses the destination and retries plot addresses with the current world prepended
-    public void GoToDestination(CharacterRecord rec, string destination)
+    public void GoToDestination(CharacterRecord rec, string destination, string? toastNote = null)
     {
         if (Player.CurrentKey(objectTable) == rec.Key)
         {
@@ -139,6 +146,7 @@ public sealed class CharacterSwitcher : IDisposable
         {
             pendingLifestreamArgs = destination;
             pendingBid            = null; // a leftover bid would make the login sequence skip this teleport
+            pendingToastNote      = toastNote;
             SwitchTo(rec.Name, rec.World);
         }
     }
@@ -170,6 +178,7 @@ public sealed class CharacterSwitcher : IDisposable
         {
             // Set by GoToDestination/GoToBid before switching, so the toast shows the full journey
             var destLabel = LifestreamDestination.Describe(Volatile.Read(ref pendingLifestreamArgs));
+            var note      = Interlocked.Exchange(ref pendingToastNote, null);
             await loginInfoHandler.QuickSaveAsync();
             // IPC must be called on the framework thread; after the async save we may be on a pool thread
             await framework.RunOnFrameworkThread(() =>
@@ -178,7 +187,7 @@ public sealed class CharacterSwitcher : IDisposable
                     "Swap character",
                     destLabel == null
                         ? $"Switching to {name} ({world})"
-                        : $"Switching to {name} ({world})\nDestination: {destLabel}"
+                        : $"Switching to {name} ({world})\nDestination: {destLabel}" + (note == null ? "" : $"\n{note}")
                 );
                 LifestreamIpc.ChangeCharacter(name, world);
                 loginInfoWindow.SetChangingState(name, world);
@@ -276,26 +285,31 @@ public sealed class CharacterSwitcher : IDisposable
 
             if (tp != null)
             {
-                // A /li fired while /fashion is still landing drops the accessory, so let it finish first
-                if (equipSent)
+                teleportInFlight = true;
+                try
                 {
-                    await accessoryHandler.WaitForEquipAsync(5000, token);
-                    await Task.Delay(1000, token);
-                }
+                    // A /li fired while /fashion is still landing drops the accessory, so let it finish first
+                    if (equipSent)
+                    {
+                        await accessoryHandler.WaitForEquipAsync(5000, token);
+                        await Task.Delay(1000, token);
+                    }
 
-                if (bid != null)
-                {
-                    // Wait up to 2s for the "Shirogane, Ward 7" zone announcement chat line
-                    var deadline = Environment.TickCount64 + 2000;
-                    while (loginZone == null && Environment.TickCount64 < deadline && !token.IsCancellationRequested)
-                        await Task.Delay(100, token);
-                }
+                    if (bid != null)
+                    {
+                        // Wait up to 2s for the "Shirogane, Ward 7" zone announcement chat line
+                        var deadline = Environment.TickCount64 + 2000;
+                        while (loginZone == null && Environment.TickCount64 < deadline && !token.IsCancellationRequested)
+                            await Task.Delay(100, token);
+                    }
 
-                var zone = loginZone;
-                if (bid != null && zone != null && HousingDistricts.Normalize(zone.District) == HousingDistricts.Normalize(bid.District) && zone.Ward == bid.Ward)
-                    log.Debug("GoToBid: Already in {D} W{W} after login, skipping teleport.", bid.District, bid.Ward);
-                else
-                    await framework.RunOnFrameworkThread(() => Teleport(tp));
+                    var zone = loginZone;
+                    if (bid != null && zone != null && HousingDistricts.Normalize(zone.District) == HousingDistricts.Normalize(bid.District) && zone.Ward == bid.Ward)
+                        log.Debug("GoToBid: Already in {D} W{W} after login, skipping teleport.", bid.District, bid.Ward);
+                    else
+                        await framework.RunOnFrameworkThread(() => Teleport(tp));
+                }
+                finally { teleportInFlight = false; }
             }
 
             await loginInfoHandler.RunPeriodicUpdatesAsync(token);

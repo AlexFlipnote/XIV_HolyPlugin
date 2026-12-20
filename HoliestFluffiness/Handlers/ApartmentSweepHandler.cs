@@ -830,7 +830,7 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
         var talk = GetAddon(AddonNames.Talk);
         if (talk != null)
         {
-            if (IsAddonReady(talk) && ReadyForAction(TalkClickInterval)) ClickTalk(talk);
+            if (IsAddonReady(talk) && ReadyForAction(TalkClickInterval)) Addons.ClickTalk(talk);
             return;
         }
 
@@ -843,20 +843,6 @@ public sealed unsafe class ApartmentSweepHandler : IDisposable
     private IGameObject? FindWardExitNpc() => wardExitRoute!.TalkToNpc
         ? FindNearest(wardExitRoute.Path[^1], o => o.ObjectKind == ObjectKind.EventNpc, WardExitNpcRange)
         : null;
-
-    // Same mouse down, click, mouse up events as ECommons' AddonMaster.Talk.
-    private static void ClickTalk(AtkUnitBase* talk)
-    {
-        var evt = stackalloc AtkEvent[1];
-        evt->Listener = (AtkEventListener*)talk;
-        evt->Target   = &AtkStage.Instance()->AtkEventTarget;
-        evt->State    = new AtkEventState { StateFlags = (AtkEventStateFlags)132 };
-        var data = stackalloc AtkEventData[1];
-        *data = default;
-        talk->ReceiveEvent(AtkEventType.MouseDown, 0, evt, data);
-        talk->ReceiveEvent(AtkEventType.MouseClick, 0, evt, data);
-        talk->ReceiveEvent(AtkEventType.MouseUp, 0, evt, data);
-    }
 
     // Waits for the open menu to contain the entry, then fires the same callback a click does.
     private void HandleSelectEntry(string entryText, System.Action next)

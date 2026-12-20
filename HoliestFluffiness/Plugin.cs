@@ -56,6 +56,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly CharacterDb characterDb;
     private readonly ClientWindowHandler clientWindow;
     private readonly CharacterSwitcher switcher;
+    private readonly PlacardBidHandler placardBidHandler;
     private readonly ConfigWindow configWindow;
     private readonly NoKillHandler noKillHandler;
     private readonly NoKillWindow noKillWindow;
@@ -155,6 +156,7 @@ public sealed partial class Plugin : IDalamudPlugin
         var wardInfoHandler        = Own(new WardInfoHandler(configuration, GameInterop, GameGui, Framework, Log, ObjectTable, TargetManager, Condition, ClientState));
         var pointWalker            = Own(new PointWalker(ObjectTable, GameConfig, SigScanner, GameInterop, Log));
         var apartmentSweepHandler  = Own(new ApartmentSweepHandler(configuration, PluginInterface, GameGui, Framework, AddonLifecycle, ClientState, ObjectTable, TargetManager, Condition, DataManager, pointWalker, Log));
+        placardBidHandler          = Own(new PlacardBidHandler(switcher, pointWalker, Framework, ClientState, ObjectTable, TargetManager, Condition, ChatGui, Log));
         var apartmentSweepWindow   = new ApartmentSweepWindow(apartmentSweepHandler);
         houseReminderHandler       = Own(new HouseReminderHandler(configuration, characterDb, Framework, ClientState, ObjectTable, Condition, Log));
         var houseReminderWindow    = new HouseReminderWindow(houseReminderHandler, rec => switcher.GoToDestination(rec, "home"),

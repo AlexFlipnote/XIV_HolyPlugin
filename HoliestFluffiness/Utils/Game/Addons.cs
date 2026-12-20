@@ -221,4 +221,56 @@ internal static class Addons
         if (evt == null) return;
         addon->ReceiveEvent(evt->State.EventType, (int)evt->Param, evt, null);
     }
+
+    // Advances a Talk dialog: the same mouse down, click, mouse up events as ECommons' AddonMaster.Talk
+    internal static unsafe void ClickTalk(AtkUnitBase* talk)
+    {
+        var evt = stackalloc AtkEvent[1];
+        evt->Listener = (AtkEventListener*)talk;
+        evt->Target   = &AtkStage.Instance()->AtkEventTarget;
+        evt->State    = new AtkEventState { StateFlags = (AtkEventStateFlags)132 };
+        var data = stackalloc AtkEventData[1];
+        *data = default;
+        talk->ReceiveEvent(AtkEventType.MouseDown, 0, evt, data);
+        talk->ReceiveEvent(AtkEventType.MouseClick, 0, evt, data);
+        talk->ReceiveEvent(AtkEventType.MouseUp, 0, evt, data);
+    }
+
+    // The first top-level component of that type whose label contains the text (any label when text is
+    // null), for addons without a ClientStructs layout. Checkboxes are buttons underneath, so both fit.
+    internal static unsafe AtkComponentButton* FindButton(AtkUnitBase* addon, ComponentType type, string? text = null)
+    {
+        for (var i = 0; i < addon->UldManager.NodeListCount; i++)
+        {
+            var node = addon->UldManager.NodeList[i];
+            if (node == null || (int)node->Type < 1000) continue;
+            var component = ((AtkComponentNode*)node)->Component;
+            if (component == null || component->GetComponentType() != type) continue;
+
+            var button = (AtkComponentButton*)component;
+            if (text == null) return button;
+            var label = button->ButtonTextNode == null ? "" : button->ButtonTextNode->NodeText.ToString();
+            if (label.Contains(text, StringComparison.OrdinalIgnoreCase)) return button;
+        }
+        return null;
+    }
+
+    // Every top-level button label with its type and enabled state, for debug logs when a lookup misses
+    internal static unsafe string DescribeButtons(AtkUnitBase* addon)
+    {
+        var parts = new List<string>();
+        for (var i = 0; i < addon->UldManager.NodeListCount; i++)
+        {
+            var node = addon->UldManager.NodeList[i];
+            if (node == null || (int)node->Type < 1000) continue;
+            var component = ((AtkComponentNode*)node)->Component;
+            if (component == null) continue;
+            var type = component->GetComponentType();
+            if (type is not (ComponentType.Button or ComponentType.CheckBox)) continue;
+            var button = (AtkComponentButton*)component;
+            var label  = button->ButtonTextNode == null ? "" : button->ButtonTextNode->NodeText.ToString();
+            parts.Add($"{type}#{node->NodeId}'{label}'{(button->IsEnabled ? "" : "(off)")}");
+        }
+        return string.Join(", ", parts);
+    }
 }
