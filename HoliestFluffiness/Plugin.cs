@@ -164,7 +164,7 @@ public sealed partial class Plugin : IDalamudPlugin
         addressTravelHandler       = new AddressTravelHandler(characterDb, ChatGui, switcher.Teleport, LifestreamIpc.IsBusy);
         wardInfoWindow             = new WardInfoWindow(configuration, wardInfoHandler, apartmentSweepHandler, GameGui, DataManager, switcher.Teleport, LifestreamIpc.IsBusy,
                                          dest => { if (dest == null) placardBidHandler.Stop(); else placardBidHandler.Start(dest, null); });
-        var lotterySaleWindow      = new LotterySaleWindow(configuration, characterDb, ObjectTable);
+        var lotterySaleWindow      = new LotterySaleWindow(configuration, characterDb, ObjectTable, () => placardBidHandler.IsRunning);
         var estateQuickAddWindow   = new EstateQuickAddWindow(configuration, characterDb, GameGui,
                                          (district, ward, plot) => configWindow!.OpenAddAddressPrefilled(district, ward, plot),
                                          id => configWindow!.OpenEditAddressPrefilled(id));

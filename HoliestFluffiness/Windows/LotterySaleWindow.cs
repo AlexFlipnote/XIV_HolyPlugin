@@ -48,12 +48,16 @@ public sealed class LotterySaleWindow : HfWindow
     private DateTime autoCopyPendingSince;
     private static readonly TimeSpan AutoCopyMaxWait = TimeSpan.FromSeconds(2);
 
-    public LotterySaleWindow(Configuration config, CharacterDb characterDb, IObjectTable objectTable)
+    // True while a /hw bid run is driving the placard; auto-copy stays off for it
+    private readonly Func<bool> placardBidRunning;
+
+    public LotterySaleWindow(Configuration config, CharacterDb characterDb, IObjectTable objectTable, Func<bool> placardBidRunning)
         : base("Lottery##HFLotterySale", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoSavedSettings)
     {
-        this.config      = config;
-        this.characterDb = characterDb;
-        this.objectTable = objectTable;
+        this.config            = config;
+        this.characterDb       = characterDb;
+        this.objectTable       = objectTable;
+        this.placardBidRunning = placardBidRunning;
 
         ShowCloseButton    = false;
         AllowPinning       = false;
@@ -107,6 +111,15 @@ public sealed class LotterySaleWindow : HfWindow
 
         var key = $"{world}|{sale.District}|{sale.Ward}|{sale.Plot}";
         if (key == autoCopiedKey) return;
+
+        // Count the placard a /hw bid run opened as already copied, so it doesn't copy once the run
+        // finishes and leaves it open; opening it again later copies as usual
+        if (placardBidRunning())
+        {
+            autoCopiedKey      = key;
+            autoCopyPendingKey = null;
+            return;
+        }
 
         if (key != autoCopyPendingKey)
         {
