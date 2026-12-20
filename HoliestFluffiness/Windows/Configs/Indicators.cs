@@ -96,6 +96,12 @@ public partial class ConfigWindow
             v => configuration.LotteryAutoCopy = v,
             "Copies the sale to your clipboard as soon as a lottery \"For Sale\" placard opens, same as " +
             "pressing \"Copy sale\". Overwrites whatever was on the clipboard.");
+        ConfigCheckbox(
+            "Open placard of empty plots##wardinfoopenplacard",
+            configuration.WardInfoOpenPlacard,
+            v => configuration.WardInfoOpenPlacard = v,
+            "When you click an unowned plot in the /wardinfo window, walks to its placard once Lifestream " +
+            "arrives and opens the preview (does not bid for you).");
         RowGap();
         Ui.DimmedText("Auto districts to check:");
         DrawWardInfoAutoSweepCheckbox("Mist##wardinfoautosweepmist",

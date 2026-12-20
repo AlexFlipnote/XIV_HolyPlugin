@@ -99,6 +99,22 @@ public partial class ConfigWindow
             }
             ImGui.EndDisabled();
 
+            ConfigCheckbox(
+                "Play sound when a lottery bid is placed##lotterybidsound",
+                configuration.LotteryBidSound,
+                v => configuration.LotteryBidSound = v,
+                "Plays a sound when the game confirms your lottery entry for a plot.");
+
+            ImGui.BeginDisabled(!configuration.LotteryBidSound);
+            DrawSoundPicker(
+                "lotterybid", "Lottery bid sound",
+                SoundEngine.Bundled(SoundPaths.LotteryBid),
+                configuration.LotteryBidSoundPath,
+                configuration.LotteryBidSoundVolume,
+                p => { configuration.LotteryBidSoundPath = p; configuration.Save(); },
+                v => configuration.LotteryBidSoundVolume = v);
+            ImGui.EndDisabled();
+
             ImGui.Dummy(new Vector2(0, 4));
             SectionRow();
             using (ButtonStyle())

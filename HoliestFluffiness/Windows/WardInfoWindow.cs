@@ -21,6 +21,8 @@ public sealed class WardInfoWindow : HfWindow
     private readonly IDataManager dataManager;
     private readonly Action<string> teleport;
     private readonly Func<bool> isLifestreamBusy;
+    // Arms the placard walk for an address, or with null calls off one armed by an earlier click
+    private readonly Action<string?> openPlacard;
 
     private const float WindowWidth = 430f;
 
@@ -50,7 +52,8 @@ public sealed class WardInfoWindow : HfWindow
     private readonly TableColumn<PlotRow>[] columns;
 
     public WardInfoWindow(Configuration config, WardInfoHandler handler, ApartmentSweepHandler apartmentSweep,
-        IGameGui gameGui, IDataManager dataManager, Action<string> teleport, Func<bool> isLifestreamBusy)
+        IGameGui gameGui, IDataManager dataManager, Action<string> teleport, Func<bool> isLifestreamBusy,
+        Action<string?> openPlacard)
         : base("Ward Info##HFWardInfo", ImGuiWindowFlags.NoCollapse)
     {
         this.config           = config;
@@ -60,6 +63,7 @@ public sealed class WardInfoWindow : HfWindow
         this.dataManager      = dataManager;
         this.teleport         = teleport;
         this.isLifestreamBusy = isLifestreamBusy;
+        this.openPlacard      = openPlacard;
 
         columns =
         [
@@ -486,7 +490,9 @@ public sealed class WardInfoWindow : HfWindow
         if (clicked && !docked)
         {
             lastClickedPlot = (r.WorldId, r.TerritoryTypeId, r.WardNumber, r.PlotIndex);
-            teleport($"{world}, {district}, ward {r.WardNumber + 1}, plot {r.PlotIndex + 1}");
+            var address = $"{world}, {district}, ward {r.WardNumber + 1}, plot {r.PlotIndex + 1}";
+            teleport(address);
+            openPlacard(config.WardInfoOpenPlacard && !r.Entry.IsOwned ? address : null);
         }
     }
 

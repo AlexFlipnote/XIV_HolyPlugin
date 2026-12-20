@@ -16,6 +16,7 @@ internal static class SoundPaths
     internal const string DoorbellLeave = "Sounds/Doorbell/leave.mp3";
 
     internal const string FoodCheck      = "Sounds/FoodCheck/hungry.mp3";
+    internal const string LotteryBid     = "Sounds/Lottery/cash-register.mp3";
     internal const string Targeted       = "Sounds/Targeting/looking.mp3";
     internal const string ApartmentFound = "Sounds/WardInfo/tada.mp3";
 }

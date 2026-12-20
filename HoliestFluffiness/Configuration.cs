@@ -52,6 +52,9 @@ public class Configuration : IPluginConfiguration
     public bool AddressQuickAddEnabled { get; set; } = false;
     public bool HouseReminderEnabled { get; set; } = false;
     public int  HouseReminderDays    { get; set; } = 5;
+    public bool   LotteryBidSound       { get; set; } = false;
+    public string LotteryBidSoundPath   { get; set; } = "";
+    public float  LotteryBidSoundVolume { get; set; } = 0.5f;
     public bool CharacterFolderCopyEnabled { get; set; } = false;
     public int LastSelectedSection { get; set; } = 0;
 
@@ -154,6 +157,9 @@ public class Configuration : IPluginConfiguration
 
     // Copies the sale one-liner when a "For Sale" placard opens. Opt-in, it overwrites the clipboard.
     public bool LotteryAutoCopy { get; set; } = false;
+
+    // Clicking an unowned plot in /wardinfo also walks to and opens its placard on arrival
+    public bool WardInfoOpenPlacard { get; set; } = false;
 
     // Districts "Sweep all districts" walks; all on by default
     public bool WardInfoAutoSweepMist          { get; set; } = true;

@@ -105,10 +105,10 @@ public sealed unsafe class PlacardBidHandler : IDisposable
         Stop();
     }
 
+    // No toast: the open placard or the lottery tracker's own toast already shows the result
     private void Finish(string message)
     {
         log.Debug("PlacardBid: {Message}", message);
-        Toasts.Show("Placard", message);
         Stop();
     }
 

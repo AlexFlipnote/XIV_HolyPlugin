@@ -13,6 +13,7 @@ namespace HoliestFluffiness.Handlers;
 
 public sealed class HousingLotteryHandler : IDisposable
 {
+    private readonly Configuration config;
     private readonly CharacterDb characterDb;
     private readonly IAddonLifecycle addonLifecycle;
     private readonly IAddonEventManager addonEventManager;
@@ -43,9 +44,10 @@ public sealed class HousingLotteryHandler : IDisposable
     private static readonly Regex SubmitRx   = new(@"lottery entry for plot (\d+), ward (\d+), ([^.]+)\. Your lottery number is (\d+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     public HousingLotteryHandler(
-        CharacterDb characterDb, IAddonLifecycle addonLifecycle, IAddonEventManager addonEventManager,
+        Configuration config, CharacterDb characterDb, IAddonLifecycle addonLifecycle, IAddonEventManager addonEventManager,
         IObjectTable objectTable, IChatGui chatGui, IPluginLog log)
     {
+        this.config            = config;
         this.characterDb       = characterDb;
         this.addonLifecycle    = addonLifecycle;
         this.addonEventManager = addonEventManager;
@@ -233,6 +235,10 @@ public sealed class HousingLotteryHandler : IDisposable
             int ward     = int.Parse(sub.Groups[2].Value);
             var district = HousingDistricts.Normalize(sub.Groups[3].Value.Trim());
             int bidNum   = int.Parse(sub.Groups[4].Value);
+
+            // Only this line means a bid was just placed; the Timers window also reports older bids
+            if (config.LotteryBidSound)
+                SoundEngine.PlayConfigured(config.LotteryBidSoundPath, SoundPaths.LotteryBid, config.LotteryBidSoundVolume);
 
             if (TrackBid(charKey, district, ward, plot, bidNum, pendingBidType))
                 log.Debug("HousingLottery: Captured from submission message: {D} W{W} P{P} #{N}", district, ward, plot, bidNum);

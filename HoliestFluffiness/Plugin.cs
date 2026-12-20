@@ -152,7 +152,7 @@ public sealed partial class Plugin : IDalamudPlugin
         var locationDtrHandler = Own(new LocationDtrHandler(configuration, DtrBar, Framework, ClientState, DataManager));
 
         // Housing
-        Own(new HousingLotteryHandler(characterDb, AddonLifecycle, AddonEventManager, ObjectTable, ChatGui, Log));
+        Own(new HousingLotteryHandler(configuration, characterDb, AddonLifecycle, AddonEventManager, ObjectTable, ChatGui, Log));
         var wardInfoHandler        = Own(new WardInfoHandler(configuration, GameInterop, GameGui, Framework, Log, ObjectTable, TargetManager, Condition, ClientState));
         var pointWalker            = Own(new PointWalker(ObjectTable, GameConfig, SigScanner, GameInterop, Log));
         var apartmentSweepHandler  = Own(new ApartmentSweepHandler(configuration, PluginInterface, GameGui, Framework, AddonLifecycle, ClientState, ObjectTable, TargetManager, Condition, DataManager, pointWalker, Log));
@@ -162,7 +162,8 @@ public sealed partial class Plugin : IDalamudPlugin
         var houseReminderWindow    = new HouseReminderWindow(houseReminderHandler, rec => switcher.GoToDestination(rec, "home"),
                                          () => Player.CurrentKey(ObjectTable), switcher.BusyReason);
         addressTravelHandler       = new AddressTravelHandler(characterDb, ChatGui, switcher.Teleport, LifestreamIpc.IsBusy);
-        wardInfoWindow             = new WardInfoWindow(configuration, wardInfoHandler, apartmentSweepHandler, GameGui, DataManager, switcher.Teleport, LifestreamIpc.IsBusy);
+        wardInfoWindow             = new WardInfoWindow(configuration, wardInfoHandler, apartmentSweepHandler, GameGui, DataManager, switcher.Teleport, LifestreamIpc.IsBusy,
+                                         dest => { if (dest == null) placardBidHandler.Stop(); else placardBidHandler.Start(dest, null); });
         var lotterySaleWindow      = new LotterySaleWindow(configuration, characterDb, ObjectTable);
         var estateQuickAddWindow   = new EstateQuickAddWindow(configuration, characterDb, GameGui,
                                          (district, ward, plot) => configWindow!.OpenAddAddressPrefilled(district, ward, plot),
