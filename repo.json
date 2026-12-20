@@ -24,17 +24,17 @@
             "fluffiness",
             "cute"
         ],
-        "AssemblyVersion": "1.1.2",
+        "AssemblyVersion": "1.1.3",
         "DalamudApiLevel": 15,
         "IconUrl": "https://raw.githubusercontent.com/AlexFlipnote/XIV_HolyPlugin/master/HoliestFluffiness/Images/icon.png",
         "ImageUrls": [],
         "IsHide": false,
         "IsTestingExclusive": false,
-        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.2/latest.zip",
-        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.2/latest.zip",
-        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.2/latest.zip",
-        "Changelog": "Character folder:\n- New /hchr dir command prints your character's settings folder to chat as a link. Click it, or select it with a gamepad, to open the folder.\n- /hchr on its own still opens the Character Folder window as before.",
-        "DownloadCount": 661,
-        "LastUpdate": 1797282428
+        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.3/latest.zip",
+        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.3/latest.zip",
+        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.3/latest.zip",
+        "Changelog": "Sounds:\n- Fixed every plugin sound (PvP kill callouts, crit sounds and the rest) going silent until the plugin was reloaded. This could happen after a headset turned off, the audio device changed, or the game froze for a moment.\n- If the audio device goes away, the next sound now plays on whatever your current output is.",
+        "DownloadCount": 678,
+        "LastUpdate": 1797767175
     }
 ]
