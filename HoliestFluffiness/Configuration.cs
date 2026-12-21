@@ -55,6 +55,9 @@ public class Configuration : IPluginConfiguration
     public bool   LotteryBidSound       { get; set; } = false;
     public string LotteryBidSoundPath   { get; set; } = "";
     public float  LotteryBidSoundVolume { get; set; } = 0.5f;
+    public bool   LotteryWinSound       { get; set; } = false;
+    public string LotteryWinSoundPath   { get; set; } = "";
+    public float  LotteryWinSoundVolume { get; set; } = 0.5f;
     public bool CharacterFolderCopyEnabled { get; set; } = false;
     public int LastSelectedSection { get; set; } = 0;
 

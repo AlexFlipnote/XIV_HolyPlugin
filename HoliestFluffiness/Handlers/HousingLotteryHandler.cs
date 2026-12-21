@@ -224,6 +224,9 @@ public sealed class HousingLotteryHandler : IDisposable
     {
         var text = message.Message.ToString();
         if (!text.Contains("lottery", StringComparison.OrdinalIgnoreCase)) return;
+        // Our own lines ("[HF] Lottery results stopped: ... refund(s) taken") would read as a conclusion
+        // and wipe the logged in character's bids
+        if (text.Contains("[HF]", StringComparison.Ordinal)) return;
 
         if (!TryGetCharKey(out var charKey)) return;
 

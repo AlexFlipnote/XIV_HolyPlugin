@@ -1,0 +1,424 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Dalamud.Game.ClientState.Objects.Enums;
+using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.Game;
+using FFXIVClientStructs.FFXIV.Client.UI;
+
+namespace HoliestFluffiness.Handlers;
+
+// "Collect results" in the Bids list: visits every tracked bid in turn (switching characters and travelling
+// with Lifestream as needed), opens its placard and reads the result prompt that pops up on its own.
+// A lost bid takes the refund and moves on. A won bid pauses the run and calls the player back to claim
+// it by hand; anything unexpected pauses it too, leaving the game as it is, with Retry or Skip to go on.
+// The Bids section shows the progress and the buttons in place of its table while it runs.
+public sealed unsafe class LotteryCollectHandler : IDisposable
+{
+    private enum Stage { Idle, Placard, WaitResult, AfterRefund, Paused }
+
+    private const string LostText = "better luck in the future";
+    private const string WonText  = "winner";
+
+    private static readonly TimeSpan ResultTimeout = TimeSpan.FromSeconds(6);
+    private static readonly TimeSpan StepTimeout   = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan ClickDelay    = TimeSpan.FromMilliseconds(600);
+    private static readonly TimeSpan TalkInterval  = TimeSpan.FromMilliseconds(400);
+    private static readonly TimeSpan QuietToFinish = TimeSpan.FromSeconds(2);
+
+    private sealed record Visit(HousingBidRecord Bid, CharacterRecord Char)
+    {
+        public string Plot  => $"{Bid.District} W{Bid.Ward} P{Bid.Plot}";
+        public string Label => $"{Char.Name}, {Plot}";
+    }
+
+    private readonly Configuration       config;
+    private readonly CharacterDb         characterDb;
+    private readonly CharacterSwitcher   switcher;
+    private readonly PlacardBidHandler   placardBid;
+    private readonly ClientWindowHandler clientWindow;
+    private readonly IFramework          framework;
+    private readonly IClientState        clientState;
+    private readonly IObjectTable        objectTable;
+    private readonly IChatGui            chatGui;
+    private readonly IPluginLog          log;
+
+    private Stage stage = Stage.Idle;
+    private DateTime stageStartedAt;
+    private DateTime lastActionAt;
+    private DateTime lastTalkAt;
+    private List<Visit> visits = [];
+    // The bid being worked on; everything before it is done
+    private int index;
+    private Visit? Current => index < visits.Count ? visits[index] : null;
+    // The current bid already fell back to a Lifestream trip once
+    private bool travelForced;
+    private readonly List<string> won     = [];
+    private readonly List<string> skipped = [];
+
+    // Time per refunded bid for the estimate, from the bid's start to the next one's, weighted toward recent
+    // bids so a slowdown (login queues, congestion) shows up quickly. Won, failed and skipped bids don't count.
+    private const double RecentWeight = 0.3;
+    private DateTime bidStartedAt;
+    private TimeSpan? averageBid;
+
+    public bool IsRunning => stage != Stage.Idle;
+    public bool IsPaused  => stage == Stage.Paused;
+    // Pause asked for: it takes effect once the current bid is done
+    public bool PauseRequested { get; private set; }
+    // Why the run paused, null when paused by hand
+    public string? PauseReason { get; private set; }
+    // Paused on a problem with the current bid: Retry and Skip make sense
+    public bool PausedOnError { get; private set; }
+    public string Status { get; private set; } = "";
+    public int Done      => index;
+    public int Total     => visits.Count;
+    public int Refunded  { get; private set; }
+    public IReadOnlyList<string> Won => won;
+    public string? CurrentCharacter => Current?.Char.Name;
+    public string? CurrentPlot      => Current?.Plot;
+    public LotteryCollectResult? Result { get; private set; }
+
+    // Average bid time for every bid left, less what the current one has already taken, once a bid has been
+    // timed. Never below the bids after the current one, so a slow bid doesn't run the count down to zero.
+    public TimeSpan? Remaining
+    {
+        get
+        {
+            if (averageBid is not { } avg) return null;
+            var left = Total - Done;
+            if (left <= 0) return TimeSpan.Zero;
+
+            var estimate = avg * left;
+            if (stage != Stage.Paused) estimate -= DateTime.UtcNow - bidStartedAt;
+            var floor = avg * (left - 1);
+            return estimate > floor ? estimate : floor;
+        }
+    }
+
+    // Bumped whenever a bid is removed, so the Bids list knows to reload
+    public int Version { get; private set; }
+
+    public LotteryCollectHandler(Configuration config, CharacterDb characterDb, CharacterSwitcher switcher, PlacardBidHandler placardBid,
+        ClientWindowHandler clientWindow, IFramework framework, IClientState clientState, IObjectTable objectTable, IChatGui chatGui, IPluginLog log)
+    {
+        this.config       = config;
+        this.characterDb  = characterDb;
+        this.switcher     = switcher;
+        this.placardBid   = placardBid;
+        this.clientWindow = clientWindow;
+        this.framework    = framework;
+        this.clientState  = clientState;
+        this.objectTable  = objectTable;
+        this.chatGui      = chatGui;
+        this.log          = log;
+    }
+
+    public void Start()
+    {
+        if (IsRunning) return;
+
+        var chars = characterDb.GetAll().ToDictionary(c => c.Key);
+        var found = characterDb.GetAllBids()
+            .Where(b => chars.ContainsKey(b.CharacterKey))
+            .Select(b => new Visit(b, chars[b.CharacterKey]))
+            .ToList();
+        if (found.Count == 0) { chatGui.PrintError("[HF] No tracked bids with a known character to collect."); return; }
+
+        // One character's bids back to back, the character with the oldest bid first; the logged in
+        // character goes first so the run doesn't start with a switch away and back
+        var currentKey = Player.CurrentKey(objectTable);
+        visits = [.. found
+            .GroupBy(v => v.Char.Key)
+            .OrderBy(g => g.Key == currentKey ? 0 : 1)
+            .ThenBy(g => g.Min(v => v.Bid.BidDate))
+            .SelectMany(g => g.OrderBy(v => v.Bid.BidDate))];
+
+        index          = 0;
+        Refunded       = 0;
+        averageBid     = null;
+        PauseRequested = false;
+        PauseReason    = null;
+        PausedOnError  = false;
+        Result         = null;
+        won.Clear();
+        skipped.Clear();
+        framework.Update += OnUpdate;
+        log.Info("LotteryCollect: starting with {Count} bid(s).", Total);
+        Next();
+    }
+
+    // Finishes the bid in progress first; while waiting on a prompt that would be half a step
+    public void RequestPause()
+    {
+        if (!IsRunning || IsPaused) return;
+        PauseRequested = true;
+    }
+
+    // Retries the current bid after a problem, or goes on with the next one
+    public void Resume()
+    {
+        if (!IsPaused) return;
+        PauseRequested = false;
+        PauseReason    = null;
+        PausedOnError  = false;
+        Next();
+    }
+
+    public void Skip()
+    {
+        if (!IsPaused || Current == null) return;
+        skipped.Add(Current.Label);
+        index++;
+        Resume();
+    }
+
+    public void Stop() => End(finished: false);
+
+    public void ClearResult() => Result = null;
+
+    private void End(bool finished)
+    {
+        if (stage == Stage.Idle) return;
+        framework.Update -= OnUpdate;
+        stage = Stage.Idle;
+        if (placardBid.IsRunning) placardBid.Stop();
+
+        Result = new LotteryCollectResult(finished, Total, Done, Refunded, [.. won], [.. skipped]);
+        var summary = $"{Done}/{Total} bid(s) checked, {Refunded} refund(s) taken" +
+                      (won.Count > 0 ? $", won: {string.Join("; ", won)}" : "");
+        log.Info("LotteryCollect: {State}: {Summary}", finished ? "done" : "stopped", summary);
+        chatGui.Print($"[HF] Lottery results {(finished ? "done" : "stopped")}: {summary}.");
+        if (finished) Toasts.Show("Lottery results", $"All {Total} bid(s) checked, {Refunded} refund(s) taken.");
+    }
+
+    private void Pause(string? reason, bool error)
+    {
+        PauseRequested = false;
+        PauseReason    = reason;
+        PausedOnError  = error;
+        Status         = "Paused";
+        // Paused before stopping the placard step, so its "stopped" callback is ignored
+        EnterStage(Stage.Paused);
+        if (placardBid.IsRunning) placardBid.Stop();
+        log.Info("LotteryCollect: paused: {Reason}", reason ?? "by hand");
+        if (error) chatGui.PrintError($"[HF] Collecting lottery results paused: {reason}.");
+    }
+
+    private void EnterStage(Stage next)
+    {
+        log.Debug("LotteryCollect: {From} -> {To}", stage, next);
+        stage          = next;
+        stageStartedAt = DateTime.UtcNow;
+        lastActionAt   = DateTime.MinValue;
+    }
+
+    private bool StageTimedOut(TimeSpan limit) => DateTime.UtcNow - stageStartedAt > limit;
+
+    // ── Getting to each placard ─────────────────────────────────────────────
+
+    private void Next()
+    {
+        if (Current is not { } current) { End(finished: true); return; }
+        if (PauseRequested) { Pause(null, error: false); return; }
+
+        EnterStage(Stage.Placard);
+        bidStartedAt = DateTime.UtcNow;
+
+        travelForced = false;
+        if (IsInWardNearPlacard(current))
+        {
+            log.Debug("LotteryCollect: in the ward of {Label}, walking to the nearest placard.", current.Label);
+            Status = "Walking to the placard";
+            placardBid.Start(Destination(current), null, OnPlacardDone, travel: false);
+            return;
+        }
+
+        // Same as the bid list's own button: switching characters skips the teleport when the login lands
+        // in the bid's ward
+        if (Player.CurrentKey(objectTable) != current.Char.Key)
+        {
+            log.Debug("LotteryCollect: switching for {Label}.", current.Label);
+            Status = $"Switching to {current.Char.Name}";
+            switcher.GoToBid(current.Char, current.Bid);
+            placardBid.Start(Destination(current), null, OnPlacardDone);
+            return;
+        }
+        Travel(current);
+    }
+
+    private static string Destination(Visit v) =>
+        $"{v.Char.World}, {v.Bid.District}, ward {v.Bid.Ward}, plot {v.Bid.Plot}";
+
+    private void Travel(Visit v)
+    {
+        log.Debug("LotteryCollect: travelling for {Label}.", v.Label);
+        Status = "Travelling to the plot";
+        var dest = Destination(v);
+        switcher.GoToDestination(v.Char, dest, $"Collecting lottery result {Done + 1}/{Total}");
+        placardBid.Start(dest, null, OnPlacardDone);
+    }
+
+    // The bid's character, in its ward, with a placard in walking range. The placard handler checks it's the
+    // right plot once it's open; a wrong one sends the run on with Lifestream instead.
+    private bool IsInWardNearPlacard(Visit v)
+    {
+        if (Player.CurrentKey(objectTable) != v.Char.Key) return false;
+        if (!Player.TryGetLocal(objectTable, out var player)) return false;
+
+        var housing = HousingManager.Instance();
+        if (housing == null || housing->GetCurrentWard() + 1 != v.Bid.Ward) return false;
+        if (!HousingDistricts.TerritoryIds.TryGetValue(HousingDistricts.Normalize(v.Bid.District), out var territory) ||
+            clientState.TerritoryType != territory) return false;
+
+        return GameObjects.FindNearest(objectTable, player.Position, PlacardBidHandler.PlacardSearchRange,
+            o => o.ObjectKind == ObjectKind.EventObj && o.Name.TextValue.Equals("Placard", StringComparison.OrdinalIgnoreCase)) != null;
+    }
+
+    private void OnPlacardDone(string? reason)
+    {
+        if (stage != Stage.Placard) return;
+        if (reason != null && !travelForced && placardBid.LastStopNeedsTravel && Current is { } current)
+        {
+            travelForced = true;
+            // Close the wrong plot's placard so Lifestream can move
+            var board = Addons.GetVisibleAddon(AddonNames.HousingSignBoard);
+            if (board != null) board->Close(true);
+            Travel(current);
+            return;
+        }
+        if (reason != null) { Pause(reason == "stopped" ? "the placard step was stopped" : reason, error: true); return; }
+        Status = "Reading the result";
+        EnterStage(Stage.WaitResult);
+    }
+
+    // ── The result ──────────────────────────────────────────────────────────
+
+    private void OnUpdate(IFramework _)
+    {
+        try
+        {
+            switch (stage)
+            {
+                case Stage.WaitResult:  HandleWaitResult();  break;
+                case Stage.AfterRefund: HandleAfterRefund(); break;
+            }
+        }
+        catch (Exception ex)
+        {
+            log.Error(ex, "LotteryCollect: step {Stage} failed.", stage);
+            Pause("something went wrong, see /xllog", error: true);
+        }
+    }
+
+    private void HandleWaitResult()
+    {
+        if (StageTimedOut(ResultTimeout))
+        {
+            Pause("no result prompt (results not out yet, or already collected)", error: true);
+            return;
+        }
+
+        var yesno = (AddonSelectYesno*)Addons.GetVisibleAddon(AddonNames.SelectYesno);
+        if (yesno == null || yesno->AtkUnitBase.AtkValuesCount < 1) return;
+        var text = Addons.ReadAtkString(&yesno->AtkUnitBase.AtkValues[0]);
+        if (text.Length == 0) return;
+
+        if (text.Contains(WonText, StringComparison.OrdinalIgnoreCase) &&
+            !text.Contains(LostText, StringComparison.OrdinalIgnoreCase))
+        {
+            OnWon(text);
+            return;
+        }
+
+        if (!text.Contains(LostText, StringComparison.OrdinalIgnoreCase))
+        {
+            log.Info("LotteryCollect: unknown prompt: {Text}", text);
+            Pause("unexpected prompt, left open for you", error: true);
+            return;
+        }
+
+        // Give the prompt a moment before answering, like a person would
+        if (DateTime.UtcNow - stageStartedAt < ClickDelay) return;
+        if (yesno->YesButton == null || !yesno->YesButton->IsEnabled) return;
+
+        Addons.ClickButton(&yesno->AtkUnitBase, yesno->YesButton);
+        var current = Current!;
+        log.Info("LotteryCollect: lost {Label}, took the refund.", current.Label);
+        RemoveBid(current.Bid);
+        Refunded++;
+        Status = "Refund taken";
+        EnterStage(Stage.AfterRefund);
+    }
+
+    // Clicks through any messages after the refund, closes the placard, then moves on once things are quiet
+    private void HandleAfterRefund()
+    {
+        var now = DateTime.UtcNow;
+        if (lastTalkAt < stageStartedAt) lastTalkAt = stageStartedAt;
+
+        if (Addons.GetVisibleAddon(AddonNames.SelectYesno) != null)
+        {
+            lastTalkAt = now;
+            if (StageTimedOut(StepTimeout)) Pause("the refund prompt did not close", error: true);
+            return;
+        }
+
+        var talk = Addons.GetVisibleAddon(AddonNames.Talk);
+        if (talk != null)
+        {
+            lastTalkAt = now;
+            if (StageTimedOut(StepTimeout)) { Pause("a message after the refund did not close", error: true); return; }
+            if (talk->IsReady && now - lastActionAt > TalkInterval)
+            {
+                lastActionAt = now;
+                Addons.ClickTalk(talk);
+            }
+            return;
+        }
+
+        if (now - lastTalkAt < QuietToFinish) return;
+
+        var board = Addons.GetVisibleAddon(AddonNames.HousingSignBoard);
+        if (board != null) board->Close(true);
+        TimeBid(DateTime.UtcNow - bidStartedAt);
+        index++;
+        Next();
+    }
+
+    // Never answers the prompt: claiming a plot stays a manual step. Resume goes on with the next bid.
+    private void OnWon(string text)
+    {
+        var label = Current?.Label ?? "a plot";
+        log.Info("LotteryCollect: won {Label}: {Text}", label, text);
+        won.Add(label);
+        index++;
+
+        if (config.LotteryWinSound)
+            SoundEngine.PlayConfigured(config.LotteryWinSoundPath, SoundPaths.LotteryWon, config.LotteryWinSoundVolume);
+        clientWindow.Flash();
+        Toasts.Show("Lottery won!", $"{label}\nClaim the plot yourself, the run is paused.");
+        chatGui.Print($"[HF] You won the lottery for {label}! The prompt is left open, claim the plot yourself.");
+        Pause($"Won {label}! The prompt is left open: claim the plot yourself, then Resume.", error: false);
+    }
+
+    private void TimeBid(TimeSpan took) =>
+        averageBid = averageBid is { } avg ? avg * (1 - RecentWeight) + took * RecentWeight : took;
+
+    private void RemoveBid(HousingBidRecord bid)
+    {
+        // The lottery tracker may already have removed it from the refund prompt or chat line
+        if (characterDb.GetBidsByCharacter(bid.CharacterKey).Exists(b => b.Id == bid.Id))
+            characterDb.DeleteBid(bid.Id);
+        Version++;
+    }
+
+    public void Dispose()
+    {
+        framework.Update -= OnUpdate;
+        stage = Stage.Idle;
+    }
+}
+
+public sealed record LotteryCollectResult(bool Finished, int Total, int Checked, int Refunded,
+    IReadOnlyList<string> Won, IReadOnlyList<string> Skipped);

@@ -22,7 +22,7 @@ public sealed unsafe class PlacardBidHandler : IDisposable
     private const string PrivateEntryText = "Private Individual";
     private const string FcEntryText      = "Free Company";
 
-    private const float PlacardSearchRange = 40f;
+    public const float PlacardSearchRange = 40f;
     private const float InteractRange      = 3.5f;
 
     private static readonly TimeSpan ArrivalTimeout   = TimeSpan.FromMinutes(5);
@@ -57,8 +57,15 @@ public sealed unsafe class PlacardBidHandler : IDisposable
     private IGameObject? placard;
     private bool confirmClicked;
     private DateTime lastTalkAt;
+    // Told how the run ended: null when it got where it was going, otherwise why it stopped
+    private Action<string?>? onDone;
 
     public bool IsRunning => stage != Stage.Idle;
+
+    // The last run reached the plot without a Lifestream trip and then found no placard, or another plot's:
+    // travelling to the plot properly may still work
+    public bool LastStopNeedsTravel { get; private set; }
+    private bool arrivedWithoutTrip;
 
     public PlacardBidHandler(CharacterSwitcher switcher, PointWalker pointWalker, IFramework framework,
         IClientState clientState, IObjectTable objectTable, ITargetManager targetManager, ICondition condition,
@@ -75,20 +82,27 @@ public sealed unsafe class PlacardBidHandler : IDisposable
         this.log           = log;
     }
 
-    // Call right after the travel is started, so the arrival wait sees it begin
-    public void Start(string destination, BidType? type)
+    // Call right after the travel is started, so the arrival wait sees it begin. With travel off the
+    // player is already at the plot: no Lifestream trip is waited for.
+    public void Start(string destination, BidType? type, Action<string?>? done = null, bool travel = true)
     {
         Stop();
         targetPlot = LifestreamDestination.ParsePlot(destination);
         bidType    = type;
-        tripStarted = false;
+        onDone     = done;
+        LastStopNeedsTravel = false;
+        arrivedWithoutTrip  = !travel;
+        tripStarted = !travel;
         idleSince  = DateTime.UtcNow;
         EnterStage(Stage.WaitArrival);
         framework.Update += OnUpdate;
         log.Debug("PlacardBid: armed for {Dest} (plot {Plot}), type {Type}", destination, targetPlot?.ToString() ?? "unknown", type?.ToString() ?? "none");
     }
 
-    public void Stop()
+    // Stopped from outside (a new /hw, the ward info window): a waiting caller hears "stopped"
+    public void Stop() => End("stopped");
+
+    private void End(string? reason)
     {
         if (stage == Stage.Idle) return;
         framework.Update -= OnUpdate;
@@ -96,20 +110,25 @@ public sealed unsafe class PlacardBidHandler : IDisposable
         stage          = Stage.Idle;
         placard        = null;
         confirmClicked = false;
+
+        var done = onDone;
+        onDone = null;
+        done?.Invoke(reason);
     }
 
     private void Fail(string reason)
     {
         log.Info("PlacardBid: stopped: {Reason}", reason);
-        chatGui.PrintError($"[HF] Placard bid stopped: {reason}.");
-        Stop();
+        // A caller waiting on the result reports it in its own words
+        if (onDone == null) chatGui.PrintError($"[HF] Placard bid stopped: {reason}.");
+        End(reason);
     }
 
     // No toast: the open placard or the lottery tracker's own toast already shows the result
     private void Finish(string message)
     {
         log.Debug("PlacardBid: {Message}", message);
-        Stop();
+        End(null);
     }
 
     private void EnterStage(Stage next)
@@ -165,6 +184,12 @@ public sealed unsafe class PlacardBidHandler : IDisposable
         var beforeTrip = switcher.IsSwitching || switcher.HasPendingTeleport || !clientState.IsLoggedIn;
         var busy       = LifestreamIpc.IsBusy();
         if (!beforeTrip && busy) tripStarted = true;
+        // The login found the character already in the bid's ward, so no trip is coming
+        if (!tripStarted && !beforeTrip && !busy && switcher.BidTeleportSkipped)
+        {
+            tripStarted        = true;
+            arrivedWithoutTrip = true;
+        }
 
         if (!tripStarted || beforeTrip || busy || Conditions.IsBetweenAreas(condition) || IsOccupied() ||
             !Player.TryGetLocal(objectTable, out _))
@@ -186,7 +211,12 @@ public sealed unsafe class PlacardBidHandler : IDisposable
         if (!Player.TryGetLocal(objectTable, out var player)) return;
         placard = GameObjects.FindNearest(objectTable, player.Position, PlacardSearchRange,
             o => o.ObjectKind == ObjectKind.EventObj && o.Name.TextValue.Equals(PlacardName, StringComparison.OrdinalIgnoreCase));
-        if (placard == null) { Fail("no placard nearby"); return; }
+        if (placard == null)
+        {
+            LastStopNeedsTravel = arrivedWithoutTrip;
+            Fail("no placard nearby");
+            return;
+        }
 
         targetManager.Target = placard;
         EnterStage(Stage.Approach);
@@ -242,6 +272,7 @@ public sealed unsafe class PlacardBidHandler : IDisposable
         if (targetPlot is { } want &&
             (location.Value.District != HousingDistricts.Normalize(want.District) || location.Value.Ward != want.Ward || location.Value.Plot != want.Plot))
         {
+            LastStopNeedsTravel = arrivedWithoutTrip;
             Fail($"nearest placard is {location.Value.District} W{location.Value.Ward} P{location.Value.Plot}, not W{want.Ward} P{want.Plot}");
             return;
         }

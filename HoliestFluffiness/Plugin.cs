@@ -164,7 +164,8 @@ public sealed partial class Plugin : IDalamudPlugin
         addressTravelHandler       = new AddressTravelHandler(characterDb, ChatGui, switcher.Teleport, LifestreamIpc.IsBusy);
         wardInfoWindow             = new WardInfoWindow(configuration, wardInfoHandler, apartmentSweepHandler, GameGui, DataManager, switcher.Teleport, LifestreamIpc.IsBusy,
                                          dest => { if (dest == null) placardBidHandler.Stop(); else placardBidHandler.Start(dest, null); });
-        var lotterySaleWindow      = new LotterySaleWindow(configuration, characterDb, ObjectTable, () => placardBidHandler.IsRunning);
+        var lotteryCollectHandler  = Own(new LotteryCollectHandler(configuration, characterDb, switcher, placardBidHandler, clientWindow, Framework, ClientState, ObjectTable, ChatGui, Log));
+        var lotterySaleWindow      = new LotterySaleWindow(configuration, characterDb, ObjectTable, () => placardBidHandler.IsRunning || lotteryCollectHandler.IsRunning);
         var estateQuickAddWindow   = new EstateQuickAddWindow(configuration, characterDb, GameGui,
                                          (district, ward, plot) => configWindow!.OpenAddAddressPrefilled(district, ward, plot),
                                          id => configWindow!.OpenEditAddressPrefilled(id));
@@ -244,6 +245,8 @@ public sealed partial class Plugin : IDalamudPlugin
             ActionFadeHandler        = actionFadeHandler,
             LocationDtrHandler       = locationDtrHandler,
             PvpKillHandler           = pvpKillHandler,
+            LotteryCollectHandler    = lotteryCollectHandler,
+            SwitchBusyReason         = switcher.BusyReason,
             OnSwitchCharacter        = switcher.SwitchTo,
             OnGoToBid                = switcher.GoToBid,
             OnTravelToAddress        = addressTravelHandler.Travel,

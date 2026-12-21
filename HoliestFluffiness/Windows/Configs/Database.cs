@@ -33,7 +33,14 @@ public partial class ConfigWindow
     private void DrawDatabaseSection()
     {
         BeginSection("Database", "Tracks info for your own characters only, across every world and data center you play on. " +
-            "Everything is stored in a local SQLite database on your machine, nothing is ever sent anywhere.");
+            "Everything is stored in a local SQLite database on your machine, nothing is ever sent anywhere.",
+            afterTitle: configuration.CharactersDbEnabled ? DrawTitleExportButton : null);
+
+        if (configuration.CharactersDbEnabled && csvExportMessage != null)
+        {
+            SectionRow();
+            Ui.DimmedText(csvExportMessage);
+        }
 
         ConfigCheckbox(
             "Enable character database##dbenabled",
@@ -99,6 +106,11 @@ public partial class ConfigWindow
             }
             ImGui.EndDisabled();
 
+            ImGui.Dummy(new Vector2(0, 8));
+            SectionRow();
+            Ui.GoldText("Sounds");
+            ImGui.Dummy(new Vector2(0, 2));
+
             ConfigCheckbox(
                 "Play sound when a lottery bid is placed##lotterybidsound",
                 configuration.LotteryBidSound,
@@ -106,6 +118,7 @@ public partial class ConfigWindow
                 "Plays a sound when the game confirms your lottery entry for a plot.");
 
             ImGui.BeginDisabled(!configuration.LotteryBidSound);
+            ImGui.Dummy(new Vector2(0, 2));
             DrawSoundPicker(
                 "lotterybid", "Lottery bid sound",
                 SoundEngine.Bundled(SoundPaths.LotteryBid),
@@ -115,19 +128,24 @@ public partial class ConfigWindow
                 v => configuration.LotteryBidSoundVolume = v);
             ImGui.EndDisabled();
 
-            ImGui.Dummy(new Vector2(0, 4));
-            SectionRow();
-            using (ButtonStyle())
-            {
-                DrawExportButton();
-            }
+            ImGui.Dummy(new Vector2(0, 10));
+            ConfigCheckbox(
+                "Play sound when Collect results finds a won lottery##lotterywinsound",
+                configuration.LotteryWinSound,
+                v => configuration.LotteryWinSound = v,
+                "Plays a sound when the Collect results button in Bids opens a placard you won. " +
+                "The taskbar flashes either way.");
 
-            if (csvExportMessage != null)
-            {
-                ImGui.Dummy(new Vector2(0, 2));
-                SectionRow();
-                Ui.DimmedText(csvExportMessage);
-            }
+            ImGui.BeginDisabled(!configuration.LotteryWinSound);
+            ImGui.Dummy(new Vector2(0, 2));
+            DrawSoundPicker(
+                "lotterywin", "Lottery win sound",
+                SoundEngine.Bundled(SoundPaths.LotteryWon),
+                configuration.LotteryWinSoundPath,
+                configuration.LotteryWinSoundVolume,
+                p => { configuration.LotteryWinSoundPath = p; configuration.Save(); },
+                v => configuration.LotteryWinSoundVolume = v);
+            ImGui.EndDisabled();
 
             DrawUpdater();
 
@@ -223,6 +241,17 @@ public partial class ConfigWindow
         }
 
         EndSection(10);
+    }
+
+    // Beside the big section title, nudged down so it sits on the title's middle
+    private void DrawTitleExportButton()
+    {
+        var titleH = ImGui.GetItemRectSize().Y;
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + Math.Max(0, (titleH - ImGui.GetFrameHeight()) / 2));
+        using (ButtonStyle())
+        {
+            DrawExportButton();
+        }
     }
 
     private void DrawExportButton()

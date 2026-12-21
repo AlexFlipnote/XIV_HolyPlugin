@@ -35,6 +35,9 @@ public sealed class ConfigWindowContext
     public required ActionFadeHandler ActionFadeHandler { get; init; }
     public required LocationDtrHandler LocationDtrHandler { get; init; }
     public required PvpKillHandler PvpKillHandler { get; init; }
+    public required LotteryCollectHandler LotteryCollectHandler { get; init; }
+    // Why a character switch or Lifestream trip can't start right now, or null when it can
+    public required Func<string?> SwitchBusyReason { get; init; }
     // Switch to a character by name and world
     public required Action<string, string> OnSwitchCharacter { get; init; }
     // Switch to the bid's character if needed, then travel to the plot

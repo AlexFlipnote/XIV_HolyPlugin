@@ -58,6 +58,10 @@ public sealed class CharacterSwitcher : IDisposable
     public bool HasPendingTeleport => Volatile.Read(ref pendingLifestreamArgs) != null || teleportInFlight;
     private volatile bool teleportInFlight;
 
+    // The last GoToBid login found the character already in the bid's ward and sent no teleport
+    public bool BidTeleportSkipped => bidTeleportSkipped;
+    private volatile bool bidTeleportSkipped;
+
     // The last character seen logged in, for no-kill's automatic re-login
     public string? LastKnownName  { get; private set; }
     public string? LastKnownWorld { get; private set; }
@@ -116,6 +120,7 @@ public sealed class CharacterSwitcher : IDisposable
 
     public void GoToBid(CharacterRecord rec, HousingBidRecord bid)
     {
+        bidTeleportSkipped = false;
         var args = $"{rec.World}, {bid.District}, ward {bid.Ward}, plot {bid.Plot}";
 
         if (Player.CurrentKey(objectTable) == rec.Key)
@@ -138,6 +143,7 @@ public sealed class CharacterSwitcher : IDisposable
     // Lifestream parses the destination and retries plot addresses with the current world prepended
     public void GoToDestination(CharacterRecord rec, string destination, string? toastNote = null)
     {
+        bidTeleportSkipped = false;
         if (Player.CurrentKey(objectTable) == rec.Key)
         {
             Teleport(destination);
@@ -159,6 +165,7 @@ public sealed class CharacterSwitcher : IDisposable
     // Lifestream's own /li command, which understands addresses, aliases and plain place names
     public void Teleport(string args)
     {
+        bidTeleportSkipped = false;
         try
         {
             commandManager.ProcessCommand($"/li {args}");
@@ -305,7 +312,10 @@ public sealed class CharacterSwitcher : IDisposable
 
                     var zone = loginZone;
                     if (bid != null && zone != null && HousingDistricts.Normalize(zone.District) == HousingDistricts.Normalize(bid.District) && zone.Ward == bid.Ward)
+                    {
+                        bidTeleportSkipped = true;
                         log.Debug("GoToBid: Already in {D} W{W} after login, skipping teleport.", bid.District, bid.Ward);
+                    }
                     else
                         await framework.RunOnFrameworkThread(() => Teleport(tp));
                 }
