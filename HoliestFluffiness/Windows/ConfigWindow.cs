@@ -80,7 +80,7 @@ public partial class ConfigWindow : HfWindow, IDisposable
         actionFadeHandler = ctx.ActionFadeHandler;
         locationDtrHandler = ctx.LocationDtrHandler;
         pvpKillHandler = ctx.PvpKillHandler;
-        lotteryCollect = ctx.LotteryCollectHandler;
+        lotteryRun = ctx.LotteryRunHandler;
         switchBusyReason = ctx.SwitchBusyReason;
         onSwitchCharacter = ctx.OnSwitchCharacter;
         onGoToBid = ctx.OnGoToBid;

@@ -70,7 +70,7 @@ public partial class ConfigWindow
             Seed(ConfigSection.Characters, "Cached info for every character you've logged into, including gil, MGP, houses, and tracked items.",
                 "gil mgp inventory houses submarine alt");
             Seed(ConfigSection.Bids, "Housing lottery bids tracked automatically when you place or confirm a bid.",
-                "housing lottery plot ward collect results refund won");
+                "housing lottery plot ward collect results refund won chain bids paste");
             Seed(ConfigSection.Addresses, "Saved housing plots you can teleport to by name with /ht.",
                 "ht travel teleport house plot ward lifestream address");
             Seed(ConfigSection.About, "Plugin info, credits, and appearance options.",

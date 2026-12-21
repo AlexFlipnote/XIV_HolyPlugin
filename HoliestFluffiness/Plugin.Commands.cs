@@ -152,7 +152,7 @@ public sealed partial class Plugin
             }
 
             var destination = parts.Length >= 3 ? parts[2].Trim() : null;
-            var bid = TrySplitBid(ref destination, out var bidType, out var bidError);
+            var bid = HwCommandLine.TrySplitBid(ref destination, out var bidType, out var bidError);
             if (bidError != null)
             {
                 ChatGui.PrintError($"[HF] {bidError}");
@@ -168,7 +168,7 @@ public sealed partial class Plugin
             if (string.IsNullOrEmpty(destination))
                 switcher.SwitchTo(rec.Name, rec.World);
             else
-                switcher.GoToDestination(rec, destination, bid ? $"Bidding: {BidLabel(bidType)}" : null);
+                switcher.GoToDestination(rec, destination, bid ? $"Bidding: {HwCommandLine.BidLabel(bidType)}" : null);
 
             if (bid) placardBidHandler.Start(destination!, bidType);
         }
@@ -176,45 +176,6 @@ public sealed partial class Plugin
         {
             ChatGui.PrintError("[HF] Usage: /hw WORLD INDEX [DESTINATION] [bid[:fc|:private]]  (e.g. /hw Ragnarok 2, /hw Ragnarok 2 fc, /hw Ragnarok 2 mist 5 30 bid:fc)");
         }
-    }
-
-    private static string BidLabel(BidType? type) => type switch
-    {
-        BidType.FC      => "Free Company",
-        BidType.Private => "Private",
-        _               => "Open placard only",
-    };
-
-    // Takes a trailing "bid", "bid:fc" or "bid:private" ("=" works too) off the destination. The buyer type is
-    // null for a plain "bid", which only opens the placard. error is set for a bid word with an unknown type.
-    private static bool TrySplitBid(ref string? destination, out BidType? bidType, out string? error)
-    {
-        bidType = null;
-        error   = null;
-        if (string.IsNullOrEmpty(destination)) return false;
-
-        var words = destination.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
-        var parts = words[^1].ToLowerInvariant().Split([':', '='], 2);
-        if (parts[0] != "bid") return false;
-
-        if (parts.Length == 2)
-        {
-            bidType = parts[1] switch
-            {
-                "fc" or "freecompany" or "company"     => BidType.FC,
-                "private" or "priv" or "personal" or "p" => BidType.Private,
-                _ => null,
-            };
-            if (bidType == null)
-            {
-                error = $"Unknown bid type '{parts[1]}', use bid:fc or bid:private.";
-                return true;
-            }
-        }
-
-        words.RemoveAt(words.Count - 1);
-        destination = string.Join(' ', words);
-        return true;
     }
 
     private void OnHtCommand(string command, string args)
