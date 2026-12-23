@@ -57,6 +57,14 @@ internal static unsafe class WinRt
         instance = 0;
     }
 
+    internal static int QueryInterface(nint instance, Guid interfaceId, out nint result)
+    {
+        nint value = 0;
+        var hr = ((delegate* unmanaged<nint, Guid*, nint*, int>)Slot(instance, QueryInterfaceSlot))(instance, &interfaceId, &value);
+        result = value;
+        return hr;
+    }
+
     internal static int GetPointer(nint instance, int slot, out nint result)
     {
         nint value = 0;
@@ -216,7 +224,7 @@ internal static unsafe class WinRt
     private static readonly Guid RandomAccessStreamId = new("905a0fe1-bc53-11df-8c49-001e4fc686da");
     private static readonly Guid StreamId             = new("0000000c-0000-0000-c000-000000000046");
 
-    private static void* Slot(nint instance, int slot) => (*(void***)instance)[slot];
+    internal static void* Slot(nint instance, int slot) => (*(void***)instance)[slot];
 
     [DllImport("shcore.dll")] private static extern int CreateStreamOverRandomAccessStream(nint randomAccessStream, Guid* iid, nint* stream);
 
