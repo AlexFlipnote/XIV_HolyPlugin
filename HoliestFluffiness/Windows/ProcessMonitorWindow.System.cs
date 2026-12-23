@@ -4,6 +4,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Utility;
+using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
@@ -176,9 +177,64 @@ public sealed partial class ProcessMonitorWindow
         Chart("CPU (% of all cores)", handler.CpuHistory, 0, 100);
 
         ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Spacing();
+        DrawKernelPool(m);
+
+        ImGui.Spacing();
         Ui.DimmedTextWrapped("Plugins share one .NET heap and one process, so memory cannot be split per plugin. " +
                                  "To find a leak, watch Private and .NET heap for a few minutes, then disable suspects one at a time " +
                                  "and see which one stops the climb. Per-plugin texture memory is in the Plugins tab.");
+    }
+
+    // Driver-side leaks: kernel pool grows and frees on game exit, while Private stays flat
+    private void DrawKernelPool(MemorySnapshot m)
+    {
+        if (m.SysPaged < 0) { Ui.DimmedText("Kernel pool unavailable."); return; }
+
+        var lk = m.Leak;
+        string Rate(Func<LeakRates, double> f) =>
+            lk == null || lk.SpanMin < 1 ? "-" : $"{(f(lk) >= 0 ? "+" : "-")}{Bytes((long)Math.Abs(f(lk)))}/h";
+
+        if (ImGui.BeginTable("##hdbgPool", 4, ImGuiTableFlags.SizingStretchSame))
+        {
+            Stat("System paged pool", Bytes(m.SysPaged),
+                 "Kernel memory for the whole system that can be paged out. Driver and handle leaks show up here, not in Private.");
+            Stat("System nonpaged pool", Bytes(m.SysNonPaged),
+                 "Kernel memory for the whole system that must stay in RAM. Network and GPU driver leaks often land here.");
+            Stat("Game pool", $"{Bytes(Math.Max(0, m.GamePaged))} / {Bytes(Math.Max(0, m.GameNonPaged))}",
+                 "Paged / nonpaged kernel pool charged to the game process. Driver allocations are usually not charged here, " +
+                 "so a leak can show in the system pool while this stays small.");
+            Stat("Commit", $"{Bytes(m.CommitTotal)} / {Bytes(m.CommitLimit)}",
+                 "System commit charge and its limit. When it reaches the limit, programs start crashing with out-of-memory errors.");
+
+            Stat("Sys paged /h",    Rate(r => r.SysPagedPerH),    "Growth rate of the system paged pool over the last 30 minutes.");
+            Stat("Sys nonpaged /h", Rate(r => r.SysNonPagedPerH), "Growth rate of the system nonpaged pool over the last 30 minutes.");
+            Stat("Game private /h", Rate(r => r.PrivatePerH),     "Growth rate of the game's private memory over the last 30 minutes.");
+            Stat("Handles /h", lk == null || lk.SpanMin < 1 ? "-" : $"{lk.HandlesPerH:+0;-0}/h",
+                 "Growth rate of the game's open handle count. A steady climb is a handle leak, which also grows the kernel pool.");
+            ImGui.EndTable();
+        }
+
+        if (lk == null || lk.SpanMin < LeakRates.MinSpanMin)
+        {
+            var have = lk?.SpanMin ?? 0;
+            Ui.DimmedText($"Collecting: rates settle after {LeakRates.MinSpanMin:F0} min with this window open ({have:F0} min so far).");
+        }
+        else if (lk.PoolLeak)
+        {
+            Ui.RedText($"Kernel pool is climbing {Bytes((long)lk.SysPoolPerH)}/h while game memory is flat.");
+            Ui.DimmedTextWrapped("This is a driver-side leak: something in or around the game keeps asking a driver for memory and never " +
+                                 "gives it back. It is freed when the game closes. Disable half your plugins (or leave voice chat, " +
+                                 "turn off overlays and ReShade), wait 10 minutes and see whether the rate drops, then narrow it down.");
+        }
+        else Ui.GreenText($"No kernel pool leak over the last {lk.SpanMin:F0} min.");
+
+        Chart("System kernel pool (MB, last 30 min)", handler.SysPoolHistory);
+        Chart("Game handles (last 30 min)",           handler.HandleHistory);
+
+        Ui.DimmedTextWrapped("The system pool covers every program, so close or pause other heavy apps when testing. " +
+                             "Windows does not record which plugin a kernel allocation came from; the rate is for bisecting.");
     }
 
     private static void Stat(string label, string value, string tip)

@@ -42,7 +42,8 @@ public sealed partial class ProcessMonitorWindow
             var used = m.SysTotal - m.SysAvail;
             Meter("Mem", m.SysTotal > 0 ? (double)used / m.SysTotal : 0,
                   $"game {Bytes(m.PrivateBytes)}   system {Bytes(used)} / {Bytes(m.SysTotal)}",
-                  m.SysTotal > 0 ? (double)m.PrivateBytes / m.SysTotal : 0);
+                  m.SysTotal > 0 ? (double)m.PrivateBytes / m.SysTotal : 0,
+                  verdict.Kind == "Leak" ? "pool leak" : null, Tip("Leak"));
 
             if (!double.IsNaN(m.GpuTotalPct))
             {
@@ -122,6 +123,9 @@ public sealed partial class ProcessMonitorWindow
         }
         if (m.MainThreadPct >= 85)
             return ("CPU", $"CPU bound: the main thread is at {m.MainThreadPct:F0}% of a core. Game logic and plugins set your FPS; see the Plugins tab.");
+        if (m.Leak is { PoolLeak: true } lk)
+            return ("Leak", $"Kernel pool leak: the system kernel pool grows {Bytes((long)lk.SysPoolPerH)}/h while game memory is flat. " +
+                            "It ends in out-of-memory crashes after enough hours. See the Memory tab.");
         return default;
     }
 
@@ -154,6 +158,13 @@ public sealed partial class ProcessMonitorWindow
                 sb.AppendLine($"VRAM     {Bytes(m.VramUsage)} of {Bytes(m.VramBudget)} budget");
             sb.AppendLine($"Memory   game {Bytes(m.PrivateBytes)}, .NET heap {Bytes(m.GcHeap)}, system {Bytes(m.SysTotal - m.SysAvail)} / {Bytes(m.SysTotal)}");
             sb.AppendLine($"GC       {Bytes((long)m.AllocPerSec)}/s allocated, gen2 {m.Gen2PerSec:F2}/s, pause {m.GcPausePct:F2}%");
+            if (m.SysPaged >= 0)
+            {
+                var rate = m.Leak is { SpanMin: >= 1 } lk
+                    ? $", {(lk.SysPoolPerH >= 0 ? "+" : "-")}{Bytes((long)Math.Abs(lk.SysPoolPerH))}/h over {lk.SpanMin:F0} min, handles {lk.HandlesPerH:+0;-0}/h"
+                    : "";
+                sb.AppendLine($"Pool     system paged {Bytes(m.SysPaged)}, nonpaged {Bytes(m.SysNonPaged)}, commit {Bytes(m.CommitTotal)} / {Bytes(m.CommitLimit)}{rate}");
+            }
             sb.AppendLine($"Disk     read {Bytes((long)m.IoReadPerSec)}/s, write {Bytes((long)m.IoWritePerSec)}/s");
             if (Verdict(m).Text is { } v) { sb.AppendLine(); sb.AppendLine(v); }
         }

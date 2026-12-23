@@ -97,6 +97,27 @@ internal sealed class MemorySnapshot
     public double GpuTotalPct = double.NaN; // 3D engine, all processes
     public long   VramUsage = -1, VramBudget;
     public string GpuName = "";
+
+    // Kernel pool. Driver-side leaks (GPU allocations, handles) grow here while Private stays flat.
+    public long   GamePaged = -1, GameNonPaged = -1;  // pool charged to the game process
+    public long   SysPaged = -1, SysNonPaged = -1;    // whole system
+    public long   CommitTotal, CommitLimit;
+    public LeakRates? Leak;
+}
+
+// Growth per hour, from a least-squares fit over the last LeakWindow of slow samples
+internal sealed class LeakRates
+{
+    public double SpanMin;
+    public double PrivatePerH, GamePagedPerH, SysPagedPerH, SysNonPagedPerH, CommitPerH; // bytes per hour
+    public double HandlesPerH;
+    public double SysPoolPerH => SysPagedPerH + SysNonPagedPerH;
+
+    public const double MinSpanMin   = 10;
+    public const double PoolLeakPerH = 512.0 * 1048576; // anything faster than this, sustained, is not normal churn
+
+    // System pool climbing while the game's own memory does not: the driver-side leak pattern
+    public bool PoolLeak => SpanMin >= MinSpanMin && SysPoolPerH >= PoolLeakPerH && PrivatePerH < SysPoolPerH * 0.25;
 }
 
 internal sealed class SpikeRecord
@@ -136,6 +157,17 @@ internal sealed class ProcessMonitorHandler : IDisposable
     public float[] PrivateHistory { get; private set; } = [];
     public float[] HeapHistory    { get; private set; } = [];
     private const int HistoryLen = 120;
+
+    // Slow series for leak rates: one point per 10 s, kept for 30 min. Lives on the handler so it survives
+    // closing the window; points are timestamped, so gaps while closed do not skew the fit.
+    private readonly record struct LeakPoint(long Ts, long Private, long GamePaged, long SysPaged, long SysNonPaged, long Commit, int Handles);
+    private readonly List<LeakPoint> leakPoints = [];
+    private long lastLeakPointTs;
+    private static readonly TimeSpan LeakWindow   = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan LeakInterval = TimeSpan.FromSeconds(10);
+    public float[] SysPoolHistory   { get; private set; } = []; // MB, slow series
+    public float[] GamePoolHistory  { get; private set; } = []; // MB, slow series
+    public float[] HandleHistory    { get; private set; } = []; // slow series
     private readonly Queue<float> cpuHist = new(), privHist = new(), heapHist = new();
 
     // Background-built per-plugin extras (hooks, textures), merged into the main-thread rows
@@ -793,6 +825,8 @@ internal sealed class ProcessMonitorHandler : IDisposable
             m.PrivateBytes = p.PrivateMemorySize64;
             m.WorkingSet   = p.WorkingSet64;
             m.Handles      = p.HandleCount;
+            m.GamePaged    = p.PagedSystemMemorySize64;
+            m.GameNonPaged = p.NonpagedSystemMemorySize64;
             m.ThreadCount  = threads.Count;
             var procCpu = p.TotalProcessorTime.Ticks;
             if (s.HasPrev) m.ProcCpuPct = Math.Clamp((procCpu - s.LastProcCpu100ns) * 100.0 / dt100ns / m.Cores, 0, 100);
@@ -804,6 +838,16 @@ internal sealed class ProcessMonitorHandler : IDisposable
         {
             m.SysTotal = (long)ms.ullTotalPhys;
             m.SysAvail = (long)ms.ullAvailPhys;
+        }
+
+        var perf = new PERFORMANCE_INFORMATION { cb = (uint)Marshal.SizeOf<PERFORMANCE_INFORMATION>() };
+        if (K32GetPerformanceInfo(ref perf, perf.cb))
+        {
+            var page = (long)perf.PageSize;
+            m.SysPaged    = (long)perf.KernelPaged    * page;
+            m.SysNonPaged = (long)perf.KernelNonpaged * page;
+            m.CommitTotal = (long)perf.CommitTotal    * page;
+            m.CommitLimit = (long)perf.CommitLimit    * page;
         }
 
         var gci = GC.GetGCMemoryInfo();
@@ -886,6 +930,7 @@ internal sealed class ProcessMonitorHandler : IDisposable
         s.HasPrev = true;
         if (first) return; // first pass only seeds deltas; percentages would read as zero
 
+        m.Leak  = SampleLeak(m, wall);
         Threads = threads;
         Memory  = m;
         Modules = modules;
@@ -900,6 +945,47 @@ internal sealed class ProcessMonitorHandler : IDisposable
         CpuHistory     = Push(cpuHist,  (float)m.ProcCpuPct);
         PrivateHistory = Push(privHist, m.PrivateBytes / 1048576f);
         HeapHistory    = Push(heapHist, m.GcHeap / 1048576f);
+    }
+
+    private LeakRates? SampleLeak(MemorySnapshot m, long now)
+    {
+        if (m.SysPaged < 0) return null;
+        if (lastLeakPointTs == 0 || Stopwatch.GetElapsedTime(lastLeakPointTs, now) >= LeakInterval)
+        {
+            lastLeakPointTs = now;
+            leakPoints.Add(new LeakPoint(now, m.PrivateBytes, Math.Max(0, m.GamePaged), m.SysPaged, m.SysNonPaged, m.CommitTotal, m.Handles));
+            leakPoints.RemoveAll(pt => Stopwatch.GetElapsedTime(pt.Ts, now) > LeakWindow);
+            SysPoolHistory  = leakPoints.Select(pt => (pt.SysPaged + pt.SysNonPaged) / 1048576f).ToArray();
+            GamePoolHistory = leakPoints.Select(pt => pt.GamePaged / 1048576f).ToArray();
+            HandleHistory   = leakPoints.Select(pt => (float)pt.Handles).ToArray();
+        }
+        if (leakPoints.Count < 3) return null;
+
+        var t0 = leakPoints[0].Ts;
+        var xs = leakPoints.Select(pt => Stopwatch.GetElapsedTime(t0, pt.Ts).TotalHours).ToArray();
+        double PerH(Func<LeakPoint, double> y) => Slope(xs, leakPoints.Select(y).ToArray());
+        return new LeakRates
+        {
+            SpanMin         = xs[^1] * 60,
+            PrivatePerH     = PerH(pt => pt.Private),
+            GamePagedPerH   = PerH(pt => pt.GamePaged),
+            SysPagedPerH    = PerH(pt => pt.SysPaged),
+            SysNonPagedPerH = PerH(pt => pt.SysNonPaged),
+            CommitPerH      = PerH(pt => pt.Commit),
+            HandlesPerH     = PerH(pt => pt.Handles),
+        };
+    }
+
+    // Least-squares slope; steadier than first-vs-last against one-off spikes
+    private static double Slope(double[] x, double[] y)
+    {
+        double mx = x.Average(), my = y.Average(), num = 0, den = 0;
+        for (var i = 0; i < x.Length; i++)
+        {
+            num += (x[i] - mx) * (y[i] - my);
+            den += (x[i] - mx) * (x[i] - mx);
+        }
+        return den > 0 ? num / den : 0;
     }
 
     private static float[] Push(Queue<float> q, float v)
@@ -1033,6 +1119,16 @@ internal sealed class ProcessMonitorHandler : IDisposable
         public ulong ReadTransferCount, WriteTransferCount, OtherTransferCount;
     }
     [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX ms);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PERFORMANCE_INFORMATION
+    {
+        public uint  cb;
+        public nuint CommitTotal, CommitLimit, CommitPeak, PhysicalTotal, PhysicalAvailable, SystemCache;
+        public nuint KernelTotal, KernelPaged, KernelNonpaged, PageSize;
+        public uint  HandleCount, ProcessCount, ThreadCount;
+    }
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern bool K32GetPerformanceInfo(ref PERFORMANCE_INFORMATION pi, uint cb);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GetModuleHandleExW(uint flags, nint addr, out nint hMod);
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] private static extern uint GetModuleFileNameW(nint hMod, char[] buf, int size);
     [DllImport("ntdll.dll")] private static extern int NtQueryInformationThread(nint h, int cls, out nint info, int len, nint retLen);
