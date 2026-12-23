@@ -6,7 +6,7 @@ using HoliestFluffiness.Windows;
 
 namespace HoliestFluffiness;
 
-// Chat commands: one table registered and removed in a loop, then the handlers
+// Chat commands: one table registered and removed in a loop (and listed by /hhelp), then the handlers
 public sealed partial class Plugin
 {
     private const string MediaCommand  = "/media";
@@ -18,45 +18,54 @@ public sealed partial class Plugin
     {
         commands =
         [
+            ("/hhelp", new CommandInfo((_, _) => commandListWindow.Toggle())
+            {
+                HelpMessage = "List every command. Also /hcmd."
+            }),
+            ("/hcmd", new CommandInfo((_, _) => commandListWindow.Toggle())
+            {
+                HelpMessage = "Alias for /hhelp.",
+                ShowInHelp  = false,
+            }),
             ("/hf", new CommandInfo(OnCommand)
             {
-                HelpMessage = "Open The Holiest Fluffiness settings. Use '/hf about' for the about page, '/hf ping' for the ping chart, '/hf foodcheck' to run a food check, '/hf notes' (or '/notes') to open the notes window, '/hf house' for the private house reminder, '/hf chr' (or '/hchr') for the character settings folder."
+                HelpMessage = "Open settings. Pages and tools: /hf about, ping, foodcheck, notes, house, chr, hdebug."
             }),
             ("/hw", new CommandInfo(OnHwCommand)
             {
-                HelpMessage = "Open the character list. /hw SEARCH fuzzy-finds a character, /hw WORLD INDEX switches to a slot, and /hw WORLD INDEX DESTINATION also travels after login (e.g. /hw Ragnarok 2 fc, or /hw Ragnarok 2 mist 5 30). Add \"bid\" after a plot address to open its placard on arrival, or \"bid:fc\" / \"bid:private\" to also enter its lottery."
+                HelpMessage = "Open the character list, or switch: /hw SEARCH, or /hw WORLD SLOT [DESTINATION] to also travel, e.g. /hw Ragnarok 2 fc. After a plot address, bid opens its placard; bid:fc or bid:private also enters the lottery."
             }),
             ("/hw+", new CommandInfo((_, args) => switcher.Cycle(+1, args))
             {
-                HelpMessage = "Switch to the next character on your current world (cycles through slots 1-8). An optional trailing DESTINATION also travels after login, e.g. /hw+ fc."
+                HelpMessage = "Switch to the next character on this world. Add a destination to travel too, e.g. /hw+ fc."
             }),
             ("/hw-", new CommandInfo((_, args) => switcher.Cycle(-1, args))
             {
-                HelpMessage = "Switch to the previous character on your current world (cycles through slots 1-8). An optional trailing DESTINATION also travels after login, e.g. /hw- fc."
+                HelpMessage = "Switch to the previous character on this world. Add a destination to travel too, e.g. /hw- fc."
             }),
             ("/ht", new CommandInfo(OnHtCommand)
             {
-                HelpMessage = "Teleport to a saved address by name; partial names work (e.g. /ht home). /ht alone opens the Addresses list. Needs the character database and Lifestream."
+                HelpMessage = "Teleport to a saved address, e.g. /ht home (partial names work). Alone, opens Addresses. Needs the character database and Lifestream."
             }),
             (NearbyCommand, new CommandInfo(OnNearbyCommand)
             {
-                HelpMessage = "Toggle the Nearby Players window."
+                HelpMessage = "Toggle nearby players."
             }),
             ("/foodcheck", new CommandInfo((_, _) => foodCheckHandler.ForceCheck())
             {
-                HelpMessage = "Run a food check on the current party (alias for /hf foodcheck)."
+                HelpMessage = "Run a food check on your party."
             }),
             ("/fates", new CommandInfo((_, _) => fateListWindow.Toggle())
             {
-                HelpMessage = "Toggle the Active FATEs window."
+                HelpMessage = "Toggle active FATEs."
             }),
             ("/notes", new CommandInfo((_, _) => notesWindow.Toggle())
             {
-                HelpMessage = "Toggle the Notes window."
+                HelpMessage = "Toggle notes."
             }),
             ("/wardinfo", new CommandInfo(OnWardInfoCommand)
             {
-                HelpMessage = "Show a resizable, standalone Ward Info window (usable anywhere, browses cached data from this session). Close it with its own close button."
+                HelpMessage = "Open ward info anywhere, using data cached this session. Also /wi."
             }),
             ("/wi", new CommandInfo(OnWardInfoCommand)
             {
@@ -65,15 +74,15 @@ public sealed partial class Plugin
             }),
             (MediaCommand, new CommandInfo(OnMediaCommand)
             {
-                HelpMessage = "Open the media controls window for what is playing on your PC. /media toggle, play, pause, next, prev or now (prints the current song) work directly."
+                HelpMessage = "Open media controls, or use directly: /media toggle, play, pause, next, prev, now."
             }),
             ("/hchr", new CommandInfo(OnHchrCommand)
             {
-                HelpMessage = "Show your character's FFXIV_CHR settings folder, with copy and open buttons. /hchr dir prints the path to chat as a link that opens it. With the character database on, it can also copy keybinds, HUD layout, hotbars and more to your other characters."
+                HelpMessage = "Show your character's settings folder, and copy settings to other characters. /hchr dir prints a link to it in chat."
             }),
             ("/hdebug", new CommandInfo((_, _) => processMonitorWindow.Toggle())
             {
-                HelpMessage = "Toggle hdebug: per-plugin frame cost, frame spikes, CPU/GPU/VRAM, threads, injected DLLs, disk, network and memory. Also '/hf hdebug'."
+                HelpMessage = "Toggle the performance monitor: plugin frame cost, CPU, GPU, memory, disk and network."
             }),
         ];
         foreach (var (name, info) in commands)

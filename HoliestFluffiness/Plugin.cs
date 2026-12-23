@@ -73,6 +73,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly CharacterFolderHandler characterFolderHandler;
     private readonly NearbyWindow nearbyWindow;
     private readonly FateListWindow fateListWindow;
+    private readonly CommandListWindow commandListWindow;
     private readonly PingChartWindow pingChartWindow;
     private readonly ProcessMonitorWindow processMonitorWindow;
     private readonly MediaHandler mediaHandler;
@@ -202,6 +203,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
         // Tools
         fateListWindow       = new FateListWindow(FateTable, TextureProvider);
+        commandListWindow    = new CommandListWindow(() => commands);
         pingChartWindow      = new PingChartWindow(serverInfoHandler);
         var fpsChartWindow   = new FpsChartWindow(serverInfoHandler);
         var processMonitor   = Own(new ProcessMonitorHandler(PluginInterface, Condition, Log));
@@ -260,6 +262,7 @@ public sealed partial class Plugin : IDalamudPlugin
             nearbyWindow, fateListWindow, pingChartWindow, fpsChartWindow, foodCheckOverlay, pvpKillOverlay,
             notesWindow, notePreviewWindow, wardInfoWindow, lotterySaleWindow, estateQuickAddWindow,
             apartmentSweepWindow, houseReminderWindow, characterFolderWindow, mediaWindow, processMonitorWindow,
+            commandListWindow,
         ];
         foreach (var window in windows)
             windowSystem.AddWindow(window);
