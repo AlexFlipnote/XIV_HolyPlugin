@@ -24,17 +24,17 @@
             "fluffiness",
             "cute"
         ],
-        "AssemblyVersion": "1.1.12",
+        "AssemblyVersion": "1.1.13",
         "DalamudApiLevel": 15,
         "IconUrl": "https://raw.githubusercontent.com/AlexFlipnote/XIV_HolyPlugin/master/HoliestFluffiness/Images/icon.png",
         "ImageUrls": [],
         "IsHide": false,
         "IsTestingExclusive": false,
-        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.12/latest.zip",
-        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.12/latest.zip",
-        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.12/latest.zip",
-        "Changelog": "Indicators:\n- Fixed \"Hide MP bars\" keeping MP bars hidden in PvP, where every job uses MP. They now come back when you enter PvP and hide again when you leave.",
-        "DownloadCount": 732,
-        "LastUpdate": 1798066328
+        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.13/latest.zip",
+        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.13/latest.zip",
+        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.13/latest.zip",
+        "Changelog": "Media:\n- Fixed a memory leak in the app volume control: checking the volume every second left audio sessions open, which slowly filled Windows' kernel memory (paged pool).",
+        "DownloadCount": 734,
+        "LastUpdate": 1798069172
     }
 ]
