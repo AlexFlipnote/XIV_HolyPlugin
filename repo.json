@@ -24,17 +24,17 @@
             "fluffiness",
             "cute"
         ],
-        "AssemblyVersion": "1.1.10",
+        "AssemblyVersion": "1.1.11",
         "DalamudApiLevel": 15,
         "IconUrl": "https://raw.githubusercontent.com/AlexFlipnote/XIV_HolyPlugin/master/HoliestFluffiness/Images/icon.png",
         "ImageUrls": [],
         "IsHide": false,
         "IsTestingExclusive": false,
-        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.10/latest.zip",
-        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.10/latest.zip",
-        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.10/latest.zip",
-        "Changelog": "hdebug:\n- New GPU column in the Plugins tab: shows which plugins reach the GPU outside Dalamud. \"hooks D3D\" means hooks inside D3D11, DXGI or the GPU driver; \"direct\" means the plugin's code uses D3D/DXGI itself, so it can create GPU memory the Textures column never sees.\n- Hover a cell to see the hooked DLLs and the D3D interfaces used; types from a bundled library name that library. Sort by the column to get the list of suspects.\n- Copy report now ends with a \"GPU access outside Dalamud\" list.",
-        "DownloadCount": 714,
-        "LastUpdate": 1798042879
+        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.11/latest.zip",
+        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.11/latest.zip",
+        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.11/latest.zip",
+        "Changelog": "Commands:\n- New /hhelp command (also /hcmd): a window listing every command and what it does.\n- Shorter help texts for all commands, also in Dalamud's own command help.\n\nHousing:\n- The ward info search now understands wards, plots and sizes as well as owners, e.g. \"ward 5\", \"plot 12\", \"w5 large\". Regex search can match them too.\n- Clicking a plot in the ward info panel now travels there while the ward menu is open; the menu is closed first.\n\nDatabase:\n- Right-click a table header and tick \"Auto-fit columns\" to keep every column fitted to its content. \"Size all columns\" turns it on too, and dragging a column border turns it off. It is remembered per table and replaces the Reset widths button.",
+        "DownloadCount": 722,
+        "LastUpdate": 1798050593
     }
 ]
