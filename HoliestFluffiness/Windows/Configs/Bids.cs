@@ -409,7 +409,7 @@ public partial class ConfigWindow
             return;
         }
 
-        DrawTableToolbar(ref bidFilter, "##bidfilter", LoadBids, "Refresh##bidrefresh", "##bidtable",
+        DrawTableToolbar(ref bidFilter, "##bidfilter", LoadBids, "Refresh##bidrefresh",
             () => DrawCollectButton(bidCount));
 
         int? pendingDelete = null;

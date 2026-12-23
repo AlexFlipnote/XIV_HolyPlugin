@@ -38,11 +38,79 @@ internal static class ConfigTable
     // ImGui's SpecsDirty only fires on user sort changes.
     private static readonly Dictionary<string, object?> lastSortedRows = new();
 
-    // Tables whose column widths go back to their defaults on the next draw. Only widths:
-    // ImGui's own reset would also unhide and reorder columns, which users set on purpose.
-    private static readonly HashSet<string> pendingWidthResets = [];
+    // Auto width: picking "Size all columns" or ticking "Auto-fit columns" in the header menu keeps every column fitted to its content from
+    // then on, until the user drags a column border. Remembered per table across sessions.
+    private static unsafe void ApplyAutoWidths(string tableId, int columnCount)
+    {
+        if (Theme.Config?.AutoWidthTables.Contains(tableId) != true) return;
+        var table = ImGuiP.GetCurrentTable();
+        for (int i = 0; i < columnCount; i++)
+        {
+            // One frame's worth of what the menu entry itself queues; off-screen columns need their items
+            // submitted too, or they would measure as empty
+            var column = &table.Columns.Data[i];
+            column->CannotSkipItemsQueue = 1;
+            column->AutoFitQueue         = 1;
+        }
+    }
 
-    internal static void RequestWidthReset(string tableId) => pendingWidthResets.Add(tableId);
+    // Puts a checkable "Auto-fit columns" at the top of ImGui's own header menu. Beginning the same popup first
+    // makes ImGui append its entries below ours, so this must run before the first row, where it draws them.
+    private static void DrawAutoWidthMenuItem(string tableId)
+    {
+        if (Theme.Config is not { } config) return;
+        var table = ImGuiP.GetCurrentTable();
+        if (!table.Flags.HasFlag(ImGuiTableFlags.Resizable)) return;
+        if (!table.IsContextPopupOpen || table.InstanceCurrent != table.InstanceInteracted) return;
+
+        // Same id and flags as TableUpdateLayout uses
+        var popupId = ImGuiP.ImHashStr("##ContextMenu", seed: table.ID);
+        if (!ImGuiP.BeginPopupEx(popupId, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoSavedSettings))
+            return;
+
+        var isAuto = config.AutoWidthTables.Contains(tableId);
+        if (ImGui.MenuItem("Auto-fit columns##hfautofit", "", isAuto))
+        {
+            if (isAuto) config.AutoWidthTables.Remove(tableId);
+            else config.AutoWidthTables.Add(tableId);
+            config.Save();
+        }
+        ImGui.Separator();
+        ImGui.EndPopup();
+    }
+
+    // Call after the first row: ImGui handles border drags and draws the header menu while laying that out
+    private static unsafe void TrackAutoWidths(string tableId, int columnCount)
+    {
+        if (Theme.Config is not { } config) return;
+        var table = ImGuiP.GetCurrentTable();
+
+        if (config.AutoWidthTables.Contains(tableId))
+        {
+            // A plain click on a border isn't a resize yet
+            if (table.ResizedColumn != -1 && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 1f))
+            {
+                config.AutoWidthTables.Remove(tableId);
+                config.Save();
+            }
+            return;
+        }
+
+        // Only "Size all columns" leaves exactly this value on every visible column at this point: the fit of a
+        // new table counts down 3, 1, 0, and sizing a single column touches just that one
+        var visible = 0;
+        for (int i = 0; i < columnCount; i++)
+        {
+            var column = &table.Columns.Data[i];
+            if (column->IsEnabled == 0) continue;
+            if (column->AutoFitQueue != 1 << 1) return;
+            visible++;
+        }
+        if (visible == 0) return;
+
+        config.AutoWidthTables.Add(tableId);
+        config.Save();
+    }
 
     // The leftmost visible column has no left divider for margin, so it needs a nudge.
     // Reordering can change which one that is, so find it fresh each frame by screen X.
@@ -83,33 +151,15 @@ internal static class ConfigTable
             ImGui.TableSetupColumn(col.Label, flags, col.WidthOrWeight, col.UserId);
         }
 
-        // Must run before the first row: ImGui locks the layout there and rejects width changes after
-        if (pendingWidthResets.Remove(tableId))
-        {
-            var table = ImGuiP.GetCurrentTable();
-            for (int i = 0; i < columns.Count; i++)
-            {
-                var col = columns[i];
-                if (col.Flags.HasFlag(ImGuiTableColumnFlags.WidthFixed) && col.WidthOrWeight > 0)
-                {
-                    ImGuiP.TableSetColumnWidth(i, col.WidthOrWeight);
-                    continue;
-                }
-                // What TableSetColumnWidthAutoAll does per column. TableSetColumnWidthAutoSingle can't be used
-                // in a loop: it stores one column index on the table, so each call replaces the last.
-                unsafe
-                {
-                    var column = &table.Columns.Data[i];
-                    column->CannotSkipItemsQueue = 1 << 0;
-                    column->AutoFitQueue         = 1 << 1;
-                }
-            }
-        }
-
         int leftmostIdx;
         using (Styles.TableHeader())
         {
+            // Must run before the first row: ImGui locks the layout there and rejects width changes after
+            DrawAutoWidthMenuItem(tableId);
+            ApplyAutoWidths(tableId, columns.Count);
+
             ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
+            TrackAutoWidths(tableId, columns.Count);
 
             leftmostIdx = LeftmostVisibleColumn(columns.Count);
 
@@ -163,9 +213,8 @@ internal static class ConfigTable
 public partial class ConfigWindow
 {
     // Filter + Refresh row, shared by every table section
-    // tableId adds a button that puts that table's column widths back to their defaults
     // trailing draws extra controls at the end of the row, after the shared buttons
-    private void DrawTableToolbar(ref string filter, string filterId, Action onRefresh, string refreshId, string? tableId = null, Action? trailing = null)
+    private void DrawTableToolbar(ref string filter, string filterId, Action onRefresh, string refreshId, Action? trailing = null)
     {
         SectionRow();
         ImGui.SetNextItemWidth(180f);
@@ -177,12 +226,6 @@ public partial class ConfigWindow
         using (ButtonStyle())
         {
             if (ImGui.Button(refreshId)) onRefresh();
-            if (tableId != null)
-            {
-                ImGui.SameLine();
-                if (ImGui.Button($"Reset widths##{tableId}")) ConfigTable.RequestWidthReset(tableId);
-                Ui.TooltipOnHover("Put every column back to its default width. Hidden columns and column order stay as they are.");
-            }
         }
         if (trailing != null) { ImGui.SameLine(); trailing(); }
 

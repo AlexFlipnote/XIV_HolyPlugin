@@ -158,7 +158,7 @@ public partial class ConfigWindow
             "Characters",
             "Shows cached info for every character you've logged into, including gil, MGP, houses, and tracked items like FC submarine materials.");
 
-        DrawTableToolbar(ref charFilter, "##charfilter", LoadCharacters, "Refresh##charrefresh", "##chardb");
+        DrawTableToolbar(ref charFilter, "##charfilter", LoadCharacters, "Refresh##charrefresh");
 
         string? pendingReset = null;
         string? pendingDelete = null;

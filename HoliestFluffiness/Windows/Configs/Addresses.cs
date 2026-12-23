@@ -282,7 +282,7 @@ public partial class ConfigWindow
             }
         }
 
-        DrawTableToolbar(ref addressFilter, "##addrfilter", LoadAddresses, "Refresh##addrrefresh", "##addrtable", DrawAddButton);
+        DrawTableToolbar(ref addressFilter, "##addrfilter", LoadAddresses, "Refresh##addrrefresh", DrawAddButton);
 
         int? pendingDelete = null;
         var columns = BuildAddressColumns(lifestreamOn, id => pendingDelete = id);

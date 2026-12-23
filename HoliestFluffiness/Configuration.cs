@@ -303,6 +303,9 @@ public class Configuration : IPluginConfiguration
     public const float DefaultPvpKillTextScale  = 1f;
     public const float DefaultPvpKillTextHeight = 0.25f;
 
+    // Tables (by table id) whose columns keep fitting their content until the user drags one
+    public HashSet<string> AutoWidthTables { get; set; } = [];
+
     private IDalamudPluginInterface pluginInterface = null!;
 
     public void Initialize(IDalamudPluginInterface pi)
