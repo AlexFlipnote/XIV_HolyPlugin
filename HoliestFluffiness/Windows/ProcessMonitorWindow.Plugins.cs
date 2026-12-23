@@ -72,7 +72,7 @@ public sealed partial class ProcessMonitorWindow
         var flags = ImGuiTableFlags.ScrollY | ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV |
                     ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Sortable | ImGuiTableFlags.Resizable |
                     ImGuiTableFlags.Hideable | ImGuiTableFlags.Reorderable;
-        if (!ImGui.BeginTable("##hdbgPlugins", 9, flags, ScrollTableSize())) return;
+        if (!ImGui.BeginTable("##hdbgPlugins", 10, flags, ScrollTableSize())) return;
 
         ImGui.TableSetupScrollFreeze(0, 1);
         ImGui.TableSetupColumn("Plugin",   ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.NoHide, 3f);
@@ -84,13 +84,14 @@ public sealed partial class ProcessMonitorWindow
         ImGui.TableSetupColumn("Hooks",    ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.PreferSortDescending, 0.6f);
         ImGui.TableSetupColumn("Textures", ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.PreferSortDescending, 1f);
         ImGui.TableSetupColumn("Trend",    ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.PreferSortDescending, 1.1f);
+        ImGui.TableSetupColumn("GPU",      ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.PreferSortDescending, 0.9f);
 
         // Manual header row so each header can carry a tooltip with that column's totals
         var hoveredHeader = -1;
         using (Styles.TableHeader())
         {
             ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
-            for (var i = 0; i <= PCTrend; i++)
+            for (var i = 0; i <= PCGpu; i++)
             {
                 if (!ImGui.TableSetColumnIndex(i)) continue;
                 ImGui.TableHeader(ImGui.TableGetColumnName(i));
@@ -118,6 +119,7 @@ public sealed partial class ProcessMonitorWindow
                 PCHooks  => a.Hooks.CompareTo(b.Hooks),
                 PCTex    => a.TexBytes.CompareTo(b.TexBytes),
                 PCTrend  => a.TexGrowth.CompareTo(b.TexGrowth),
+                PCGpu    => GpuRank(a).CompareTo(GpuRank(b)),
                 _        => a.TotalAvg.CompareTo(b.TotalAvg),
             };
             return asc ? c : -c;
@@ -159,6 +161,13 @@ public sealed partial class ProcessMonitorWindow
                 if (p.TexCount > 0) ImGui.TextUnformatted($"{Bytes(p.TexBytes)} ({p.TexCount})"); else Ui.DimmedText("-");
             }
             if (ImGui.TableSetColumnIndex(PCTrend)) DrawTrend(p);
+            if (ImGui.TableSetColumnIndex(PCGpu))
+            {
+                if (p.GpuHooks.Length > 0)      Ui.ColoredText(Theme.ColOrange, "hooks D3D");
+                else if (p.GpuTypes.Length > 0) Ui.GoldText("direct");
+                else                            Ui.DimmedText("-");
+                if (p.UsesGpu && ImGui.IsItemHovered()) GpuTooltip(p);
+            }
 
             if (hovered) PluginTooltip(p);
         }
@@ -168,11 +177,12 @@ public sealed partial class ProcessMonitorWindow
 
     // Totals across every loaded plugin (not just the filtered rows), for the column header tooltips
     private readonly record struct PluginTotals(int Loaded, int Installed, int Dev, double Frame, double Draw, double Update,
-                                                string? PeakName, double Peak, int Hooks, int TexCount, long TexBytes, long TexGrowth);
+                                                string? PeakName, double Peak, int Hooks, int TexCount, long TexBytes, long TexGrowth,
+                                                int GpuHooking, int GpuDirect);
 
     private PluginTotals ComputeTotals(List<PluginStatRow> plugins, double frameMs)
     {
-        int loaded = 0, dev = 0, hooks = 0, texCount = 0;
+        int loaded = 0, dev = 0, hooks = 0, texCount = 0, gpuHooking = 0, gpuDirect = 0;
         double total = 0, draw = 0, upd = 0, peak = 0;
         long texBytes = 0, growth = 0;
         string? peakName = null;
@@ -189,10 +199,12 @@ public sealed partial class ProcessMonitorWindow
             texBytes += p.TexBytes;
             growth   += p.TexGrowth;
             if (p.Peak > peak) { peak = p.Peak; peakName = p.Name; }
+            if (p.GpuHooks.Length > 0) gpuHooking++;
+            else if (p.GpuTypes.Length > 0) gpuDirect++;
         }
         var framePct = frameMs > 0 ? total / frameMs * 100 : 0;
         return new PluginTotals(loaded, Math.Max(handler.InstalledCount, loaded), dev, framePct, draw, upd,
-                                peakName, peak, hooks, texCount, texBytes, growth);
+                                peakName, peak, hooks, texCount, texBytes, growth, gpuHooking, gpuDirect);
     }
 
     // Header tooltip: the totals for that column in the accent colour, then what the column means
@@ -218,6 +230,10 @@ public sealed partial class ProcessMonitorWindow
                          "Textures the plugin created and their estimated size. A shared texture counts for each owner."),
             PCTrend  => ($"All plugins: {(t.TexGrowth >= 0 ? "+" : "-")}{Bytes(Math.Abs(t.TexGrowth))} since the window opened",
                          "Texture memory while this window has been open, one point every 5 s. A line that only climbs is a leak."),
+            PCGpu    => ($"{t.GpuHooking} hook D3D, {t.GpuDirect} use D3D directly",
+                         "Plugins that reach the GPU outside Dalamud. \"hooks D3D\": hooks inside D3D11, DXGI or the GPU driver. " +
+                         "\"direct\": its code uses D3D/DXGI interfaces, so it can create GPU memory that the Textures column never sees. " +
+                         "Everything else only draws through Dalamud. Sort by this column for the list of suspects."),
             _        => ("", ""),
         };
         if (summary.Length == 0) return;
@@ -249,6 +265,26 @@ public sealed partial class ProcessMonitorWindow
             ImGui.PlotLines($"##trend{p.InternalName}", data, data.Length, growth, Math.Max(0, lo - pad), hi + pad,
                             new Vector2(ImGui.GetContentRegionAvail().X, ImGui.GetTextLineHeight()));
         }
+    }
+
+    private static int GpuRank(PluginStatRow p) => p.GpuHooks.Length > 0 ? 2 : p.GpuTypes.Length > 0 ? 1 : 0;
+
+    private static void GpuTooltip(PluginStatRow p)
+    {
+        ImGui.BeginTooltip();
+        Ui.GoldText(p.Name);
+        if (p.GpuHooks.Length > 0)
+        {
+            Ui.DimmedText("Hooks inside");
+            foreach (var h in p.GpuHooks) ImGui.TextUnformatted($"  {h}");
+        }
+        if (p.GpuTypes.Length > 0)
+        {
+            Ui.DimmedText("Uses");
+            foreach (var t in p.GpuTypes.Take(12)) ImGui.TextUnformatted($"  {t}");
+            if (p.GpuTypes.Length > 12) Ui.DimmedText($"  ...and {p.GpuTypes.Length - 12} more");
+        }
+        ImGui.EndTooltip();
     }
 
     private static void PluginTooltip(PluginStatRow p)

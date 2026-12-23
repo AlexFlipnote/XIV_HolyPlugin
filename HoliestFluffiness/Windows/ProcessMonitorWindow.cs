@@ -26,7 +26,7 @@ public sealed partial class ProcessMonitorWindow : HfWindow
     // so holding the old reference is enough to stop the table moving.
     private List<PluginStatRow>? frozenPlugins;
 
-    private const int PCName = 0, PCFrame = 1, PCTotal = 2, PCDraw = 3, PCUpdate = 4, PCPeak = 5, PCHooks = 6, PCTex = 7, PCTrend = 8;
+    private const int PCName = 0, PCFrame = 1, PCTotal = 2, PCDraw = 3, PCUpdate = 4, PCPeak = 5, PCHooks = 6, PCTex = 7, PCTrend = 8, PCGpu = 9;
     private const int TCTid = 0, TCName = 1, TCStart = 2, TCCpu = 3, TCTime = 4;
 
     private readonly List<PluginStatRow> pluginBuf = [];

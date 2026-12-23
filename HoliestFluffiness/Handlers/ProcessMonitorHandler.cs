@@ -4,7 +4,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
+using System.Reflection.Metadata;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Loader;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Hooking;
@@ -33,6 +36,12 @@ internal sealed class PluginStatRow
     public int  Hooks;
     public int  TexCount;
     public long TexBytes;
+
+    // Direct GPU access, outside Dalamud's texture manager: hooks inside D3D/DXGI or a GPU driver ("dxgi.dll x2"),
+    // and D3D/DXGI interfaces the plugin's code uses ("ID3D11Device"). Either one can allocate GPU memory Dalamud never sees.
+    public string[] GpuHooks = [];
+    public string[] GpuTypes = [];
+    public bool UsesGpu => GpuHooks.Length > 0 || GpuTypes.Length > 0;
 
     // Since the window opened: texture MB every 5 s, and growth against the first sample
     public float[] TexTrend = [];
@@ -173,6 +182,10 @@ internal sealed class ProcessMonitorHandler : IDisposable
     // Background-built per-plugin extras (hooks, textures), merged into the main-thread rows
     private volatile Dictionary<string, (int Hooks, int TexCount, long TexBytes)> extras = new();
     private volatile Dictionary<string, (int TexCount, long TexBytes)> dalamudTex = new();
+    private volatile Dictionary<string, (string[] Hooks, string[] Types)> gpuAccess = new();
+
+    // D3D/DXGI types each assembly references; metadata never changes, and the weak table lets unloaded plugins go
+    private static readonly ConditionalWeakTable<Assembly, string[]> gpuTypeCache = new();
 
     public List<PluginStatRow> Plugins { get; private set; } = [];
     public int InstalledCount { get; private set; } // installed, loaded or not; Plugins only holds loaded ones
@@ -514,8 +527,10 @@ internal sealed class ProcessMonitorHandler : IDisposable
 
             var ex = extras;
             var tr = trends;
+            var ga = gpuAccess;
             foreach (var r in rows)
             {
+                if (ga.TryGetValue(r.InternalName, out var g)) { r.GpuHooks = g.Hooks; r.GpuTypes = g.Types; }
                 if (ex.TryGetValue(r.InternalName, out var e))
                 {
                     r.Hooks    = e.Hooks;
@@ -1010,12 +1025,29 @@ internal sealed class ProcessMonitorHandler : IDisposable
                 if (asm != null) asmToKey[asm] = key;
             }
 
-            foreach (var (asm, alive) in refl.Hooks())
+            var gpuHooks = new Dictionary<string, Dictionary<string, int>>();
+            foreach (var (asm, alive, addr) in refl.Hooks())
             {
                 if (!alive || !asmToKey.TryGetValue(asm, out var key)) continue;
                 var e = result.GetValueOrDefault(key);
                 result[key] = (e.Hooks + 1, e.TexCount, e.TexBytes);
+
+                var mod = ModuleOf(addr, s);
+                if (mod == null || !IsGpuModule(mod)) continue;
+                if (!gpuHooks.TryGetValue(key, out var mods)) gpuHooks[key] = mods = new(StringComparer.OrdinalIgnoreCase);
+                mods[mod] = mods.GetValueOrDefault(mod) + 1;
             }
+
+            var gpu = new Dictionary<string, (string[] Hooks, string[] Types)>();
+            foreach (var (asm, key) in asmToKey)
+            {
+                var types = GpuTypesOf(asm);
+                var hooks = gpuHooks.TryGetValue(key, out var mods)
+                    ? mods.OrderBy(kv => kv.Key).Select(kv => kv.Value > 1 ? $"{kv.Key} x{kv.Value}" : kv.Key).ToArray()
+                    : [];
+                if (hooks.Length > 0 || types.Length > 0) gpu[key] = (hooks, types);
+            }
+            gpuAccess = gpu;
 
             int dalCount = 0; long dalBytes = 0;
             foreach (var (owners, bytes) in refl.Textures())
@@ -1057,6 +1089,78 @@ internal sealed class ProcessMonitorHandler : IDisposable
             dalamudTex = new() { [""] = (dalCount, dalBytes) };
         }
         catch (Exception ex) { log.Debug(ex, "hdebug: extras sample failed."); }
+    }
+
+    private static string? ModuleOf(nint addr, SamplerState s)
+    {
+        if (addr == 0) return null;
+        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, addr, out var hMod) || hMod == 0)
+            return null;
+        if (!s.ModuleNames.TryGetValue(hMod, out var name))
+        {
+            var buf = new char[520];
+            var len = GetModuleFileNameW(hMod, buf, buf.Length);
+            name = System.IO.Path.GetFileName(len > 0 ? new string(buf, 0, (int)len) : "?");
+            s.ModuleNames[hMod] = name;
+        }
+        return name;
+    }
+
+    // The D3D runtime, DXGI, and the NVIDIA / AMD / Intel user-mode drivers
+    private static bool IsGpuModule(string mod) =>
+        mod.StartsWith("d3d", StringComparison.OrdinalIgnoreCase)    || mod.StartsWith("dxgi", StringComparison.OrdinalIgnoreCase) ||
+        mod.StartsWith("nvwgf", StringComparison.OrdinalIgnoreCase)  || mod.StartsWith("nvldumd", StringComparison.OrdinalIgnoreCase) ||
+        mod.StartsWith("atidxx", StringComparison.OrdinalIgnoreCase) || mod.StartsWith("amdxx", StringComparison.OrdinalIgnoreCase) ||
+        mod.StartsWith("igd1", StringComparison.OrdinalIgnoreCase)   || mod.StartsWith("igdumd", StringComparison.OrdinalIgnoreCase);
+
+    // Every assembly in the plugin's own load context, so a bundled helper library that talks to D3D counts too.
+    // Assemblies shared from Dalamud (TerraFX, ClientStructs) live elsewhere and are not scanned; what counts is
+    // whether the plugin's code itself references D3D/DXGI interfaces.
+    private static string[] GpuTypesOf(Assembly main)
+    {
+        var alc  = AssemblyLoadContext.GetLoadContext(main);
+        var asms = alc != null && alc != AssemblyLoadContext.Default ? alc.Assemblies : [main];
+        var set  = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var a in asms)
+        {
+            // Name the bundled library a type comes from, so a shared helper flagging many plugins is easy to spot
+            var lib = a == main ? "" : $" ({a.GetName().Name})";
+            foreach (var t in gpuTypeCache.GetValue(a, ScanGpuTypes))
+                set.Add(t + lib);
+        }
+        return set.ToArray();
+    }
+
+    private static unsafe string[] ScanGpuTypes(Assembly asm)
+    {
+        try
+        {
+            if (asm.IsDynamic || !asm.TryGetRawMetadata(out var blob, out var len)) return [];
+            var md  = new MetadataReader(blob, len);
+            var set = new SortedSet<string>(StringComparer.Ordinal);
+            foreach (var h in md.TypeReferences)
+            {
+                var tr = md.GetTypeReference(h);
+                Consider(md.GetString(tr.Namespace), md.GetString(tr.Name), set);
+            }
+            // Plugins that declare their own COM interfaces instead of using an interop library
+            foreach (var h in md.TypeDefinitions)
+            {
+                var td = md.GetTypeDefinition(h);
+                Consider(md.GetString(td.Namespace), md.GetString(td.Name), set);
+            }
+            return set.ToArray();
+        }
+        catch { return []; }
+
+        static void Consider(string ns, string name, SortedSet<string> set)
+        {
+            // TerraFX / Silk.NET / own interop: ID3D11Device, IDXGISwapChain. SharpDX / Vortice: SharpDX.Direct3D11.Device
+            if (name.StartsWith("ID3D1", StringComparison.Ordinal) || name.StartsWith("IDXGI", StringComparison.Ordinal))
+                set.Add(name);
+            else if (ns.Contains("Direct3D1", StringComparison.Ordinal) || ns.EndsWith(".DXGI", StringComparison.Ordinal))
+                set.Add($"{ns[(ns.LastIndexOf('.') + 1)..]}.{name}");
+        }
     }
 
     private static string ResolveStartModule(nint hThread, SamplerState s)
@@ -1256,14 +1360,15 @@ internal sealed class ProcessMonitorHandler : IDisposable
             if (ds != null) dsReset.Invoke(ds, null);
         }
 
-        public IEnumerable<(Assembly Asm, bool Alive)> Hooks()
+        public IEnumerable<(Assembly Asm, bool Alive, nint Address)> Hooks()
         {
             if (hookTracked.GetValue(null) is not IDictionary dict) yield break;
             foreach (var info in dict.Values.Cast<object>().ToList())
             {
                 if (hiAssembly.GetValue(info) is not Assembly asm) continue;
-                var alive = hiHook.GetValue(info) is IDalamudHook h && !h.IsDisposed;
-                yield return (asm, alive);
+                var hook  = hiHook.GetValue(info) as IDalamudHook;
+                var alive = hook is { IsDisposed: false };
+                yield return (asm, alive, alive ? hook!.Address : 0);
             }
         }
 

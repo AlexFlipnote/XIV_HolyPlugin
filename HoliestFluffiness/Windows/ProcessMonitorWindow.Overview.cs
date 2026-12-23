@@ -186,6 +186,19 @@ public sealed partial class ProcessMonitorWindow
                 var name = p.IsSelf ? $"{p.Name} (runs hdebug)" : p.Name;
                 sb.AppendLine($"  {p.TotalAvg,6:F3}  {Nz(p.DrawAvg),6:F3}  {Nz(p.UpdAvg),6:F3}  {p.Peak,6:F2}  {p.Hooks,5}  {tex,-15}  {name}");
             }
+
+            var gpu = handler.Plugins.Where(p => p.UsesGpu && !p.IsDalamud).OrderByDescending(p => p.GpuHooks.Length).ThenBy(p => p.Name).ToList();
+            if (gpu.Count > 0)
+            {
+                sb.AppendLine();
+                sb.AppendLine("GPU access outside Dalamud");
+                foreach (var p in gpu)
+                {
+                    var how = p.GpuHooks.Length > 0 ? $"hooks {string.Join(", ", p.GpuHooks)}" : "direct";
+                    var use = p.GpuTypes.Length > 0 ? $"  uses {string.Join(", ", p.GpuTypes.Take(4))}{(p.GpuTypes.Length > 4 ? ", ..." : "")}" : "";
+                    sb.AppendLine($"  {p.Name}: {how}{use}");
+                }
+            }
         }
 
         if (handler.Spikes.Count > 0)
