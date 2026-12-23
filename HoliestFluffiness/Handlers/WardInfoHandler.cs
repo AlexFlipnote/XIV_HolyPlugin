@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Hooking;
@@ -41,6 +42,11 @@ public sealed unsafe class WardInfoHandler : IDisposable
     // Settle time after reaching interact range (/automove drift) and after closing menus, before the next teleport
     private static readonly TimeSpan AutoSweepSettleDelay     = TimeSpan.FromSeconds(2);
 
+    // Travel from a row click: how long to wait for the menus to go, and how long they must stay gone
+    private static readonly TimeSpan MenuCloseTimeout  = TimeSpan.FromSeconds(8);
+    private static readonly TimeSpan MenuCloseInterval = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan MenuClosedSettle  = TimeSpan.FromMilliseconds(500);
+
     private enum AutoSweepStage { None, WaitForZoneChange, ApproachAetheryte, InteractWithAetheryte, SelectResidentialDistrict, SelectGoToWard, WaitForHousingMenu, SettleBeforeTeleport }
 
     private delegate void HandleHousingWardInfoDelegate(nint agentBase, nint housingWardInfoPtr);
@@ -61,6 +67,11 @@ public sealed unsafe class WardInfoHandler : IDisposable
     private int sweepMissStreak;
     private int sweepExpectedWard = -1;
     private DateTime sweepStepSentAt;
+
+    private Action? afterMenusClosed;
+    private DateTime menuCloseRequestedAt;
+    private DateTime menuCloseLastSentAt;
+    private DateTime menusLastSeenAt;
 
     public bool IsSweeping { get; private set; }
     public int SweptCount { get; private set; }
@@ -118,6 +129,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
     private void OnLogout(int type, int code)
     {
         // Stop any automation rather than carry its state into the next login
+        afterMenusClosed = null;
         if (IsAutoSweeping) CancelAutoSweepAll();
         if (IsSweeping) CancelSweep();
         ClearCache();
@@ -200,8 +212,62 @@ public sealed unsafe class WardInfoHandler : IDisposable
         IsSweeping = false;
     }
 
+    // ── Travel from a row click ─────────────────────────────────────────────
+
+    // Lifestream can't travel while the aetheryte's menus hold the player, so close them and wait to be free.
+    // Runs right away when no ward menu is open.
+    public void RunOnceMenusClosed(Action action)
+    {
+        afterMenusClosed = null; // a newer click replaces one still waiting
+        if (GetAddon() == null) { action(); return; }
+
+        if (IsSweeping) CancelSweep();
+        afterMenusClosed     = action;
+        menuCloseRequestedAt = DateTime.UtcNow;
+        menuCloseLastSentAt  = DateTime.MinValue;
+        menusLastSeenAt      = DateTime.UtcNow;
+    }
+
+    private void HandleMenuClose()
+    {
+        var now = DateTime.UtcNow;
+        if (now - menuCloseRequestedAt > MenuCloseTimeout)
+        {
+            log.Warning("WardInfo: the ward menu never closed; not travelling.");
+            Toasts.Show("Ward Info", "Could not close the ward menu, so the trip was not started.");
+            afterMenusClosed = null;
+            return;
+        }
+
+        // Closing the ward menu can bring the aetheryte's own menu back, so keep closing until none is left
+        var menuOpen = GetAddon() != null || Addons.TryGetOpenSelectMenu(out _, out _);
+        if (menuOpen && now - menuCloseLastSentAt >= MenuCloseInterval)
+        {
+            menuCloseLastSentAt = now;
+            CloseLingeringAutoSweepMenus();
+        }
+
+        if (menuOpen || IsOccupied()) { menusLastSeenAt = now; return; }
+        if (now - menusLastSeenAt < MenuClosedSettle) return;
+
+        var action = afterMenusClosed;
+        afterMenusClosed = null;
+        action?.Invoke();
+    }
+
+    private bool IsOccupied() =>
+        condition[ConditionFlag.Occupied] || condition[ConditionFlag.OccupiedInEvent] ||
+        condition[ConditionFlag.OccupiedInQuestEvent] || condition[ConditionFlag.Occupied33] ||
+        condition[ConditionFlag.OccupiedInCutSceneEvent];
+
     private void OnUpdate(IFramework _)
     {
+        if (afterMenusClosed != null)
+        {
+            HandleMenuClose();
+            return;
+        }
+
         if (IsAutoSweeping && autoSweepStage != AutoSweepStage.None)
         {
             HandleAutoSweepStage();
@@ -586,6 +652,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
         framework.Update  -= OnUpdate;
         clientState.Login  -= OnLogin;
         clientState.Logout -= OnLogout;
+        afterMenusClosed = null;
         IsSweeping = false;
         IsAutoSweeping = false;
         autoSweepStage = AutoSweepStage.None;

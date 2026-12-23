@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Text.RegularExpressions;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Plugin.Services;
@@ -27,6 +28,11 @@ public sealed class WardInfoWindow : HfWindow
     private const float WindowWidth = 430f;
 
     private readonly SearchBox search = new("wardinfosearch");
+    // "ward 5", "w5", "plot 12" and "p12" are one term each; anything else splits on spaces and commas
+    private static readonly Regex SearchTermPattern = new(
+        @"(?<kind>ward|plot|w|p)\s*(?<number>[0-9]{1,3})(?![^\s,])|(?<word>[^\s,]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private List<Func<PlotRow, bool>> searchTerms = [];
+    private int searchTermsVersion = -1;
     private bool hideOwned;
     private bool showUnrestricted = true, showFcOnly = true, showPrivateOnly = true;
     private bool showMainPlots = true, showSubdivisionPlots = true;
@@ -215,7 +221,7 @@ public sealed class WardInfoWindow : HfWindow
                 if (r.Size == 0 && !showSmall) return false;
                 if (r.Size == 1 && !showMedium) return false;
                 if (r.Size == 2 && !showLarge) return false;
-                return search.Matches(r.Entry.EstateOwnerName);
+                return MatchesSearch(r);
             }
 
             // Same table id in both views so ImGui's persisted column visibility, order and width carry over.
@@ -300,7 +306,60 @@ public sealed class WardInfoWindow : HfWindow
     }
 
     // Regex toggle glued to the left of the search box, matching NearbyWindow's search row
-    private void DrawSearchRow() => search.Draw("Search owner/FC...");
+    private void DrawSearchRow()
+    {
+        search.Draw("Search owner/FC, ward 5, plot 12, large...");
+        if (searchTermsVersion == search.Version) return;
+        searchTermsVersion = search.Version;
+        searchTerms        = ParseSearchTerms(search.Text);
+    }
+
+    // Plain text: the owner name contains all of it, or every term fits the plot. Regex: tried on the owner,
+    // then on "Ward 5 Plot 12 Large".
+    private bool MatchesSearch(PlotRow r)
+    {
+        if (search.IsEmpty) return true;
+        if (search.UseRegex)
+            return search.Matches(r.Entry.EstateOwnerName) ||
+                   search.Matches($"Ward {r.WardNumber + 1} Plot {r.PlotIndex + 1} {SizeName(r.Size)}");
+
+        // A lone letter can only usefully mean a size; nearly every owner name contains it
+        if (search.Text.Trim().Length > 1 && search.Matches(r.Entry.EstateOwnerName)) return true;
+        return searchTerms.Count > 0 && searchTerms.TrueForAll(term => term(r));
+    }
+
+    // Numbers match exactly, so "ward 1" doesn't also list ward 10; a bare number is either a ward or a plot
+    private static List<Func<PlotRow, bool>> ParseSearchTerms(string text)
+    {
+        var terms = new List<Func<PlotRow, bool>>();
+        foreach (Match match in SearchTermPattern.Matches(text))
+        {
+            if (match.Groups["number"].Success)
+            {
+                var wanted = int.Parse(match.Groups["number"].ValueSpan);
+                if (match.Groups["kind"].Value[0] is 'w' or 'W') terms.Add(r => r.WardNumber + 1 == wanted);
+                else terms.Add(r => r.PlotIndex + 1 == wanted);
+                continue;
+            }
+
+            var word = match.Groups["word"].Value;
+            if (int.TryParse(word, out var number))
+                terms.Add(r => r.WardNumber + 1 == number || r.PlotIndex + 1 == number);
+            else if (ParseSize(word) is { } size)
+                terms.Add(r => r.Size == size);
+            else
+                terms.Add(r => r.Entry.EstateOwnerName.Contains(word, StringComparison.OrdinalIgnoreCase));
+        }
+        return terms;
+    }
+
+    private static byte? ParseSize(string word) => word.ToLowerInvariant() switch
+    {
+        "s" or "small"  => 0,
+        "m" or "medium" => 1,
+        "l" or "large"  => 2,
+        _               => null,
+    };
 
     private void DrawToolbar()
     {
@@ -469,7 +528,7 @@ public sealed class WardInfoWindow : HfWindow
     }
 
     // Invisible Selectable spanning every column for full-row hover, like NearbyWindow. Tooltip shows the address.
-    // Click (standalone only) hands the address to Lifestream /li, which handles the aetheryte teleport.
+    // Click hands the address to Lifestream /li, which handles the travel; an open ward menu is closed first.
     private void DrawWardCell(PlotRow r)
     {
         var world    = WorldName(r.WorldId);
@@ -487,12 +546,16 @@ public sealed class WardInfoWindow : HfWindow
         if (ImGui.IsItemHovered())
             Ui.Tooltip($"{world}, {district}, Ward {r.WardNumber + 1} ({TenantTag(r.Tenant)}), Plot {r.PlotIndex + 1}");
 
-        if (clicked && !docked)
+        if (clicked)
         {
             lastClickedPlot = (r.WorldId, r.TerritoryTypeId, r.WardNumber, r.PlotIndex);
             var address = $"{world}, {district}, ward {r.WardNumber + 1}, plot {r.PlotIndex + 1}";
-            teleport(address);
-            openPlacard(config.WardInfoOpenPlacard && !r.Entry.IsOwned ? address : null);
+            var placard = config.WardInfoOpenPlacard && !r.Entry.IsOwned ? address : null;
+            handler.RunOnceMenusClosed(() =>
+            {
+                teleport(address);
+                openPlacard(placard);
+            });
         }
     }
 
@@ -538,6 +601,14 @@ public sealed class WardInfoWindow : HfWindow
         1 => "M",
         2 => "L",
         _ => "?",
+    };
+
+    private static string SizeName(byte? size) => size switch
+    {
+        0 => "Small",
+        1 => "Medium",
+        2 => "Large",
+        _ => "",
     };
 
     private unsafe AtkUnitBase* GetAddon()
