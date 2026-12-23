@@ -25,6 +25,10 @@ public sealed unsafe class HideMpBarsHandler : IDisposable
     private readonly IObjectTable    objectTable;
     private readonly HashSet<uint>   manaJobs;
 
+    // Set while outside PvP, so the bars we hid get restored once on entering it (every job uses MP there).
+    private bool restorePartyList;
+    private bool restoreParamWidget;
+
     public HideMpBarsHandler(Configuration config, IAddonLifecycle addonLifecycle,
         IClientState clientState, IObjectTable objectTable, IDataManager dataManager)
     {
@@ -57,10 +61,18 @@ public sealed unsafe class HideMpBarsHandler : IDisposable
 
     private void OnPartyListUpdate(AddonEvent type, AddonArgs args)
     {
-        if (!config.HideMpBarsPartyList || clientState.IsPvP) return;
+        if (!config.HideMpBarsPartyList) return;
 
         var addon = (AddonPartyList*)args.Addon.Address;
         if (addon == null) return;
+
+        if (clientState.IsPvP)
+        {
+            if (restorePartyList) ShowAllPartyMp(addon);
+            restorePartyList = false;
+            return;
+        }
+        restorePartyList = true;
 
         var player = objectTable.LocalPlayer;
         if (player == null) return;
@@ -113,13 +125,22 @@ public sealed unsafe class HideMpBarsHandler : IDisposable
 
     private void OnParamWidgetUpdate(AddonEvent type, AddonArgs args)
     {
-        if (!config.HideMpBarsParamWidget || clientState.IsPvP) return;
+        if (!config.HideMpBarsParamWidget) return;
+
+        var addon = (AtkUnitBase*)args.Addon.Address;
+        if (clientState.IsPvP)
+        {
+            if (restoreParamWidget) SetParamMpVisible(addon, true);
+            restoreParamWidget = false;
+            return;
+        }
+        restoreParamWidget = true;
 
         var player = objectTable.LocalPlayer;
         if (player == null) return;
 
         var keep = manaJobs.Contains(player.ClassJob.RowId) || LocalIsNonCombatant();
-        SetParamMpVisible((AtkUnitBase*)args.Addon.Address, keep);
+        SetParamMpVisible(addon, keep);
     }
 
     private void OnParamWidgetFinalize(AddonEvent type, AddonArgs args)
