@@ -24,17 +24,17 @@
             "fluffiness",
             "cute"
         ],
-        "AssemblyVersion": "1.1.11",
+        "AssemblyVersion": "1.1.12",
         "DalamudApiLevel": 15,
         "IconUrl": "https://raw.githubusercontent.com/AlexFlipnote/XIV_HolyPlugin/master/HoliestFluffiness/Images/icon.png",
         "ImageUrls": [],
         "IsHide": false,
         "IsTestingExclusive": false,
-        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.11/latest.zip",
-        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.11/latest.zip",
-        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.11/latest.zip",
-        "Changelog": "Commands:\n- New /hhelp command (also /hcmd): a window listing every command and what it does.\n- Shorter help texts for all commands, also in Dalamud's own command help.\n\nHousing:\n- The ward info search now understands wards, plots and sizes as well as owners, e.g. \"ward 5\", \"plot 12\", \"w5 large\". Regex search can match them too.\n- Clicking a plot in the ward info panel now travels there while the ward menu is open; the menu is closed first.\n\nDatabase:\n- Right-click a table header and tick \"Auto-fit columns\" to keep every column fitted to its content. \"Size all columns\" turns it on too, and dragging a column border turns it off. It is remembered per table and replaces the Reset widths button.",
-        "DownloadCount": 722,
-        "LastUpdate": 1798050593
+        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.12/latest.zip",
+        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.12/latest.zip",
+        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.12/latest.zip",
+        "Changelog": "Indicators:\n- Fixed \"Hide MP bars\" keeping MP bars hidden in PvP, where every job uses MP. They now come back when you enter PvP and hide again when you leave.",
+        "DownloadCount": 732,
+        "LastUpdate": 1798066328
     }
 ]
