@@ -7,7 +7,7 @@
   "ApplicableVersion": "any",
   "LoadRequiredState": 0,
   "LoadSync": false,
-  "CanUnloadAsync": true,
+  "CanUnloadAsync": false,
   "RepoUrl": "https://github.com/AlexFlipnote/XIV_HolyPlugin",
   "Tags": [
     "tweak", "utility", "login", "fc", "free company", "glamour",

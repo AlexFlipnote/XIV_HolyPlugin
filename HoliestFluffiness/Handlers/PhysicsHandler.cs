@@ -44,7 +44,9 @@ public sealed unsafe class PhysicsHandler : IDisposable
 
     private void EnableInternal()
     {
-        hook?.Enable();
+        // Without a hook the checkbox never ticks, so every click lands here again
+        if (hook == null || hook.IsEnabled) return;
+        hook.Enable();
         framework.Update += OnUpdate;
     }
 

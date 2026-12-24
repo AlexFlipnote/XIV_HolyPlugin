@@ -107,7 +107,7 @@ internal static class SoundEngine
             cachedFloats = 0;
         }
         // Outside the lock: the device's stop callback takes it
-        old?.Dispose();
+        DisposeQuietly(old);
     }
 
     private static void Start(ISampleProvider input)

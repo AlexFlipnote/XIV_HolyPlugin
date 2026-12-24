@@ -75,6 +75,7 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
     private readonly MediaHandler    media;
     private readonly IAddonLifecycle addonLifecycle;
     private readonly IGameGui        gameGui;
+    private readonly IFramework      framework;
     private readonly nint[]          hiddenText  = new nint[MaxHidden];
     private readonly nint[]          buttonNodes = new nint[Buttons.Length];
 
@@ -119,12 +120,13 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
     // The volume track's nodes, in VolumePart order; they draw with the experience bar's own parts
     private readonly nint[] volumeParts = new nint[VolumePartCount];
 
-    public MediaExpBarHandler(Configuration config, MediaHandler media, IAddonLifecycle addonLifecycle, IGameGui gameGui)
+    public MediaExpBarHandler(Configuration config, MediaHandler media, IAddonLifecycle addonLifecycle, IGameGui gameGui, IFramework framework)
     {
         this.config         = config;
         this.media          = media;
         this.addonLifecycle = addonLifecycle;
         this.gameGui        = gameGui;
+        this.framework      = framework;
 
         addonLifecycle.RegisterListener(AddonEvent.PostUpdate,          AddonNames.Exp, OnUpdate);
         addonLifecycle.RegisterListener(AddonEvent.PostRequestedUpdate, AddonNames.Exp, OnRequestedUpdate);
@@ -1089,7 +1091,12 @@ public sealed unsafe class MediaExpBarHandler : IDisposable
     public void Dispose()
     {
         addonLifecycle.UnregisterListener(OnUpdate, OnRequestedUpdate, OnFinalize);
+        // Freeing nodes the game is drawing would crash it, and a failed load can clean up on a worker thread
+        framework.RunOnFrameworkThread(TearDown).Wait();
+    }
 
+    private void TearDown()
+    {
         var addon = Addons.GetAddon(AddonNames.Exp);
         if (addon == null) return;
         if (overriding) Restore(addon);
