@@ -24,17 +24,17 @@
             "fluffiness",
             "cute"
         ],
-        "AssemblyVersion": "1.1.15",
+        "AssemblyVersion": "1.1.16",
         "DalamudApiLevel": 15,
         "IconUrl": "https://raw.githubusercontent.com/AlexFlipnote/XIV_HolyPlugin/master/HoliestFluffiness/Images/icon.png",
         "ImageUrls": [],
         "IsHide": false,
         "IsTestingExclusive": false,
-        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.15/latest.zip",
-        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.15/latest.zip",
-        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.15/latest.zip",
-        "Changelog": "Database:\n- The import list in /hchr is now sorted by world and character select slot, the same order as the Characters page.",
-        "DownloadCount": 749,
-        "LastUpdate": 1798318968
+        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.16/latest.zip",
+        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.16/latest.zip",
+        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.16/latest.zip",
+        "Changelog": "Database:\n- The updater (stale and all characters) now shows the same progress view as the house bid runs: current character, progress bar, time left and Pause, Resume and Stop. It takes over the Database page while it runs.\n- A summary at the end lists every skipped character and why.\n- The updater now keeps going when you close the settings window; use Stop to end it.\n- The character you are logged in on is saved right away instead of being logged into again, and characters visiting another world no longer hold up the run.\n- The updater and the house bid runs can no longer be started on top of each other.",
+        "DownloadCount": 753,
+        "LastUpdate": 1798328206
     }
 ]
