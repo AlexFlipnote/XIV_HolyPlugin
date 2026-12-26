@@ -15,7 +15,7 @@ namespace HoliestFluffiness.Handlers;
 // - Chain bids enters the lottery for each pasted /hw line, the same steps /hw ... bid:fc takes.
 // Anything unexpected pauses the run, leaving the game as it is, with Retry or Skip to go on. The Bids section
 // shows the progress and the buttons in place of its table while it runs.
-public sealed unsafe class LotteryRunHandler : IDisposable
+public sealed unsafe class LotteryRunHandler : BulkRun, IDisposable
 {
     private enum Stage { Idle, Placard, WaitResult, AfterRefund, Paused }
 
@@ -52,56 +52,30 @@ public sealed unsafe class LotteryRunHandler : IDisposable
     private DateTime lastActionAt;
     private DateTime lastTalkAt;
     private List<Visit> visits = [];
-    // The bid being worked on; everything before it is done
-    private int index;
-    private Visit? Current => index < visits.Count ? visits[index] : null;
+    private Visit? Current => Done < visits.Count ? visits[Done] : null;
     // The current bid already fell back to a Lifestream trip once
     private bool travelForced;
     private readonly List<string> won     = [];
     private readonly List<string> skipped = [];
     private readonly List<string> skippedRaw = [];
 
-    // Time per refunded bid for the estimate, from the bid's start to the next one's, weighted toward recent
-    // bids so a slowdown (login queues, congestion) shows up quickly. Won, failed and skipped bids don't count.
-    private const double RecentWeight = 0.3;
-    private DateTime bidStartedAt;
-    private TimeSpan? averageBid;
+    private int refunded;
+    private int placed;
 
     public LotteryRunKind Kind { get; private set; }
-    public bool IsRunning => stage != Stage.Idle;
-    public bool IsPaused  => stage == Stage.Paused;
-    // Pause asked for: it takes effect once the current bid is done
-    public bool PauseRequested { get; private set; }
-    // Why the run paused, null when paused by hand
-    public string? PauseReason { get; private set; }
-    // Paused on a problem with the current bid: Retry and Skip make sense
-    public bool PausedOnError { get; private set; }
-    public string Status { get; private set; } = "";
-    public int Done      => index;
-    public int Total     => visits.Count;
-    public int Refunded  { get; private set; }
-    public int Placed    { get; private set; }
-    public IReadOnlyList<string> Won => won;
-    public string? CurrentCharacter => Current?.Char.Name;
-    public string? CurrentPlot      => Current?.Plot;
-    public LotteryRunResult? Result { get; private set; }
+    public override bool IsRunning => stage != Stage.Idle;
+    public override bool IsPaused  => stage == Stage.Paused;
+    public override int Total      => visits.Count;
 
-    // Average bid time for every bid left, less what the current one has already taken, once a bid has been
-    // timed. Never below the bids after the current one, so a slow bid doesn't run the count down to zero.
-    public TimeSpan? Remaining
-    {
-        get
-        {
-            if (averageBid is not { } avg) return null;
-            var left = Total - Done;
-            if (left <= 0) return TimeSpan.Zero;
-
-            var estimate = avg * left;
-            if (stage != Stage.Paused) estimate -= DateTime.UtcNow - bidStartedAt;
-            var floor = avg * (left - 1);
-            return estimate > floor ? estimate : floor;
-        }
-    }
+    public override string ItemName => "bid";
+    public override string Title =>
+        !IsPaused           ? (Kind == LotteryRunKind.Chain ? "Placing chain bids" : "Collecting lottery results") :
+        PausedOnError       ? "Paused: this bid needs a look" :
+        PauseReason != null ? "Lottery won!" : "Paused";
+    public override string? CurrentLabel => Current?.Label;
+    public override string Stats => Kind == LotteryRunKind.Chain
+        ? $"Placed: {placed}"
+        : $"Refunds: {refunded}" + (won.Count > 0 ? $", won: {won.Count}" : "");
 
     // Bumped whenever a bid is removed or placed, so the Bids list knows to reload
     public int Version { get; private set; }
@@ -177,16 +151,11 @@ public sealed unsafe class LotteryRunHandler : IDisposable
 
     private void Begin(LotteryRunKind kind, List<Visit> list)
     {
-        Kind           = kind;
-        visits         = list;
-        index          = 0;
-        Refunded       = 0;
-        Placed         = 0;
-        averageBid     = null;
-        PauseRequested = false;
-        PauseReason    = null;
-        PausedOnError  = false;
-        Result         = null;
+        Kind     = kind;
+        visits   = list;
+        refunded = 0;
+        placed   = 0;
+        ResetProgress();
         won.Clear();
         skipped.Clear();
         skippedRaw.Clear();
@@ -195,35 +164,14 @@ public sealed unsafe class LotteryRunHandler : IDisposable
         Next();
     }
 
-    // Finishes the bid in progress first; while waiting on a prompt that would be half a step
-    public void RequestPause()
+    protected override void OnSkipped()
     {
-        if (!IsRunning || IsPaused) return;
-        PauseRequested = true;
+        if (Current is not { } current) return;
+        skipped.Add(current.Label);
+        if (current.Raw != null) skippedRaw.Add(current.Raw);
     }
 
-    // Retries the current bid after a problem, or goes on with the next one
-    public void Resume()
-    {
-        if (!IsPaused) return;
-        PauseRequested = false;
-        PauseReason    = null;
-        PausedOnError  = false;
-        Next();
-    }
-
-    public void Skip()
-    {
-        if (!IsPaused || Current == null) return;
-        skipped.Add(Current.Label);
-        if (Current.Raw != null) skippedRaw.Add(Current.Raw);
-        index++;
-        Resume();
-    }
-
-    public void Stop() => End(finished: false);
-
-    public void ClearResult() => Result = null;
+    public override void Stop() => End(finished: false);
 
     private void End(bool finished)
     {
@@ -234,15 +182,21 @@ public sealed unsafe class LotteryRunHandler : IDisposable
 
         // Chain lines that never got a bid in: skipped ones, then whatever a Stop left unvisited
         var leftover = Kind == LotteryRunKind.Chain
-            ? skippedRaw.Concat(visits.Skip(index).Select(v => v.Raw ?? "")).Where(l => l.Length > 0).ToList()
+            ? skippedRaw.Concat(visits.Skip(Done).Select(v => v.Raw ?? "")).Where(l => l.Length > 0).ToList()
             : [];
-        Result = new LotteryRunResult(Kind, finished, Total, Done, Kind == LotteryRunKind.Chain ? Placed : Refunded,
-            [.. won], [.. skipped], leftover);
+        var lists = new List<BulkRunList> { new("Won:", [.. won], Highlight: true), new("Skipped:", [.. skipped]) };
+        Summary = Kind == LotteryRunKind.Chain
+            ? new BulkRunSummary(finished ? "Chain bids done" : "Chain bids stopped", $"Placed {placed} of {Total} bid(s).", lists,
+                leftover.Count > 0 ? $"{leftover.Count} line(s) got no bid in." : null,
+                leftover.Count > 0
+                    ? new BulkRunCopy("Copy remaining lines", "Skipped and unreached lines, ready to paste into Chain bids again.", string.Join("\n", leftover))
+                    : null)
+            : new BulkRunSummary(finished ? "All bids checked" : "Collecting stopped", $"Checked {Done} of {Total}, {refunded} refund(s) taken.", lists);
 
         var title   = Kind == LotteryRunKind.Chain ? "Chain bids" : "Lottery results";
         var summary = Kind == LotteryRunKind.Chain
-            ? $"{Done}/{Total} line(s) done, {Placed} bid(s) placed"
-            : $"{Done}/{Total} bid(s) checked, {Refunded} refund(s) taken" + (won.Count > 0 ? $", won: {string.Join("; ", won)}" : "");
+            ? $"{Done}/{Total} line(s) done, {placed} bid(s) placed"
+            : $"{Done}/{Total} bid(s) checked, {refunded} refund(s) taken" + (won.Count > 0 ? $", won: {string.Join("; ", won)}" : "");
         log.Info("LotteryRun: {Kind} {State}: {Summary}", Kind, finished ? "done" : "stopped", summary);
         chatGui.Print($"[HF] {title} {(finished ? "done" : "stopped")}: {summary}.");
         if (finished) Toasts.Show(title, summary + ".");
@@ -250,10 +204,7 @@ public sealed unsafe class LotteryRunHandler : IDisposable
 
     private void Pause(string? reason, bool error)
     {
-        PauseRequested = false;
-        PauseReason    = reason;
-        PausedOnError  = error;
-        Status         = "Paused";
+        MarkPaused(reason, error);
         // Paused before stopping the placard step, so its "stopped" callback is ignored
         EnterStage(Stage.Paused);
         if (placardBid.IsRunning) placardBid.Stop();
@@ -273,7 +224,7 @@ public sealed unsafe class LotteryRunHandler : IDisposable
 
     // ── Getting to each placard ─────────────────────────────────────────────
 
-    private void Next()
+    protected override void Next()
     {
         if (Current is not { } current) { End(finished: true); return; }
         if (PauseRequested) { Pause(null, error: false); return; }
@@ -283,7 +234,7 @@ public sealed unsafe class LotteryRunHandler : IDisposable
         if (openBoard != null) openBoard->Close(true);
 
         EnterStage(Stage.Placard);
-        bidStartedAt = DateTime.UtcNow;
+        ItemStarted();
 
         travelForced = false;
         if (IsInWardNearPlacard(current))
@@ -352,16 +303,15 @@ public sealed unsafe class LotteryRunHandler : IDisposable
         }
         if (reason != null) { Pause(reason == "stopped" ? "the placard step was stopped" : reason, error: true); return; }
 
-        if (Current is { Enter: not null } placed)
+        if (Current is { Enter: not null } entered)
         {
             // The placard step clicked through the submission messages; the lottery tracker records the bid
-            log.Info("LotteryRun: bid placed for {Label}.", placed.Label);
+            log.Info("LotteryRun: bid placed for {Label}.", entered.Label);
             var board = Addons.GetVisibleAddon(AddonNames.HousingSignBoard);
             if (board != null) board->Close(true);
-            Placed++;
+            placed++;
             Version++;
-            TimeBid(DateTime.UtcNow - bidStartedAt);
-            index++;
+            ItemFinished();
             Next();
             return;
         }
@@ -424,7 +374,7 @@ public sealed unsafe class LotteryRunHandler : IDisposable
         var current = Current!;
         log.Info("LotteryRun: lost {Label}, took the refund.", current.Label);
         RemoveBid(current.Bid);
-        Refunded++;
+        refunded++;
         Status = "Refund taken";
         EnterStage(Stage.AfterRefund);
     }
@@ -459,8 +409,7 @@ public sealed unsafe class LotteryRunHandler : IDisposable
 
         var board = Addons.GetVisibleAddon(AddonNames.HousingSignBoard);
         if (board != null) board->Close(true);
-        TimeBid(DateTime.UtcNow - bidStartedAt);
-        index++;
+        ItemFinished();
         Next();
     }
 
@@ -470,7 +419,7 @@ public sealed unsafe class LotteryRunHandler : IDisposable
         var label = Current?.Label ?? "a plot";
         log.Info("LotteryRun: won {Label}: {Text}", label, text);
         won.Add(label);
-        index++;
+        Done++;
 
         if (config.LotteryWinSound)
             SoundEngine.PlayConfigured(config.LotteryWinSoundPath, SoundPaths.LotteryWon, config.LotteryWinSoundVolume);
@@ -479,9 +428,6 @@ public sealed unsafe class LotteryRunHandler : IDisposable
         chatGui.Print($"[HF] You won the lottery for {label}! The prompt is left open, claim the plot yourself.");
         Pause($"Won {label}! The prompt is left open: claim the plot yourself, then Resume.", error: false);
     }
-
-    private void TimeBid(TimeSpan took) =>
-        averageBid = averageBid is { } avg ? avg * (1 - RecentWeight) + took * RecentWeight : took;
 
     private void RemoveBid(HousingBidRecord bid)
     {
@@ -502,8 +448,3 @@ public enum LotteryRunKind { Collect, Chain }
 
 // One pasted chain line: Bid when it parsed, Error when it didn't. Number is the line in the pasted text.
 internal sealed record ChainLine(int Number, string Text, HwCommandLine.BidLine? Bid, string? Error);
-
-// Succeeded is refunds taken when collecting, bids placed when chaining. Leftover holds the chain lines that
-// got no bid in (skipped or never reached), ready to copy back out.
-public sealed record LotteryRunResult(LotteryRunKind Kind, bool Finished, int Total, int Checked, int Succeeded,
-    IReadOnlyList<string> Won, IReadOnlyList<string> Skipped, IReadOnlyList<string> Leftover);

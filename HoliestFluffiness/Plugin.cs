@@ -120,6 +120,7 @@ public sealed partial class Plugin : IDalamudPlugin
             noKillHandler.OnLobbyError += OnNoKillLobbyError;
             switcher = Own(new CharacterSwitcher(configuration, characterDb, loginInfoHandler, loginInfoWindow, accessoryHandler,
                 noKillHandler, Framework, ClientState, ObjectTable, Condition, ChatGui, CommandManager, Log));
+            var characterUpdateHandler = Own(new CharacterUpdateHandler(switcher, loginInfoHandler, Framework, ClientState, ObjectTable, ChatGui, Log));
             noKillWindow     = new NoKillWindow();
             charPickerWindow = new CharacterPickerWindow(switcher.SwitchTo);
             Own(new CharaSelectHandler(configuration, characterDb, AddonLifecycle, DataManager, Framework, Log, noKillHandler, switcher.SwitchTo));
@@ -227,7 +228,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 Configuration            = configuration,
                 CharacterDb              = characterDb,
                 PluginInterface          = PluginInterface,
-                ClientState              = ClientState,
                 ObjectTable              = ObjectTable,
                 TitleFont                = titleFont,
                 LoginInfoHandler         = loginInfoHandler,
@@ -249,7 +249,8 @@ public sealed partial class Plugin : IDalamudPlugin
                 ActionFadeHandler        = actionFadeHandler,
                 LocationDtrHandler       = locationDtrHandler,
                 PvpKillHandler           = pvpKillHandler,
-                LotteryRunHandler    = lotteryRunHandler,
+                LotteryRunHandler        = lotteryRunHandler,
+                CharacterUpdateHandler   = characterUpdateHandler,
                 SwitchBusyReason         = switcher.BusyReason,
                 OnSwitchCharacter        = switcher.SwitchTo,
                 OnGoToBid                = switcher.GoToBid,

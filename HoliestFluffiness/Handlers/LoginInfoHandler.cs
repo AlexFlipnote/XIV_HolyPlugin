@@ -82,6 +82,9 @@ public sealed class LoginInfoHandler(Configuration config, IChatGui chatGui, IFr
                 if (xwChar != null) await UpdateCrossWorldFieldsAsync(token, xwChar.DbKey);
             }
 
+            // That's all there is to read here, so nobody has to sit out a timeout
+            OnInfoReady?.Invoke();
+            OnFcPointsReady?.Invoke();
             return;
         }
 
@@ -257,22 +260,24 @@ public sealed class LoginInfoHandler(Configuration config, IChatGui chatGui, IFr
         await Task.Run(() => characterDb.Upsert(existing), token);
     }
 
-    public async Task QuickSaveAsync()
+    // Whether anything was saved
+    public async Task<bool> QuickSaveAsync()
     {
-        if (!config.CharactersDbEnabled) return;
-        if (await IsOnDifferentWorldAsync()) return;
+        if (!config.CharactersDbEnabled) return false;
+        if (await IsOnDifferentWorldAsync()) return false;
 
         var charInfo = await CollectCharacterAsync(CancellationToken.None);
-        if (charInfo == null) return;
+        if (charInfo == null) return false;
 
         var existing = await Task.Run(() => characterDb.GetByKey(charInfo.DbKey));
-        if (existing == null) return;
+        if (existing == null) return false;
 
         var snapshot = await CollectSnapshotAsync(CancellationToken.None);
         Merge(existing, existing, snapshot);
         existing.LastSeen = DateTime.UtcNow;
         await Task.Run(() => characterDb.Upsert(existing));
-        log.Debug("Quick save written for {Key} before character switch.", charInfo.DbKey);
+        log.Debug("Quick save written for {Key}.", charInfo.DbKey);
+        return true;
     }
 
     public async Task RunPeriodicUpdatesAsync(CancellationToken token)

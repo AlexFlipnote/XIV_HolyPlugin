@@ -13,7 +13,6 @@ public sealed class ConfigWindowContext
     public required Configuration Configuration { get; init; }
     public required CharacterDb CharacterDb { get; init; }
     public required IDalamudPluginInterface PluginInterface { get; init; }
-    public required IClientState ClientState { get; init; }
     public required IObjectTable ObjectTable { get; init; }
     public required IFontHandle TitleFont { get; init; }
     public required LoginInfoHandler LoginInfoHandler { get; init; }
@@ -36,6 +35,7 @@ public sealed class ConfigWindowContext
     public required LocationDtrHandler LocationDtrHandler { get; init; }
     public required PvpKillHandler PvpKillHandler { get; init; }
     public required LotteryRunHandler LotteryRunHandler { get; init; }
+    public required CharacterUpdateHandler CharacterUpdateHandler { get; init; }
     // Why a character switch or Lifestream trip can't start right now, or null when it can
     public required Func<string?> SwitchBusyReason { get; init; }
     // Switch to a character by name and world

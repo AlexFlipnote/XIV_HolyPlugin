@@ -4,8 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using HoliestFluffiness.Handlers;
@@ -14,9 +12,7 @@ namespace HoliestFluffiness.Windows;
 
 public partial class ConfigWindow
 {
-    private CancellationTokenSource? bulkUpdateCts;
-    private int bulkUpdateProgress;
-    private int bulkUpdateTotal;
+    private readonly CharacterUpdateHandler characterUpdate;
 
     private readonly HouseReminderHandler houseReminderHandler;
 
@@ -35,6 +31,13 @@ public partial class ConfigWindow
         BeginSection("Database", "Tracks info for your own characters only, across every world and data center you play on. " +
             "Everything is stored in a local SQLite database on your machine, nothing is ever sent anywhere.",
             afterTitle: configuration.CharactersDbEnabled ? DrawTitleExportButton : null);
+
+        // The updater takes over the whole page while it runs, same as Bids
+        if (DrawBulkRun(characterUpdate))
+        {
+            EndSection();
+            return;
+        }
 
         if (configuration.CharactersDbEnabled && csvExportMessage != null)
         {
@@ -323,18 +326,6 @@ public partial class ConfigWindow
             "only spotted on the character select screen and never logged into.");
         ImGui.Dummy(new Vector2(0, 2));
 
-        if (bulkUpdateTotal > 0)
-        {
-            SectionRow();
-            Ui.DimmedText($"Processing {bulkUpdateProgress}/{bulkUpdateTotal}...");
-            ImGui.SameLine();
-            using (ButtonStyle())
-            {
-                if (ImGui.Button("Cancel##bulkupdate")) bulkUpdateCts?.Cancel();
-            }
-            return;
-        }
-
         var all     = characterDb.GetAllCached();
         var days    = configuration.CharactersDbStaleDays;
         var stale   = StaleForBulkUpdate(all, days);
@@ -345,15 +336,22 @@ public partial class ConfigWindow
             v => configuration.CharactersDbStaleDays = v, width: 90,
             desc: "Only characters last seen longer ago than this get logged in");
         ImGui.SameLine();
+        var busy = BulkRunBusyReason();
         using (ButtonStyle())
         {
-            ImGui.BeginDisabled(stale.Count == 0);
-            if (ImGui.Button($"Update stale characters ({stale.Count})##dbupdatestale"))
-                StartBulkUpdate(stale);
-            ImGui.EndDisabled();
+            using (ImRaii.Disabled(stale.Count == 0 || busy != null))
+            {
+                if (ImGui.Button($"Update stale characters ({stale.Count})##dbupdatestale"))
+                    characterUpdate.Start(stale);
+            }
+            if (busy != null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tooltip(busy);
             ImGui.SameLine();
-            if (ImGui.Button($"Update all characters ({all.Count})##dbupdateall"))
-                StartBulkUpdate(OrderForBulkUpdate(all));
+            using (ImRaii.Disabled(all.Count == 0 || busy != null))
+            {
+                if (ImGui.Button($"Update all characters ({all.Count})##dbupdateall"))
+                    characterUpdate.Start(OrderForBulkUpdate(all));
+            }
+            if (busy != null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tooltip(busy);
         }
 
         ImGui.Dummy(new Vector2(0, 2));
@@ -361,60 +359,5 @@ public partial class ConfigWindow
         Ui.DimmedText(stale.Count == 0
             ? $"All {all.Count} characters were seen within the last {days} {dayWord}, nothing is stale"
             : $"{stale.Count} will be logged in, {skipped} skipped (seen within the last {days} {dayWord})");
-    }
-
-    private void StartBulkUpdate(List<CharacterRecord> chars)
-    {
-        if (chars.Count == 0) return;
-        chars = [.. chars]; // the stale list is a shared cache; the run gets its own copy
-        Async.CancelAndDispose(ref bulkUpdateCts);
-        bulkUpdateCts = new CancellationTokenSource();
-        _ = RunBulkUpdateAsync(chars, bulkUpdateCts.Token);
-    }
-
-    private async Task RunBulkUpdateAsync(List<CharacterRecord> chars, CancellationToken token)
-    {
-        bulkUpdateTotal    = chars.Count;
-        bulkUpdateProgress = 0;
-
-        try
-        {
-            foreach (var rec in chars)
-            {
-                token.ThrowIfCancellationRequested();
-                bulkUpdateProgress++;
-
-                var loginTcs    = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                var infoTcs     = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                var fcPointsTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                void OnLogin()         => loginTcs.TrySetResult(true);
-                void OnInfoReady()     => infoTcs.TrySetResult(true);
-                void OnFcPointsReady() => fcPointsTcs.TrySetResult(true);
-                clientState.Login                += OnLogin;
-                loginInfoHandler.OnInfoReady      += OnInfoReady;
-                loginInfoHandler.OnFcPointsReady  += OnFcPointsReady;
-                try
-                {
-                    onSwitchCharacter(rec.Name, rec.World);
-                    await loginTcs.Task.WaitAsync(TimeSpan.FromSeconds(60), token);
-                    await infoTcs.Task.WaitAsync(TimeSpan.FromSeconds(30), token);
-                    // FC points may still be mid-refresh (forces the FC window open/closed) after
-                    // OnInfoReady fires; wait for it too so we don't switch characters mid-refresh.
-                    await fcPointsTcs.Task.WaitAsync(TimeSpan.FromSeconds(20), token);
-                }
-                catch (TimeoutException) { /* character didn't respond in time, skip */ }
-                finally
-                {
-                    clientState.Login                -= OnLogin;
-                    loginInfoHandler.OnInfoReady      -= OnInfoReady;
-                    loginInfoHandler.OnFcPointsReady  -= OnFcPointsReady;
-                }
-            }
-        }
-        finally
-        {
-            bulkUpdateTotal    = 0;
-            bulkUpdateProgress = 0;
-        }
     }
 }

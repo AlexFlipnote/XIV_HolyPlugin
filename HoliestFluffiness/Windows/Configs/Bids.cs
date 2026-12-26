@@ -98,7 +98,7 @@ public partial class ConfigWindow
 
     private void DrawCollectButton(int bidCount)
     {
-        var busy = switchBusyReason();
+        var busy = BulkRunBusyReason();
         using (ButtonStyle())
         using (ImRaii.Disabled(bidCount == 0 || busy != null))
         {
@@ -152,7 +152,7 @@ public partial class ConfigWindow
         }
 
         ImGui.Dummy(new Vector2(0, 4));
-        var busy   = switchBusyReason();
+        var busy   = BulkRunBusyReason();
         var reason = busy ?? (chainLines.Count == 0 ? "Paste some lines first." : problems > 0 ? "Fix the red lines first." : null);
         using (Styles.GreenButton())
         using (ImRaii.Disabled(reason != null))
@@ -221,162 +221,6 @@ public partial class ConfigWindow
         ImGui.EndTable();
     }
 
-    // In place of the table while a collect or chain run is going, and its summary once it ends; centred in the section
-    private void DrawCollectProgress()
-    {
-        const float barWidth = 320f;
-        var btnW    = UiConst.DialogButtonWidth;
-        var btnSize = new Vector2(btnW, 0);
-        var spacing = ImGui.GetStyle().ItemSpacing.X;
-        ImGui.Dummy(new Vector2(0, 12));
-
-        if (lotteryRun.Result is { } result && !lotteryRun.IsRunning)
-        {
-            var chain = result.Kind == LotteryRunKind.Chain;
-            CenteredText(chain ? (result.Finished ? "Chain bids done" : "Chain bids stopped")
-                               : (result.Finished ? "All bids checked" : "Collecting stopped"), Theme.ColGold);
-            CenteredText(chain ? $"Placed {result.Succeeded} of {result.Total} bid(s)."
-                               : $"Checked {result.Checked} of {result.Total}, {result.Succeeded} refund(s) taken.", null);
-            if (result.Won.Count > 0)
-            {
-                ImGui.Dummy(new Vector2(0, 2));
-                CenteredText("Won:", Theme.ColGold);
-                foreach (var w in result.Won) CenteredText(w, null);
-            }
-            if (result.Skipped.Count > 0)
-            {
-                ImGui.Dummy(new Vector2(0, 2));
-                CenteredText("Skipped:", null);
-                foreach (var sk in result.Skipped) CenteredText(sk, Theme.ColWhiteDim);
-            }
-            if (result.Leftover.Count > 0)
-            {
-                ImGui.Dummy(new Vector2(0, 2));
-                CenteredText($"{result.Leftover.Count} line(s) got no bid in.", Theme.ColWhiteDim);
-            }
-
-            ImGui.Dummy(new Vector2(0, 6));
-            var copyW = result.Leftover.Count > 0 ? ImGui.CalcTextSize("Copy remaining lines").X + ImGui.GetStyle().FramePadding.X * 2 : 0;
-            Ui.CenterCursorForWidth(btnW + (copyW > 0 ? copyW + spacing : 0));
-            if (copyW > 0)
-            {
-                using (Styles.GoldButton())
-                {
-                    if (ImGui.Button("Copy remaining lines##chaincopy"))
-                        ImGui.SetClipboardText(string.Join("\n", result.Leftover));
-                }
-                if (ImGui.IsItemHovered()) Ui.Tooltip("Skipped and unreached lines, ready to paste into Chain bids again.");
-                ImGui.SameLine();
-            }
-            using (StopButtonStyle())
-            {
-                if (ImGui.Button("OK##bidcollectok", btnSize)) lotteryRun.ClearResult();
-            }
-            return;
-        }
-
-        var c = lotteryRun;
-        CenteredText(
-            !c.IsPaused       ? (c.Kind == LotteryRunKind.Chain ? "Placing chain bids" : "Collecting lottery results") :
-            c.PausedOnError   ? "Paused: this bid needs a look" :
-            c.PauseReason != null ? "Lottery won!" : "Paused",
-            Theme.ColGold);
-
-        if (c.CurrentCharacter is { } name)
-            CenteredText($"{(c.IsPaused && !c.PausedOnError ? "Next: " : "")}{name}, {c.CurrentPlot}", null);
-
-        var status = c.IsPaused ? c.PauseReason : c.PauseRequested ? "Pausing after this bid..." : c.Status;
-        if (!string.IsNullOrEmpty(status))
-        {
-            if (ImGui.CalcTextSize(status).X <= barWidth)
-            {
-                CenteredText(status, Theme.ColWhiteDim);
-            }
-            else
-            {
-                Ui.CenterCursorForWidth(barWidth);
-                ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + barWidth);
-                Ui.DimmedTextWrapped(status);
-                ImGui.PopTextWrapPos();
-            }
-        }
-
-        ImGui.Dummy(new Vector2(0, 4));
-        Ui.CenterCursorForWidth(barWidth);
-        DrawGoldBar(c.Total == 0 ? 0 : (float)c.Done / c.Total, barWidth, $"{c.Done}/{c.Total}");
-        var stats = c.Kind == LotteryRunKind.Chain
-            ? $"Placed: {c.Placed}"
-            : $"Refunds: {c.Refunded}" + (c.Won.Count > 0 ? $", won: {c.Won.Count}" : "");
-        if (c.Remaining is { } left && c.Done < c.Total) stats += $", about {FormatDuration(left)} left";
-        CenteredText(stats, Theme.ColWhiteDim);
-        ImGui.Dummy(new Vector2(0, 6));
-
-        var buttons = c.IsPaused && c.PausedOnError ? 3 : 2;
-        Ui.CenterCursorForWidth(btnW * buttons + spacing * (buttons - 1));
-        if (!c.IsPaused)
-        {
-            using (Styles.GoldButton())
-            using (ImRaii.Disabled(c.PauseRequested))
-            {
-                if (ImGui.Button("Pause##bidcollect", btnSize)) c.RequestPause();
-            }
-            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tooltip("Pauses once the current bid is done.");
-        }
-        else
-        {
-            using (Styles.GreenButton())
-            {
-                if (ImGui.Button(c.PausedOnError ? "Retry##bidcollect" : "Resume##bidcollect", btnSize)) c.Resume();
-            }
-            if (c.PausedOnError)
-            {
-                ImGui.SameLine();
-                using (StopButtonStyle())
-                {
-                    if (ImGui.Button("Skip##bidcollect", btnSize)) c.Skip();
-                }
-                if (ImGui.IsItemHovered()) Ui.Tooltip("Leave this bid and go on with the next one.");
-            }
-        }
-        ImGui.SameLine();
-        using (StopButtonStyle())
-        {
-            if (ImGui.Button("Stop##bidcollect", btnSize)) c.Stop();
-        }
-    }
-
-    // Same look as the media player's bar: gold fill, the label outlined so it reads over both halves
-    private static void DrawGoldBar(float fraction, float width, string label)
-    {
-        var pos  = ImGui.GetCursorScreenPos();
-        var size = new Vector2(width, ImGui.GetFrameHeight());
-        using (ImRaii.PushColor(ImGuiCol.PlotHistogram, Theme.ColGold, Theme.UseCustom)
-                     .Push(ImGuiCol.FrameBg, Theme.ColGoldSub, Theme.UseCustom))
-            ImGui.ProgressBar(fraction, size, "");
-
-        var labelSize = ImGui.CalcTextSize(label);
-        OverlayDraw.DrawTextShadowed(ImGui.GetWindowDrawList(), label, pos + (size - labelSize) / 2f, 2);
-    }
-
-    private static void CenteredText(string text, Vector4? color)
-    {
-        Ui.CenterCursorForWidth(ImGui.CalcTextSize(text).X);
-        if (color is { } col) Ui.ColoredText(col, text);
-        else ImGui.TextUnformatted(text);
-    }
-
-    // The theme's grey steps one notch lighter than Styles.GreyButton: plain grey vanishes on this window's background
-    private static UiScope StopButtonStyle() => new(
-        ImRaii.PushColor(ImGuiCol.Button, Theme.ColGreyHov)
-            .Push(ImGuiCol.ButtonHovered, Theme.ColGreyAct)
-            .Push(ImGuiCol.ButtonActive, Theme.ColGreyAct)
-            .Push(ImGuiCol.Text, Theme.ColWhite));
-
-    private static string FormatDuration(TimeSpan t) =>
-        t.TotalMinutes >= 60 ? $"{(int)t.TotalHours}h {t.Minutes}m" :
-        t.TotalMinutes >= 1  ? $"{(int)Math.Ceiling(t.TotalMinutes)} min" :
-                               "less than a minute";
-
     private void DrawBidsSection()
     {
         if (cachedBids == null || seenCollectVersion != lotteryRun.Version)
@@ -395,9 +239,8 @@ public partial class ConfigWindow
             "Once the lottery concludes, whether you win and claim the plot, get refunded, or simply lose, the entry is removed automatically, anything still listed here is still an active, unresolved bid.",
             id: "Bids");
 
-        if (lotteryRun.IsRunning || lotteryRun.Result != null)
+        if (DrawBulkRun(lotteryRun))
         {
-            DrawCollectProgress();
             EndSection();
             return;
         }

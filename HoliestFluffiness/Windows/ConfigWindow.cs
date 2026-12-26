@@ -27,7 +27,6 @@ public partial class ConfigWindow : HfWindow, IDisposable
     private readonly IObjectTable objectTable;
     private readonly CharacterDb characterDb;
     private readonly IDalamudPluginInterface pluginInterface;
-    private readonly IClientState clientState;
     private readonly Action<string, string> onSwitchCharacter;
     private readonly Action<CharacterRecord, HousingBidRecord> onGoToBid;
     private readonly Action<AddressRecord> onTravelToAddress;
@@ -58,7 +57,6 @@ public partial class ConfigWindow : HfWindow, IDisposable
         configuration = ctx.Configuration;
         characterDb = ctx.CharacterDb;
         pluginInterface = ctx.PluginInterface;
-        clientState = ctx.ClientState;
         objectTable = ctx.ObjectTable;
         titleFont = ctx.TitleFont;
         loginInfoHandler = ctx.LoginInfoHandler;
@@ -81,6 +79,7 @@ public partial class ConfigWindow : HfWindow, IDisposable
         locationDtrHandler = ctx.LocationDtrHandler;
         pvpKillHandler = ctx.PvpKillHandler;
         lotteryRun = ctx.LotteryRunHandler;
+        characterUpdate = ctx.CharacterUpdateHandler;
         switchBusyReason = ctx.SwitchBusyReason;
         onSwitchCharacter = ctx.OnSwitchCharacter;
         onGoToBid = ctx.OnGoToBid;
@@ -214,13 +213,10 @@ public partial class ConfigWindow : HfWindow, IDisposable
         currentDrawSection = savedSection;
     }
 
-    // Also called on plugin unload: closing the window is not the only way these must stop, and a bulk
-    // update left running would keep switching characters for a plugin that no longer exists
-    internal void CancelTasks()
+    private void CancelTasks()
     {
         testAllCts?.Cancel();
         accessoryCts?.Cancel();
-        bulkUpdateCts?.Cancel();
     }
 
     // Plugin unload only; tasks already hold their tokens, so disposing the sources is safe
@@ -228,7 +224,6 @@ public partial class ConfigWindow : HfWindow, IDisposable
     {
         Async.CancelAndDispose(ref testAllCts);
         Async.CancelAndDispose(ref accessoryCts);
-        Async.CancelAndDispose(ref bulkUpdateCts);
     }
 
     public override void OnClose()
