@@ -24,17 +24,17 @@
             "fluffiness",
             "cute"
         ],
-        "AssemblyVersion": "1.1.14",
+        "AssemblyVersion": "1.1.15",
         "DalamudApiLevel": 15,
         "IconUrl": "https://raw.githubusercontent.com/AlexFlipnote/XIV_HolyPlugin/master/HoliestFluffiness/Images/icon.png",
         "ImageUrls": [],
         "IsHide": false,
         "IsTestingExclusive": false,
-        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.14/latest.zip",
-        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.14/latest.zip",
-        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.14/latest.zip",
-        "Changelog": "General:\n- The plugin now unloads on the game thread, so disabling or updating it no longer risks a crash while it puts the game UI back.\n- If loading fails partway or one feature fails to shut down, everything else is still stopped properly.\n\nClient:\n- Fixed the high FPS physics fix toggle adding extra work on every click when the feature is unavailable, for example after a game patch.",
-        "DownloadCount": 737,
-        "LastUpdate": 1798071250
+        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.15/latest.zip",
+        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.15/latest.zip",
+        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.15/latest.zip",
+        "Changelog": "Database:\n- The import list in /hchr is now sorted by world and character select slot, the same order as the Characters page.",
+        "DownloadCount": 749,
+        "LastUpdate": 1798318968
     }
 ]
