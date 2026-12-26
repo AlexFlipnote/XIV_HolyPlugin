@@ -126,7 +126,7 @@ public sealed class CharacterFolderHandler : IDisposable
         return new CharacterFolder(key, name, world, contentId, path, Directory.Exists(path));
     }
 
-    // Every database character except the logged in one, by world then name
+    // Every database character except the logged in one, by world then character select slot
     public IReadOnlyList<ImportTarget> GetTargets()
     {
         var all     = characterDb.GetAllCached();
@@ -140,7 +140,7 @@ public sealed class CharacterFolderHandler : IDisposable
         var ids = characterDb.GetAllContentIds();
         targetsCache = [.. all
             .Where(r => r.Key != curKey)
-            .OrderBy(r => r.World).ThenBy(r => r.Name)
+            .OrderBy(r => r.World).ThenBy(r => r.SlotSortKey).ThenBy(r => r.Name)
             .Select(r => new ImportTarget(r, ids.TryGetValue(r.Key, out var cid) ? Folder(r.Key, r.Name, r.World, cid) : null))];
         targetsSource     = all;
         targetsIdsVersion = version;
