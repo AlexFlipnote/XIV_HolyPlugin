@@ -24,17 +24,17 @@
             "fluffiness",
             "cute"
         ],
-        "AssemblyVersion": "1.1.17",
+        "AssemblyVersion": "1.1.18",
         "DalamudApiLevel": 15,
         "IconUrl": "https://raw.githubusercontent.com/AlexFlipnote/XIV_HolyPlugin/master/HoliestFluffiness/Images/icon.png",
         "ImageUrls": [],
         "IsHide": false,
         "IsTestingExclusive": false,
-        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.17/latest.zip",
-        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.17/latest.zip",
-        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.17/latest.zip",
-        "Changelog": "General:\n- Fixed the time left on house bid runs and the Database updater being far too low after an item had to be retried.",
+        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.18/latest.zip",
+        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.18/latest.zip",
+        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.18/latest.zip",
+        "Changelog": "Database:\n- Chain bids now skips lines for characters that already have a tracked bid of the same type (FC or Private). They show greyed out in the preview, so a half-done list can be pasted again as is.\n- Retrying after a pause no longer tries to bid again if the bid had already gone through.",
         "DownloadCount": 767,
-        "LastUpdate": 1798391731
+        "LastUpdate": 1798391834
     }
 ]
