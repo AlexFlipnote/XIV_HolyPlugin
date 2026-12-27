@@ -119,10 +119,12 @@ public sealed unsafe class LotteryRunHandler : BulkRun, IDisposable
 
     // Every non-empty line of a pasted chain, parsed like /hw would; lines starting with # are notes and skipped.
     // A character bidding twice as the same buyer type is flagged, the second entry would be refused anyway.
+    // One with a tracked bid already is only marked, so a half-done list can be pasted again as is.
     internal List<ChainLine> ParseChain(string text)
     {
         var result = new List<ChainLine>();
         var seen   = new HashSet<(string, BidType)>();
+        var bids   = characterDb.GetAllBids();
         var lines  = text.Replace("\r", "").Split('\n');
         for (var i = 0; i < lines.Length; i++)
         {
@@ -130,15 +132,20 @@ public sealed unsafe class LotteryRunHandler : BulkRun, IDisposable
             if (line.Length == 0 || line.StartsWith('#')) continue;
 
             var parsed = HwCommandLine.ParseBidLine(line, characterDb, dataManager, out var error);
-            if (parsed != null && !seen.Add((parsed.Char.Key, parsed.Type)))
+            var existing = parsed == null ? null : FindBid(bids, parsed.Char.Key, parsed.Type);
+            if (parsed != null && existing == null && !seen.Add((parsed.Char.Key, parsed.Type)))
             {
                 error  = $"{parsed.Char.Name} already has a {HwCommandLine.BidLabel(parsed.Type)} bid earlier in the list";
                 parsed = null;
             }
-            result.Add(new ChainLine(i + 1, line, parsed, error));
+            result.Add(new ChainLine(i + 1, line, parsed, error, existing));
         }
         return result;
     }
+
+    // One entry per buyer type is all the game allows, so any plot counts
+    private static HousingBidRecord? FindBid(List<HousingBidRecord> bids, string charKey, BidType type) =>
+        bids.Find(b => b.CharacterKey == charKey && b.BidType == type);
 
     // In the pasted order: the plan decides who bids where and when
     internal void StartChain(IReadOnlyList<HwCommandLine.BidLine> lines)
@@ -226,6 +233,15 @@ public sealed unsafe class LotteryRunHandler : BulkRun, IDisposable
 
     protected override void Next()
     {
+        // Checked again here: a bid can go through right before a pause, and Retry would do it all over
+        while (Current is { Enter: { } type } entry &&
+               FindBid(characterDb.GetBidsByCharacter(entry.Char.Key), entry.Char.Key, type) != null)
+        {
+            log.Info("LotteryRun: {Label} already has a bid, skipping.", entry.Label);
+            skipped.Add($"{entry.Label} (already bid)");
+            Done++;
+        }
+
         if (Current is not { } current) { End(finished: true); return; }
         if (PauseRequested) { Pause(null, error: false); return; }
 
@@ -447,4 +463,9 @@ public sealed unsafe class LotteryRunHandler : BulkRun, IDisposable
 public enum LotteryRunKind { Collect, Chain }
 
 // One pasted chain line: Bid when it parsed, Error when it didn't. Number is the line in the pasted text.
-internal sealed record ChainLine(int Number, string Text, HwCommandLine.BidLine? Bid, string? Error);
+// Existing is the bid the character already has, which leaves the line out of the run.
+internal sealed record ChainLine(int Number, string Text, HwCommandLine.BidLine? Bid, string? Error,
+    HousingBidRecord? Existing)
+{
+    public bool Ready => Bid != null && Existing == null;
+}

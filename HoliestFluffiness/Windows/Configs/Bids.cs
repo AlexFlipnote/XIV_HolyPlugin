@@ -110,7 +110,11 @@ public partial class ConfigWindow
         ImGui.SameLine();
         using (ButtonStyle())
         {
-            if (ImGui.Button("Chain bids##bidchain")) chainEditing = true;
+            if (ImGui.Button("Chain bids##bidchain"))
+            {
+                chainEditing   = true;
+                chainParsedFor = null; // Text left from last time, bids may have changed since
+            }
         }
         if (ImGui.IsItemHovered()) Ui.Tooltip("Paste /hw bid lines and run them in order.");
     }
@@ -137,13 +141,14 @@ public partial class ConfigWindow
             chainParsedFor = chainText;
         }
 
-        var ready    = chainLines.Count(l => l.Bid != null);
-        var problems = chainLines.Count - ready;
+        var ready      = chainLines.Count(l => l.Ready);
+        var alreadyBid = chainLines.Count(l => l.Existing != null);
+        var problems   = chainLines.Count - ready - alreadyBid;
         if (chainLines.Count > 0)
         {
             ImGui.Dummy(new Vector2(0, 2));
             DrawChainPreview();
-            Ui.DimmedText($"{ready} bid(s) ready");
+            Ui.DimmedText($"{ready} bid(s) ready" + (alreadyBid > 0 ? $", {alreadyBid} already bid (skipped)" : ""));
             if (problems > 0)
             {
                 ImGui.SameLine();
@@ -153,13 +158,14 @@ public partial class ConfigWindow
 
         ImGui.Dummy(new Vector2(0, 4));
         var busy   = BulkRunBusyReason();
-        var reason = busy ?? (chainLines.Count == 0 ? "Paste some lines first." : problems > 0 ? "Fix the red lines first." : null);
+        var reason = busy ?? (chainLines.Count == 0 ? "Paste some lines first." : problems > 0 ? "Fix the red lines first." :
+            ready == 0 ? "Every line already has a bid." : null);
         using (Styles.GreenButton())
         using (ImRaii.Disabled(reason != null))
         {
             if (ImGui.Button("Start##chainstart", btnSize))
             {
-                lotteryRun.StartChain([.. chainLines.Select(l => l.Bid!)]);
+                lotteryRun.StartChain([.. chainLines.Where(l => l.Ready).Select(l => l.Bid!)]);
                 if (lotteryRun.IsRunning)
                 {
                     chainEditing   = false;
@@ -206,6 +212,20 @@ public partial class ConfigWindow
                 ImGui.TableNextColumn();
                 Ui.RedText(line.Error ?? "Can't read this line");
                 if (ImGui.IsItemHovered()) Ui.Tooltip(line.Text);
+                continue;
+            }
+
+            if (line.Existing is { } existing)
+            {
+                ImGui.TableNextColumn();
+                Ui.DimmedText(bid.Char.Name);
+                ImGui.TableNextColumn();
+                Ui.DimmedText(bid.Char.WorldSlot);
+                ImGui.TableNextColumn();
+                Ui.DimmedText($"{bid.District} W{bid.Ward} P{bid.Plot}");
+                ImGui.TableNextColumn();
+                Ui.DimmedText($"{(bid.Type == BidType.FC ? "FC" : "Private")}, already bid");
+                if (ImGui.IsItemHovered()) Ui.Tooltip($"Tracked bid: {existing.District} W{existing.Ward} P{existing.Plot}");
                 continue;
             }
 
