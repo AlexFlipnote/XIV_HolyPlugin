@@ -11,6 +11,8 @@ public abstract class BulkRun
     private const double RecentWeight = 0.3;
     private DateTime itemStartedAt;
     private TimeSpan? averageItem;
+    // Index of the last item that paused on a problem, -1 for none
+    private int troubledItem = -1;
 
     public abstract bool IsRunning { get; }
     public abstract bool IsPaused { get; }
@@ -88,9 +90,10 @@ public abstract class BulkRun
 
     protected void ResetProgress()
     {
-        Done        = 0;
-        averageItem = null;
-        Summary     = null;
+        Done         = 0;
+        averageItem  = null;
+        troubledItem = -1;
+        Summary      = null;
         ClearPause();
     }
 
@@ -99,16 +102,20 @@ public abstract class BulkRun
         PauseRequested = false;
         PauseReason    = reason;
         PausedOnError  = error;
+        if (error) troubledItem = Done;
         Status         = "Paused";
     }
 
     protected void ItemStarted() => itemStartedAt = DateTime.UtcNow;
 
-    // Only for items that went the normal way, failed and skipped ones would skew the estimate
+    // A retry restarts the clock halfway through the item, so a 90s bid counted as 34s and wrecked the estimate
     protected void ItemFinished()
     {
-        var took    = DateTime.UtcNow - itemStartedAt;
-        averageItem = averageItem is { } avg ? avg * (1 - RecentWeight) + took * RecentWeight : took;
+        if (troubledItem != Done)
+        {
+            var took    = DateTime.UtcNow - itemStartedAt;
+            averageItem = averageItem is { } avg ? avg * (1 - RecentWeight) + took * RecentWeight : took;
+        }
         Done++;
     }
 
