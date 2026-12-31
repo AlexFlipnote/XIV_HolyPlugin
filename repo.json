@@ -24,17 +24,17 @@
             "fluffiness",
             "cute"
         ],
-        "AssemblyVersion": "1.1.18",
+        "AssemblyVersion": "1.1.19",
         "DalamudApiLevel": 15,
         "IconUrl": "https://raw.githubusercontent.com/AlexFlipnote/XIV_HolyPlugin/master/HoliestFluffiness/Images/icon.png",
         "ImageUrls": [],
         "IsHide": false,
         "IsTestingExclusive": false,
-        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.18/latest.zip",
-        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.18/latest.zip",
-        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.18/latest.zip",
-        "Changelog": "Database:\n- Chain bids now skips lines for characters that already have a tracked bid of the same type (FC or Private). They show greyed out in the preview, so a half-done list can be pasted again as is.\n- Retrying after a pause no longer tries to bid again if the bid had already gone through.",
-        "DownloadCount": 767,
-        "LastUpdate": 1798391834
+        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.19/latest.zip",
+        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.19/latest.zip",
+        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.19/latest.zip",
+        "Changelog": "General:\n- Fixed the ping showing the old server after data centre travel. It also starts fresh now when the server changes.\n\nClient:\n- Added aliases: your own commands that run one or more others, like a macro. For example, /!psync could run /xltoggleplugin PlayerSync. Waits and typed arguments work too. Turn it on with Enable aliases under Client.\n\nSocial:\n- Saved addresses now have their own window, opened with /ht. The settings moved from Database to Social, and the character database is no longer needed for them.\n\nDatabase:\n- Added a toggle for house bids. Turning it off hides the tab and stops tracking new bids, the ones already listed are kept.",
+        "DownloadCount": 792,
+        "LastUpdate": 1798681459
     }
 ]
