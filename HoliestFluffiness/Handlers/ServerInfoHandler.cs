@@ -257,6 +257,17 @@ public sealed class ServerInfoHandler : IDisposable
         dtrPing.SetTooltip(pingText);
     }
 
+    // New server, so the old numbers mean nothing. PingLoop thread only, same as RecordPing
+    private void ResetPing()
+    {
+        pingHistory.Clear();
+        lastRtt          = 0;
+        avgRtt           = 0;
+        recentTimeouts   = 0;
+        pendingChartData = [];
+        pingDirty        = true;
+    }
+
     // Called only from the background PingLoop thread
     private void RecordPing(ulong? rtt)
     {
@@ -283,6 +294,7 @@ public sealed class ServerInfoHandler : IDisposable
             }
 
             var address = DetectRealServerAddress() ?? dcFallbackAddress;
+            if (!address.Equals(connectedAddress)) ResetPing();
             connectedAddress = address;
 
             if (!IPAddress.IsLoopback(address))
@@ -305,14 +317,19 @@ public sealed class ServerInfoHandler : IDisposable
 
     // The real FFXIV server from the process' own TCP table, rather than guessing from the DC's lobby IP. Null (so
     // dcFallbackAddress is used) when the table can't be read or nothing matches, e.g. at character select or mid zone change.
-    // The game's live connection to its server, found by remote port
+    // Travelling can leave old connections behind, so take the newest live one, and the lobby only if there's nothing else
     private IPAddress? DetectRealServerAddress()
     {
         try
         {
-            foreach (var row in TcpTable.ReadTcp4((uint)Environment.ProcessId))
-                if (GameConstants.GamePortLabel(row.RemotePort) != null && !IPAddress.IsLoopback(row.Remote))
-                    return row.Remote;
+            return TcpTable.ReadTcp4((uint)Environment.ProcessId)
+                .Where(r => r.State == TcpTable.StateEstablished
+                            && GameConstants.GamePortLabel(r.RemotePort) != null
+                            && !IPAddress.IsLoopback(r.Remote))
+                .OrderBy(r => GameConstants.IsLobbyPort(r.RemotePort))
+                .ThenByDescending(r => r.Created)
+                .Select(r => r.Remote)
+                .FirstOrDefault();
         }
         catch (Exception ex)
         {

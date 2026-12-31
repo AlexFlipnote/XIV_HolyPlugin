@@ -72,7 +72,7 @@ internal sealed class NetworkSampler
             var key = $"{c.Remote}:{c.RemotePort}/{c.LocalPort}";
             seen.Add(key);
 
-            if (!estatsDenied && row.State == 5 && TryEStats(row, key, out var bin, out var bout))
+            if (!estatsDenied && row.State == TcpTable.StateEstablished && TryEStats(row, key, out var bin, out var bout))
             {
                 if (lastConn.TryGetValue(key, out var prev) && secs > 0)
                 {
