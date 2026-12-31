@@ -14,18 +14,15 @@ public partial class ConfigWindow
     {
         var query   = searchQuery.Trim();
         var showAll = query.Length == 0;
-        var dbOn    = configuration.CharactersDbEnabled;
+        var hidden  = OptInSections.Where(IsSectionHidden).Aggregate(0, (mask, s) => mask | 1 << (int)s);
 
-        var addrOn  = configuration.AddressesEnabled;
-
-        if (query != cachedSearchQuery || SearchIndex.Version != cachedSearchVersion || dbOn != cachedSearchDbEnabled || addrOn != cachedSearchAddrEnabled)
+        if (query != cachedSearchQuery || SearchIndex.Version != cachedSearchVersion || hidden != cachedSearchHidden)
         {
             cachedSearchQuery       = query;
             cachedSearchVersion     = SearchIndex.Version;
-            cachedSearchDbEnabled   = dbOn;
-            cachedSearchAddrEnabled = addrOn;
+            cachedSearchHidden      = hidden;
 
-            // Hidden sidebar entries stay out of the results, or clicking one bounces to Database
+            // Hidden sidebar entries stay out of the results, or clicking one bounces to its toggle's page
             var visible = SearchIndex.Entries.Where(e =>
                 !IsSectionHidden(e.Section));
 

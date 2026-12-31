@@ -59,6 +59,12 @@ public partial class ConfigWindow
             v => configuration.DrawSheatheEmoteEnabled = v,
             "Replaces your draw/sheathe weapon keybind with the /draw and /sheathe emotes when possible.");
 
+        ConfigCheckbox(
+            "Enable aliases##aliasesenabled",
+            configuration.AliasesEnabled,
+            v => configuration.AliasesEnabled = v,
+            "Adds an Aliases tab where you make your own commands that run one or more others, like a macro.");
+
         SubsectionLabel(
             "Window title",
             "When the game launches, change the window title to something else.");

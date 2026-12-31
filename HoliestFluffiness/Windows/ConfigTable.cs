@@ -212,9 +212,19 @@ internal static class ConfigTable
 
 public partial class ConfigWindow
 {
-    // Filter + Refresh row, shared by every table section
-    // trailing draws extra controls at the end of the row, after the shared buttons
-    private void DrawTableToolbar(ref string filter, string filterId, Action onRefresh, string refreshId, Action? trailing = null)
+    // Filter + Refresh row; trailing draws extra controls after the button
+    private void DrawTableToolbar(ref string filter, string filterId, Action onRefresh, string refreshId, Action? trailing = null) =>
+        DrawTableToolbar(ref filter, filterId, () =>
+        {
+            using (ButtonStyle())
+            {
+                if (ImGui.Button(refreshId)) onRefresh();
+            }
+            if (trailing != null) { ImGui.SameLine(); trailing(); }
+        });
+
+    // Filter row for lists that only change from their own page, so there is nothing to refresh
+    private void DrawTableToolbar(ref string filter, string filterId, Action controls)
     {
         SectionRow();
         ImGui.SetNextItemWidth(180f);
@@ -223,11 +233,7 @@ public partial class ConfigWindow
             ImGui.InputText(filterId, ref filter, 128);
         }
         ImGui.SameLine();
-        using (ButtonStyle())
-        {
-            if (ImGui.Button(refreshId)) onRefresh();
-        }
-        if (trailing != null) { ImGui.SameLine(); trailing(); }
+        controls();
 
         ImGui.Dummy(new Vector2(0, 2));
     }

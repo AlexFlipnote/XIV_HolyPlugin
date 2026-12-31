@@ -63,6 +63,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly CharacterPickerWindow charPickerWindow;
     private readonly NotesHandler notesHandler;
     private readonly NotesWindow notesWindow;
+    private readonly AddressWindow addressWindow;
     private readonly NotePreviewWindow notePreviewWindow;
     private readonly ReadyCheckHandler readyCheckHandler;
     private readonly FoodCheckHandler foodCheckHandler;
@@ -74,6 +75,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly NearbyWindow nearbyWindow;
     private readonly FateListWindow fateListWindow;
     private readonly CommandListWindow commandListWindow;
+    private readonly AliasHandler aliasHandler;
     private readonly PingChartWindow pingChartWindow;
     private readonly ProcessMonitorWindow processMonitorWindow;
     private readonly MediaHandler mediaHandler;
@@ -170,9 +172,10 @@ public sealed partial class Plugin : IDalamudPlugin
                                              dest => { if (dest == null) placardBidHandler.Stop(); else placardBidHandler.Start(dest, null); });
             var lotteryRunHandler  = Own(new LotteryRunHandler(configuration, characterDb, switcher, placardBidHandler, clientWindow, Framework, ClientState, ObjectTable, ChatGui, DataManager, Log));
             var lotterySaleWindow      = new LotterySaleWindow(configuration, characterDb, ObjectTable, () => placardBidHandler.IsRunning || lotteryRunHandler.IsRunning);
+            addressWindow              = new AddressWindow(characterDb, addressTravelHandler.Travel);
             var estateQuickAddWindow   = new EstateQuickAddWindow(configuration, characterDb, GameGui,
-                                             (district, ward, plot) => configWindow!.OpenAddAddressPrefilled(district, ward, plot),
-                                             id => configWindow!.OpenEditAddressPrefilled(id));
+                                             addressWindow.ShowNew,
+                                             addressWindow.ShowEdit);
 
             // Character folder
             characterFolderHandler     = Own(new CharacterFolderHandler(configuration, characterDb, Framework, ClientState, ObjectTable, Log, ChatGui,
@@ -206,7 +209,9 @@ public sealed partial class Plugin : IDalamudPlugin
 
             // Tools
             fateListWindow       = new FateListWindow(FateTable, TextureProvider);
-            commandListWindow    = new CommandListWindow(() => commands);
+            aliasHandler         = Own(new AliasHandler(configuration, CommandManager, DataManager, Framework, ClientState, Condition, ChatGui));
+            var aliasEditWindow  = new AliasEditWindow(configuration, aliasHandler);
+            commandListWindow    = new CommandListWindow(() => [.. commands, .. aliasHandler.Commands]);
             pingChartWindow      = new PingChartWindow(serverInfoHandler);
             var fpsChartWindow   = new FpsChartWindow(serverInfoHandler);
             var processMonitor   = Own(new ProcessMonitorHandler(PluginInterface, Condition, Log));
@@ -251,10 +256,11 @@ public sealed partial class Plugin : IDalamudPlugin
                 PvpKillHandler           = pvpKillHandler,
                 LotteryRunHandler        = lotteryRunHandler,
                 CharacterUpdateHandler   = characterUpdateHandler,
+                AliasHandler             = aliasHandler,
+                AliasEditWindow          = aliasEditWindow,
                 SwitchBusyReason         = switcher.BusyReason,
                 OnSwitchCharacter        = switcher.SwitchTo,
                 OnGoToBid                = switcher.GoToBid,
-                OnTravelToAddress        = addressTravelHandler.Travel,
                 OnClientSettingsChanged  = clientWindow.UpdateTitle,
                 OnTestDoorbell           = doorbellHandler.Test,
             }));
@@ -265,12 +271,14 @@ public sealed partial class Plugin : IDalamudPlugin
                 nearbyWindow, fateListWindow, pingChartWindow, fpsChartWindow, foodCheckOverlay, pvpKillOverlay,
                 notesWindow, notePreviewWindow, wardInfoWindow, lotterySaleWindow, estateQuickAddWindow,
                 apartmentSweepWindow, houseReminderWindow, characterFolderWindow, mediaWindow, processMonitorWindow,
-                commandListWindow,
+                commandListWindow, addressWindow, aliasEditWindow,
             ];
             foreach (var window in windows)
                 windowSystem.AddWindow(window);
 
             RegisterCommands();
+            aliasHandler.Start();
+            configuration.Saved += CloseAddressesWhenOff; // needs the window to exist
 
             // Snapshot before anything draws, so a mid-frame toggle cannot desync the colour stack
             PluginInterface.UiBuilder.Draw += Theme.Sync;
@@ -329,6 +337,11 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void OnLogin()  => clientWindow.UpdateTitle();
     private void OnLogout(int type, int code) => clientWindow.OnLogout();
+
+    private void CloseAddressesWhenOff()
+    {
+        if (!configuration.AddressesEnabled) addressWindow.IsOpen = false;
+    }
 
     private void OnRequestShowNotePreview(List<NoteRecord> notes) => notePreviewWindow.Show(notes);
 
@@ -401,6 +414,7 @@ public sealed partial class Plugin : IDalamudPlugin
         noKillHandler.OnLobbyError         -= OnNoKillLobbyError;
         notesHandler.RequestShowPreview       -= OnRequestShowNotePreview;
         notesHandler.RequestUpdateDutyPreview -= OnRequestUpdateDutyPreview;
+        configuration.Saved                   -= CloseAddressesWhenOff;
         UnregisterCommands();
 
         if (titleMenuEntry != null)

@@ -45,7 +45,7 @@ public sealed class EstateQuickAddWindow : HfWindow
     }
 
     private bool Enabled =>
-        config.CharactersDbEnabled && config.AddressesEnabled && config.AddressQuickAddEnabled;
+        config.AddressesEnabled && config.AddressQuickAddEnabled;
 
     private protected override UiScope PushFrameStyle() => Styles.WindowTheme();
 

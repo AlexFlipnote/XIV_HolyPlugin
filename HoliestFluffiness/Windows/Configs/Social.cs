@@ -11,7 +11,7 @@ public partial class ConfigWindow
 
     private void DrawSocialSection()
     {
-        BeginSection("Social", "Nearby players, targeting tracker, house doorbell, commendation sounds, and nameplate tweaks.");
+        BeginSection("Social", "Nearby players, targeting tracker, house doorbell, commendation sounds, saved addresses, and nameplate tweaks.");
 
         ConfigCheckbox(
             "Replace Wanderer / Traveller with home world##dynamictraveler",
@@ -24,6 +24,26 @@ public partial class ConfigWindow
             configuration.BlacklistContextMenuEnabled,
             v => configuration.BlacklistContextMenuEnabled = v,
             "Right-clicking a player in the world, or on the target / focus target bar, offers to blacklist them without waiting for them to speak in chat.");
+
+        // ── Addresses ─────────────────────────────────────────────────────────
+        SubsectionLabel("Addresses",
+            "Save housing plots under a name and teleport there through Lifestream. Open the list with /ht, or go straight " +
+            "to one with /ht NAME (partial names work).");
+
+        ConfigCheckbox(
+            "Enable addresses##addressesenabled",
+            configuration.AddressesEnabled,
+            v => configuration.AddressesEnabled = v,
+            "Turns on the /ht command and its window.");
+
+        ImGui.BeginDisabled(!configuration.AddressesEnabled);
+        ConfigCheckbox(
+            "Show quick-add in estate info##addressquickadd",
+            configuration.AddressQuickAddEnabled,
+            v => configuration.AddressQuickAddEnabled = v,
+            "Puts an \"Add to addresses\" button above the estate placard (any plot, owned or for sale). " +
+            "It opens the window with the district, ward and plot already filled in.");
+        ImGui.EndDisabled();
 
         // ── Nearby players ────────────────────────────────────────────────────
         SubsectionLabel("Nearby players",

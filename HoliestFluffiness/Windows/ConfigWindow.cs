@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
@@ -29,7 +30,6 @@ public partial class ConfigWindow : HfWindow, IDisposable
     private readonly IDalamudPluginInterface pluginInterface;
     private readonly Action<string, string> onSwitchCharacter;
     private readonly Action<CharacterRecord, HousingBidRecord> onGoToBid;
-    private readonly Action<AddressRecord> onTravelToAddress;
     private readonly Action onClientSettingsChanged;
     private readonly FileDialogManager fileDialogManager = new() { AddedWindowFlags = ImGuiWindowFlags.NoCollapse };
 
@@ -41,8 +41,7 @@ public partial class ConfigWindow : HfWindow, IDisposable
     private bool searchModeActive;
     private string cachedSearchQuery = "\0"; // sentinel, never a real trimmed query, forces first compute
     private int cachedSearchVersion = -1;
-    private bool cachedSearchDbEnabled;
-    private bool cachedSearchAddrEnabled;
+    private int cachedSearchHidden; // bit per hidden section
     private List<SettingEntry> cachedSearchMatches = [];
     private int searchBoxGeneration;
     private string? pendingJumpKey;
@@ -80,15 +79,17 @@ public partial class ConfigWindow : HfWindow, IDisposable
         pvpKillHandler = ctx.PvpKillHandler;
         lotteryRun = ctx.LotteryRunHandler;
         characterUpdate = ctx.CharacterUpdateHandler;
+        aliasHandler = ctx.AliasHandler;
+        aliasEditWindow = ctx.AliasEditWindow;
+        aliasEditWindow.Saved += LoadAliases;
         switchBusyReason = ctx.SwitchBusyReason;
         onSwitchCharacter = ctx.OnSwitchCharacter;
         onGoToBid = ctx.OnGoToBid;
-        onTravelToAddress = ctx.OnTravelToAddress;
         onClientSettingsChanged = ctx.OnClientSettingsChanged;
         onTestDoorbell = ctx.OnTestDoorbell;
         selectedSection = (ConfigSection)configuration.LastSelectedSection;
         if (IsSectionHidden(selectedSection))
-            selectedSection = ConfigSection.Database;
+            selectedSection = ToggleSection(selectedSection);
 
         SizeConstraints = new WindowSizeConstraints
         {
@@ -104,23 +105,42 @@ public partial class ConfigWindow : HfWindow, IDisposable
     public void NavigateTo(ConfigSection section)
     {
         if (IsSectionHidden(section))
-            section = ConfigSection.Database;
+            section = ToggleSection(section);
 
         selectedSection = section;
         configuration.LastSelectedSection = (int)section;
         configuration.Save();
-        if (section == ConfigSection.Characters) LoadCharacters();
-        if (section == ConfigSection.Bids) LoadBids();
-        if (section == ConfigSection.Addresses) LoadAddresses();
+        LoadSection(section);
     }
 
-    // Sections that only exist in the sidebar while the character database is on
-    private static bool IsDbOnlySection(ConfigSection section) =>
-        section is ConfigSection.Characters or ConfigSection.Bids or ConfigSection.Addresses;
+    // Pages that only show in the sidebar once turned on, in sidebar order
+    private static readonly ConfigSection[] OptInSections =
+        [ConfigSection.Characters, ConfigSection.Bids, ConfigSection.Aliases];
 
-    private bool IsSectionHidden(ConfigSection section) =>
-        (IsDbOnlySection(section) && !configuration.CharactersDbEnabled) ||
-        (section == ConfigSection.Addresses && !configuration.AddressesEnabled);
+    private bool IsSectionHidden(ConfigSection section) => section switch
+    {
+        ConfigSection.Characters => !configuration.CharactersDbEnabled,
+        ConfigSection.Bids       => !configuration.CharactersDbEnabled || !configuration.BidsEnabled,
+        ConfigSection.Aliases    => !configuration.AliasesEnabled,
+        _                        => !Enum.IsDefined(section), // a removed page can still be the saved one
+    };
+
+    // Where an opt-in page is turned on, so asking for a hidden one lands on its toggle
+    private static ConfigSection ToggleSection(ConfigSection section) => section switch
+    {
+        ConfigSection.Aliases => ConfigSection.Client,
+        _                     => ConfigSection.Database,
+    };
+
+    private void LoadSection(ConfigSection section)
+    {
+        switch (section)
+        {
+            case ConfigSection.Characters: LoadCharacters(); break;
+            case ConfigSection.Bids:       LoadBids();       break;
+            case ConfigSection.Aliases:    LoadAliases();    break;
+        }
+    }
 
     // A null key just opens the section, which is what whole-section search results do
     private void JumpTo(ConfigSection section, string? key)
@@ -144,7 +164,7 @@ public partial class ConfigWindow : HfWindow, IDisposable
 
     protected override void BeforeBegin()
     {
-        SizeConstraints = IsDbOnlySection(selectedSection)
+        SizeConstraints = OptInSections.Contains(selectedSection) // the table pages
             ? new WindowSizeConstraints { MinimumSize = new Vector2(700, 380), MaximumSize = new Vector2(float.MaxValue, float.MaxValue) }
             : new WindowSizeConstraints { MinimumSize = new Vector2(480, 250), MaximumSize = new Vector2(float.MaxValue, float.MaxValue) };
     }
@@ -234,12 +254,7 @@ public partial class ConfigWindow : HfWindow, IDisposable
     }
 
     // Reopening on a persisted data-table section never calls NavigateTo, so refresh here
-    public override void OnOpen()
-    {
-        if (selectedSection == ConfigSection.Characters) LoadCharacters();
-        if (selectedSection == ConfigSection.Bids) LoadBids();
-        if (selectedSection == ConfigSection.Addresses) LoadAddresses();
-    }
+    public override void OnOpen() => LoadSection(selectedSection);
 
     // ── Sidebar ───────────────────────────────────────────────────────────────
 
@@ -257,22 +272,16 @@ public partial class ConfigWindow : HfWindow, IDisposable
             SidebarItem("Login", ConfigSection.Login);
             SidebarItem("Indicators", ConfigSection.Indicators);
             SidebarItem("Social", ConfigSection.Social);
+            SidebarItem("Database", ConfigSection.Database);
 
-            if (configuration.CharactersDbEnabled)
+            // Opt-in pages get their own group between the lines, gone when nothing is turned on
+            if (OptInSections.Any(section => !IsSectionHidden(section)))
             {
                 ImGui.Dummy(new Vector2(0, 4));
                 SidebarSeparator();
-                SidebarItem("Database", ConfigSection.Database);
-                if (SidebarItem("Characters", ConfigSection.Characters))
-                    LoadCharacters();
-                if (SidebarItem("House bids", ConfigSection.Bids))
-                    LoadBids();
-                if (configuration.AddressesEnabled && SidebarItem("Addresses", ConfigSection.Addresses))
-                    LoadAddresses();
-            } else
-            {
-                // With the DB off there is no separator, just the toggle
-                SidebarItem("Database", ConfigSection.Database);
+                foreach (var section in OptInSections)
+                    if (!IsSectionHidden(section) && SidebarItem(SearchIndex.DisplayName(section), section))
+                        LoadSection(section);
             }
 
             ImGui.Dummy(new Vector2(0, 4));
@@ -377,7 +386,7 @@ public partial class ConfigWindow : HfWindow, IDisposable
                 case ConfigSection.Database:   DrawDatabaseSection();   break;
                 case ConfigSection.Characters: DrawCharactersSection(); break;
                 case ConfigSection.Bids:       DrawBidsSection();       break;
-                case ConfigSection.Addresses:  DrawAddressesSection();  break;
+                case ConfigSection.Aliases:    DrawAliasesSection();    break;
                 case ConfigSection.About:      DrawAboutSection();      break;
                 case ConfigSection.Social:     DrawSocialSection();     break;
             }

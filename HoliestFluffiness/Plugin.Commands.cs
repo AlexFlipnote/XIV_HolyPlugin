@@ -45,7 +45,7 @@ public sealed partial class Plugin
             }),
             ("/ht", new CommandInfo(OnHtCommand)
             {
-                HelpMessage = "Teleport to a saved address, e.g. /ht home (partial names work). Alone, opens Addresses. Needs the character database and Lifestream."
+                HelpMessage = "Teleport to a saved address, e.g. /ht home (partial names work). Alone, toggles the address list. Needs Lifestream, and addresses enabled under Settings > Social."
             }),
             (NearbyCommand, new CommandInfo(OnNearbyCommand)
             {
@@ -189,16 +189,16 @@ public sealed partial class Plugin
 
     private void OnHtCommand(string command, string args)
     {
-        if (!configuration.CharactersDbEnabled || !configuration.AddressesEnabled)
+        if (!configuration.AddressesEnabled)
         {
-            ChatGui.PrintError("[HF] Addresses are off, enable \"Enable addresses\" under Settings > Database first.");
+            ChatGui.PrintError("[HF] Addresses are off, enable \"Enable addresses\" under Settings > Social first.");
             return;
         }
 
         var query = args.Trim();
         if (query.Length == 0)
         {
-            OpenConfig(ConfigSection.Addresses);
+            addressWindow.Toggle();
             return;
         }
 

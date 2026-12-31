@@ -49,6 +49,7 @@ public class Configuration : IPluginConfiguration
     public int CharactersDbStaleDays { get; set; } = 7;
     public bool FcPointsTrackingEnabled { get; set; } = false;
     public bool AddressesEnabled { get; set; } = false;
+    public bool BidsEnabled { get; set; } = true; // on by default, it was always on before the toggle existed
     public bool AddressQuickAddEnabled { get; set; } = false;
     public bool HouseReminderEnabled { get; set; } = false;
     public int  HouseReminderDays    { get; set; } = 5;
@@ -305,6 +306,9 @@ public class Configuration : IPluginConfiguration
 
     // Tables (by table id) whose columns keep fitting their content until the user drags one
     public HashSet<string> AutoWidthTables { get; set; } = [];
+
+    public bool AliasesEnabled { get; set; } = false;
+    public List<CommandAlias> CommandAliases { get; set; } = [];
 
     private IDalamudPluginInterface pluginInterface = null!;
 

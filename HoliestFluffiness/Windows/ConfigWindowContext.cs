@@ -36,14 +36,14 @@ public sealed class ConfigWindowContext
     public required PvpKillHandler PvpKillHandler { get; init; }
     public required LotteryRunHandler LotteryRunHandler { get; init; }
     public required CharacterUpdateHandler CharacterUpdateHandler { get; init; }
+    public required AliasHandler AliasHandler { get; init; }
+    public required AliasEditWindow AliasEditWindow { get; init; }
     // Why a character switch or Lifestream trip can't start right now, or null when it can
     public required Func<string?> SwitchBusyReason { get; init; }
     // Switch to a character by name and world
     public required Action<string, string> OnSwitchCharacter { get; init; }
     // Switch to the bid's character if needed, then travel to the plot
     public required Action<CharacterRecord, HousingBidRecord> OnGoToBid { get; init; }
-    // Travel to a saved address
-    public required Action<AddressRecord> OnTravelToAddress { get; init; }
     // Re-apply the client window title after its settings change
     public required Action OnClientSettingsChanged { get; init; }
     // Preview a doorbell event (0=enter, 1=already-here, 2=leave)

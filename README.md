@@ -18,7 +18,9 @@ There are too many now to list without this turning into a wall of text, so here
 
 Newer additions include saved addresses, where you name your housing plots and teleport there with `/ht home` through Lifestream (partial names work, and estate placards get an "Add to addresses" button), and a League-style PvP kill announcer with sounds and big on-screen callouts for multikills, killing sprees, Shut Down, First Blood and Ace.
 
-The rest live in the same five groups you'll find in the settings window, Login, Client, Indicators, Social and Database. Install it and have a scroll.
+You can also make your own commands under Aliases, where one alias like `/!psync` runs one or more commands in order, with waits in between if you need them.
+
+The rest live in the same groups you'll find in the settings window, Login, Client, Indicators, Social and Database. Install it and have a scroll.
 
 ## Building
 Build with `make`. The default target is a lint-enforced build that fails on unused usings and style violations, so the standard stays green without anyone having to remember a separate step.

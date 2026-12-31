@@ -49,7 +49,7 @@ public partial class ConfigWindow
             "Enable character database##dbenabled",
             configuration.CharactersDbEnabled,
             v => configuration.CharactersDbEnabled = v,
-            "This also enables the /hw and /ht commands");
+            "This also enables the /hw command");
 
         if (configuration.CharactersDbEnabled)
         {
@@ -67,21 +67,14 @@ public partial class ConfigWindow
                 "the plugin briefly opens it once per login (if you're in an FC) and closes it again to " +
                 "grab the value.");
 
-            ConfigCheckbox(
-                "Enable addresses##addressesenabled",
-                configuration.AddressesEnabled,
-                v => configuration.AddressesEnabled = v,
-                "Adds an Addresses tab where you save housing plots under a name, and the /ht NAME command " +
-                "to teleport to them through Lifestream.");
-
-            ImGui.BeginDisabled(!configuration.AddressesEnabled);
-            ConfigCheckbox(
-                "Show quick-add in estate info##addressquickadd",
-                configuration.AddressQuickAddEnabled,
-                v => configuration.AddressQuickAddEnabled = v,
-                "Puts an \"Add to addresses\" button above the estate placard (any plot, owned or for sale). " +
-                "It opens the add window with the district, ward and plot already filled in.");
-            ImGui.EndDisabled();
+            // Locked while collecting, or the page showing its progress would vanish
+            using (ImRaii.Disabled(lotteryRun.IsRunning))
+                ConfigCheckbox(
+                    "Enable house bids##bidsenabled",
+                    configuration.BidsEnabled,
+                    v => configuration.BidsEnabled = v,
+                    "Adds a House bids tab that keeps track of your housing lottery bids. " +
+                    "Turning it off stops new bids from being tracked, the ones already listed are kept.");
 
             ConfigCheckbox(
                 "Allow copy character folder to other characters##chrfoldercopy",
@@ -109,46 +102,7 @@ public partial class ConfigWindow
             }
             ImGui.EndDisabled();
 
-            ImGui.Dummy(new Vector2(0, 8));
-            SectionRow();
-            Ui.GoldText("Sounds");
-            ImGui.Dummy(new Vector2(0, 2));
-
-            ConfigCheckbox(
-                "Play sound when a lottery bid is placed##lotterybidsound",
-                configuration.LotteryBidSound,
-                v => configuration.LotteryBidSound = v,
-                "Plays a sound when the game confirms your lottery entry for a plot.");
-
-            ImGui.BeginDisabled(!configuration.LotteryBidSound);
-            ImGui.Dummy(new Vector2(0, 2));
-            DrawSoundPicker(
-                "lotterybid", "Lottery bid sound",
-                SoundEngine.Bundled(SoundPaths.LotteryBid),
-                configuration.LotteryBidSoundPath,
-                configuration.LotteryBidSoundVolume,
-                p => { configuration.LotteryBidSoundPath = p; configuration.Save(); },
-                v => configuration.LotteryBidSoundVolume = v);
-            ImGui.EndDisabled();
-
-            ImGui.Dummy(new Vector2(0, 10));
-            ConfigCheckbox(
-                "Play sound when Collect results finds a won lottery##lotterywinsound",
-                configuration.LotteryWinSound,
-                v => configuration.LotteryWinSound = v,
-                "Plays a sound when the Collect results button in Bids opens a placard you won. " +
-                "The taskbar flashes either way.");
-
-            ImGui.BeginDisabled(!configuration.LotteryWinSound);
-            ImGui.Dummy(new Vector2(0, 2));
-            DrawSoundPicker(
-                "lotterywin", "Lottery win sound",
-                SoundEngine.Bundled(SoundPaths.LotteryWon),
-                configuration.LotteryWinSoundPath,
-                configuration.LotteryWinSoundVolume,
-                p => { configuration.LotteryWinSoundPath = p; configuration.Save(); },
-                v => configuration.LotteryWinSoundVolume = v);
-            ImGui.EndDisabled();
+            if (configuration.BidsEnabled) DrawBidSounds();
 
             DrawUpdater();
 
@@ -244,6 +198,47 @@ public partial class ConfigWindow
         }
 
         EndSection(10);
+    }
+
+    private void DrawBidSounds()
+    {
+        SubsectionLabel("House bid sounds");
+
+        ConfigCheckbox(
+            "Play sound when a lottery bid is placed##lotterybidsound",
+            configuration.LotteryBidSound,
+            v => configuration.LotteryBidSound = v,
+            "Plays a sound when the game confirms your lottery entry for a plot.");
+
+        ImGui.BeginDisabled(!configuration.LotteryBidSound);
+        ImGui.Dummy(new Vector2(0, 2));
+        DrawSoundPicker(
+            "lotterybid", "Lottery bid sound",
+            SoundEngine.Bundled(SoundPaths.LotteryBid),
+            configuration.LotteryBidSoundPath,
+            configuration.LotteryBidSoundVolume,
+            p => { configuration.LotteryBidSoundPath = p; configuration.Save(); },
+            v => configuration.LotteryBidSoundVolume = v);
+        ImGui.EndDisabled();
+
+        ImGui.Dummy(new Vector2(0, 10));
+        ConfigCheckbox(
+            "Play sound when Collect results finds a won lottery##lotterywinsound",
+            configuration.LotteryWinSound,
+            v => configuration.LotteryWinSound = v,
+            "Plays a sound when the Collect results button in House bids opens a placard you won. " +
+            "The taskbar flashes either way.");
+
+        ImGui.BeginDisabled(!configuration.LotteryWinSound);
+        ImGui.Dummy(new Vector2(0, 2));
+        DrawSoundPicker(
+            "lotterywin", "Lottery win sound",
+            SoundEngine.Bundled(SoundPaths.LotteryWon),
+            configuration.LotteryWinSoundPath,
+            configuration.LotteryWinSoundVolume,
+            p => { configuration.LotteryWinSoundPath = p; configuration.Save(); },
+            v => configuration.LotteryWinSoundVolume = v);
+        ImGui.EndDisabled();
     }
 
     // Beside the big section title, nudged down so it sits on the title's middle

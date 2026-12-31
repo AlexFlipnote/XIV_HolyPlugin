@@ -47,23 +47,23 @@ public partial class ConfigWindow
             ConfigSection.Database   => "Database",
             ConfigSection.Characters => "Characters",
             ConfigSection.Bids       => "House bids",
-            ConfigSection.Addresses  => "Addresses",
+            ConfigSection.Aliases    => "Aliases",
             ConfigSection.About      => "About",
             _                        => section.ToString(),
         };
 
-        // Characters/Bids/About are never drawn by the search warm-up pass, so seeding them up front
+        // Characters/Bids/Aliases/About are never drawn by the search warm-up pass, so seeding them up front
         // is the only way they are findable before first opening them.
         static SearchIndex()
         {
             Seed(ConfigSection.Client, "Settings that change client/application behaviour.",
-                "window title taskbar flash physics fps limit cap frame rate unfocused background ping server bar anti-afk mouse media music spotify song");
+                "window title taskbar flash physics fps limit cap frame rate unfocused background ping server bar anti-afk mouse media music spotify song aliases");
             Seed(ConfigSection.Login, "Settings for what happens when you log in with a character.",
                 "welcome message fashion accessory glamour idle movie congestion queue no-kill lobby error");
             Seed(ConfigSection.Indicators, "Settings for in-game indicators and HUD additions.",
                 "loot mp bar repair food check ready check combat hits");
-            Seed(ConfigSection.Social, "Nearby players, targeting tracker, house doorbell, commendation sounds, and nameplate tweaks.",
-                "nameplate doorbell commendation targeting server bar");
+            Seed(ConfigSection.Social, "Nearby players, targeting tracker, house doorbell, commendation sounds, saved addresses, and nameplate tweaks.",
+                "ht travel teleport house plot lifestream address nameplate doorbell commendation targeting server bar");
             Seed(ConfigSection.Database, "Tracks info for your own characters only, across every world and data center you play on. " +
                 "Everything is stored in a local SQLite database on your machine, nothing is ever sent anywhere.",
                 "sqlite storage backup export house demolition reminder inactive chrdir hchr folder copy import keybinds hud hotbar");
@@ -71,8 +71,8 @@ public partial class ConfigWindow
                 "gil mgp inventory houses submarine alt");
             Seed(ConfigSection.Bids, "Housing lottery bids tracked automatically when you place or confirm a bid.",
                 "housing lottery plot ward collect results refund won chain bids paste");
-            Seed(ConfigSection.Addresses, "Saved housing plots you can teleport to by name with /ht.",
-                "ht travel teleport house plot ward lifestream address");
+            Seed(ConfigSection.Aliases, "Your own commands that run one or more others.",
+                "alias command macro shortcut custom slash wait");
             Seed(ConfigSection.About, "Plugin info, credits, and appearance options.",
                 "credits version theme colour color opacity");
         }

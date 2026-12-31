@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
@@ -47,6 +48,76 @@ public abstract class HfPopupWindow(string name, ImGuiWindowFlags flags = ImGuiW
     private protected override UiScope PushFrameStyle() => Styles.PopupTheme()
         .PushStyle(ImGuiStyleVar.WindowPadding, UiConst.PopupPadding)
         .PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding);
+}
+
+// A small add/edit form. A normal window rather than a modal, so the game stays playable while it's open.
+public abstract class HfFormWindow : HfPopupWindow
+{
+    private readonly string id;
+    private string? error;
+
+    protected HfFormWindow(string id, float contentWidth)
+        : base($"Edit###{id}", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoCollapse)
+    {
+        this.id      = id;
+        ContentWidth = contentWidth;
+    }
+
+    protected float ContentWidth { get; }
+
+    public event Action? Saved;
+
+    protected abstract bool IsNew { get; }
+
+    // Returns true when a field was submitted with Enter
+    protected abstract bool DrawFields();
+
+    // Returns what's wrong with the input, or null once saved
+    protected abstract string? Save();
+
+    protected override ImGuiCond CenterCondition => ImGuiCond.FirstUseEver;
+
+    // Window theme instead of the popup one, for the input colours
+    private protected override UiScope PushFrameStyle() => Styles.WindowTheme()
+        .PushStyle(ImGuiStyleVar.WindowPadding, UiConst.PopupPadding)
+        .PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding);
+
+    // Doesn't focus a field: that would eat the movement keys
+    protected void OpenForm(string title)
+    {
+        WindowName = $"{title}###{id}";
+        error      = null;
+        IsOpen     = true;
+        BringToFront();
+    }
+
+    public sealed override void Draw()
+    {
+        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ContentWidth);
+        var submit = DrawFields();
+        if (error != null)
+        {
+            using (ImRaii.PushColor(ImGuiCol.Text, Theme.ColRed))
+                ImGui.TextUnformatted(error);
+        }
+        ImGui.PopTextWrapPos();
+
+        ImGui.Dummy(new Vector2(ContentWidth, 4));
+        var size = new Vector2((ContentWidth - ImGui.GetStyle().ItemSpacing.X) / 2f, 0);
+        using (Styles.GreenButton())
+            submit |= ImGui.Button(IsNew ? "Add##formsave" : "Save##formsave", size);
+        ImGui.SameLine();
+        using (Styles.GreyButton())
+        {
+            if (ImGui.Button("Cancel##formcancel", size)) IsOpen = false;
+        }
+
+        if (!submit) return;
+        error = Save();
+        if (error != null) return;
+        IsOpen = false;
+        Saved?.Invoke();
+    }
 }
 
 // A full window in the plugin theme, edge to edge: content draws its own padding
