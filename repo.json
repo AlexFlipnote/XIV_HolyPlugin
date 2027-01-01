@@ -24,17 +24,17 @@
             "fluffiness",
             "cute"
         ],
-        "AssemblyVersion": "1.1.19",
+        "AssemblyVersion": "1.1.20",
         "DalamudApiLevel": 15,
         "IconUrl": "https://raw.githubusercontent.com/AlexFlipnote/XIV_HolyPlugin/master/HoliestFluffiness/Images/icon.png",
         "ImageUrls": [],
         "IsHide": false,
         "IsTestingExclusive": false,
-        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.19/latest.zip",
-        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.19/latest.zip",
-        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.19/latest.zip",
-        "Changelog": "General:\n- Fixed the ping showing the old server after data centre travel. It also starts fresh now when the server changes.\n\nClient:\n- Added aliases: your own commands that run one or more others, like a macro. For example, /!psync could run /xltoggleplugin PlayerSync. Waits and typed arguments work too. Turn it on with Enable aliases under Client.\n\nSocial:\n- Saved addresses now have their own window, opened with /ht. The settings moved from Database to Social, and the character database is no longer needed for them.\n\nDatabase:\n- Added a toggle for house bids. Turning it off hides the tab and stops tracking new bids, the ones already listed are kept.",
-        "DownloadCount": 792,
-        "LastUpdate": 1798681459
+        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.20/latest.zip",
+        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.20/latest.zip",
+        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.20/latest.zip",
+        "Changelog": "General:\n- Every feature is now opt-in, so a new install starts with them all off. If you already use the plugin, your settings stay as they are.\n\nClient:\n- Added a toggle for notes, Enable notes. It stays on if you already have notes, and turning it off keeps them.\n- Added Wotsit support: find this plugin's commands, your aliases and settings in Wotsit's search. Turn on each part under Client.\n\nIndicators:\n- Show ward info panel is now the switch for all of ward info. With it off, no ward data is collected.\n\nSocial:\n- Added a pat and hug counter: counts the pats, dotes and hugs you get on each character, shown with /pats. You can import your totals from Pat Me.\n- Pats can build up a combo with big text, a timer line and sounds, and show who did it, your total and milestones. There is also fly text like Pat Me's.\n- The ones you give can show a combo, total and fly text over the other person's head, and it remembers how many you've given each person.\n- Added dots for nearby players on the minimap and the big map, for friends, FC members or everyone else. Hover one to see the name and focus them, click to lock it.\n- Hovering someone in the nearby list now highlights their dot on the map.",
+        "DownloadCount": 808,
+        "LastUpdate": 1798842658
     }
 ]
