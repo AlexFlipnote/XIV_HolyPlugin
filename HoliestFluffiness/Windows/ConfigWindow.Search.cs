@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
@@ -22,18 +23,8 @@ public partial class ConfigWindow
             cachedSearchVersion     = SearchIndex.Version;
             cachedSearchHidden      = hidden;
 
-            // Hidden sidebar entries stay out of the results, or clicking one bounces to its toggle's page
-            var visible = SearchIndex.Entries.Where(e =>
-                !IsSectionHidden(e.Section));
-
-            var filtered = showAll ? visible : visible.Where(e => Matches(e, query));
-
-            // Kind first, so "database" leads with the section, then its groups, then its settings
-            cachedSearchMatches = filtered
-                .OrderBy(e => e.Kind)
-                .ThenBy(e => e.Section)
-                .ThenBy(e => e.Title, StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            var visible = VisibleSettings();
+            cachedSearchMatches = (showAll ? visible : visible.Where(e => Matches(e, query))).ToList();
         }
         var matches = cachedSearchMatches;
 
@@ -54,6 +45,25 @@ public partial class ConfigWindow
 
         foreach (var entry in matches)
             DrawSearchResultRow(entry);
+    }
+
+    // Hidden sidebar entries stay out, or clicking one bounces to its toggle's page.
+    // Kind first, so "database" leads with the section, then its groups, then its settings.
+    public IEnumerable<SettingEntry> VisibleSettings() => SearchIndex.Entries
+        .Where(e => !IsSectionHidden(e.Section))
+        .OrderBy(e => e.Kind)
+        .ThenBy(e => e.Section)
+        .ThenBy(e => e.Title, StringComparer.OrdinalIgnoreCase);
+
+    // For outside our own search, where nothing else says it's a setting
+    public static string LabelFor(SettingEntry entry) => entry.Kind == SearchEntryKind.Section
+        ? $"{entry.Title} settings"
+        : $"{entry.Title} ({SearchIndex.DisplayName(entry.Section)} settings)";
+
+    public void OpenSetting(SettingEntry entry)
+    {
+        IsOpen = true;
+        JumpTo(entry.Section, entry.Kind == SearchEntryKind.Section ? null : entry.Key);
     }
 
     // Every term must appear somewhere in the entry, so word order does not matter ("taskbar flash"

@@ -33,6 +33,8 @@ public partial class ConfigWindow : HfWindow, IDisposable
     private readonly Action onClientSettingsChanged;
     private readonly FileDialogManager fileDialogManager = new() { AddedWindowFlags = ImGuiWindowFlags.NoCollapse };
 
+    private readonly WotsitHandler wotsitHandler;
+
     private readonly IFontHandle? titleFont;
 
     private ConfigSection selectedSection;
@@ -81,6 +83,7 @@ public partial class ConfigWindow : HfWindow, IDisposable
         characterUpdate = ctx.CharacterUpdateHandler;
         aliasHandler = ctx.AliasHandler;
         aliasEditWindow = ctx.AliasEditWindow;
+        wotsitHandler = ctx.WotsitHandler;
         aliasEditWindow.Saved += LoadAliases;
         switchBusyReason = ctx.SwitchBusyReason;
         onSwitchCharacter = ctx.OnSwitchCharacter;
@@ -198,6 +201,24 @@ public partial class ConfigWindow : HfWindow, IDisposable
     // Draws every section once into a hidden child so every Anchor call registers into SearchIndex
     // before the user opens a tab. Runs once per session.
     private static bool searchIndexWarmed;
+
+    // The same without the config window being open. True when it had to be done.
+    public bool WarmSearchIndexHidden()
+    {
+        if (searchIndexWarmed) return false;
+        searchIndexWarmed = true; // first, so a page that throws can't do it again every frame
+
+        ImGui.SetNextWindowPos(ImGui.GetMainViewport().Pos);
+        ImGui.SetNextWindowSize(new Vector2(600, 420));
+        using (ImRaii.PushStyle(ImGuiStyleVar.Alpha, 0f))
+        {
+            ImGui.Begin("##HFSearchWarmup", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.NoBackground |
+                ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoBringToFrontOnFocus);
+            try { WarmSearchIndex(); }
+            finally { ImGui.End(); }
+        }
+        return true;
+    }
 
     private void WarmSearchIndex()
     {

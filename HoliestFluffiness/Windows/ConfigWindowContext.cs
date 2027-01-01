@@ -38,6 +38,7 @@ public sealed class ConfigWindowContext
     public required CharacterUpdateHandler CharacterUpdateHandler { get; init; }
     public required AliasHandler AliasHandler { get; init; }
     public required AliasEditWindow AliasEditWindow { get; init; }
+    public required WotsitHandler WotsitHandler { get; init; }
     // Why a character switch or Lifestream trip can't start right now, or null when it can
     public required Func<string?> SwitchBusyReason { get; init; }
     // Switch to a character by name and world

@@ -73,6 +73,28 @@ public partial class ConfigWindow
             "Adds an Aliases tab where you make your own commands that run one or more others, like a macro.");
 
         SubsectionLabel(
+            "Wotsit",
+            "Find things from this plugin in the search of the Wotsit plugin.");
+
+        ConfigCheckbox(
+            "Add commands to Wotsit##wotsitcommands",
+            configuration.WotsitCommandsEnabled,
+            v => configuration.WotsitCommandsEnabled = v,
+            "Commands for features you have turned on, plus your own aliases. Picking one runs it.");
+
+        ConfigCheckbox(
+            "Add settings to Wotsit##wotsitsettings",
+            configuration.WotsitSettingsEnabled,
+            v => configuration.WotsitSettingsEnabled = v,
+            "Picking one opens this window at that setting, it doesn't change anything.");
+
+        if ((configuration.WotsitCommandsEnabled || configuration.WotsitSettingsEnabled) && !wotsitHandler.IsConnected)
+        {
+            SectionRow();
+            Ui.DimmedTextWrapped("Wotsit is not loaded right now. Everything is added by itself once it is.");
+        }
+
+        SubsectionLabel(
             "Window title",
             "When the game launches, change the window title to something else.");
 

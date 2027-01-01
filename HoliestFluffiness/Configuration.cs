@@ -310,6 +310,10 @@ public class Configuration : IPluginConfiguration
 
     public bool NotesEnabled { get; set; } = false;
 
+    // What the Wotsit plugin's search can find
+    public bool WotsitCommandsEnabled { get; set; } = false;
+    public bool WotsitSettingsEnabled { get; set; } = false;
+
     public bool AliasesEnabled { get; set; } = false;
     public List<CommandAlias> CommandAliases { get; set; } = [];
 

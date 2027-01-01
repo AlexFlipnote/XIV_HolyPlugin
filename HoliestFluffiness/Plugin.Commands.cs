@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Game.Command;
 using HoliestFluffiness.Handlers;
@@ -87,6 +88,41 @@ public sealed partial class Plugin
         ];
         foreach (var (name, info) in commands)
             CommandManager.AddHandler(name, info);
+    }
+
+    // Short names, the help texts are far too long for a search result. /hw+ and /hw- are left out on purpose:
+    // one sloppy Enter and you're logging out
+    private IEnumerable<(string Title, string Command, bool On)> WotsitCommands() =>
+    [
+        ("Toggle settings",            "/hf",         true),
+        ("Open character list",        "/hw",         configuration.CharactersDbEnabled),
+        ("Toggle address list",        "/ht",         configuration.AddressesEnabled),
+        ("Toggle nearby players",      NearbyCommand, true),
+        ("Run food check",             "/foodcheck",  true),
+        ("Toggle active FATEs",        "/fates",      true),
+        ("Toggle notes",               "/notes",      configuration.NotesEnabled),
+        ("Open ward info",             "/wardinfo",   configuration.WardInfoWindowEnabled),
+        ("Toggle media controls",      MediaCommand,  configuration.MediaEnabled),
+        ("Toggle character folder",    "/hchr",       true),
+        ("Show house reminder",        "/hf house",   configuration.CharactersDbEnabled),
+        ("Toggle ping chart",          "/hf ping",    true),
+        ("Toggle performance monitor", "/hdebug",     true),
+        ("Toggle command list",        "/hhelp",      true),
+    ];
+
+    private IEnumerable<WotsitEntry> WotsitEntries()
+    {
+        if (configuration.WotsitCommandsEnabled)
+        {
+            foreach (var (title, command, on) in WotsitCommands())
+                if (on) yield return new WotsitEntry($"{title} ({command})", () => CommandManager.ProcessCommand(command));
+            foreach (var (name, _) in aliasHandler.Commands)
+                yield return new WotsitEntry($"Run alias {name}", () => CommandManager.ProcessCommand(name));
+        }
+
+        if (!configuration.WotsitSettingsEnabled) yield break;
+        foreach (var entry in configWindow.VisibleSettings())
+            yield return new WotsitEntry(ConfigWindow.LabelFor(entry), () => configWindow.OpenSetting(entry));
     }
 
     private void UnregisterCommands()

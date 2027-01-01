@@ -76,6 +76,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly FateListWindow fateListWindow;
     private readonly CommandListWindow commandListWindow;
     private readonly AliasHandler aliasHandler;
+    private readonly WotsitHandler wotsitHandler;
     private readonly PingChartWindow pingChartWindow;
     private readonly ProcessMonitorWindow processMonitorWindow;
     private readonly MediaHandler mediaHandler;
@@ -211,6 +212,7 @@ public sealed partial class Plugin : IDalamudPlugin
             // Tools
             fateListWindow       = new FateListWindow(FateTable, TextureProvider);
             aliasHandler         = Own(new AliasHandler(configuration, CommandManager, DataManager, Framework, ClientState, Condition, ChatGui));
+            wotsitHandler        = Own(new WotsitHandler(configuration, PluginInterface, Framework, Log));
             var aliasEditWindow  = new AliasEditWindow(configuration, aliasHandler);
             commandListWindow    = new CommandListWindow(() => [.. commands, .. aliasHandler.Commands]);
             pingChartWindow      = new PingChartWindow(serverInfoHandler);
@@ -259,6 +261,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 CharacterUpdateHandler   = characterUpdateHandler,
                 AliasHandler             = aliasHandler,
                 AliasEditWindow          = aliasEditWindow,
+                WotsitHandler            = wotsitHandler,
                 SwitchBusyReason         = switcher.BusyReason,
                 OnSwitchCharacter        = switcher.SwitchTo,
                 OnGoToBid                = switcher.GoToBid,
@@ -279,10 +282,12 @@ public sealed partial class Plugin : IDalamudPlugin
 
             RegisterCommands();
             aliasHandler.Start();
+            wotsitHandler.Start(WotsitEntries);
             configuration.Saved += CloseWindowsWhenOff; // needs the windows to exist
 
             // Snapshot before anything draws, so a mid-frame toggle cannot desync the colour stack
             PluginInterface.UiBuilder.Draw += Theme.Sync;
+            PluginInterface.UiBuilder.Draw += WarmSettingsForWotsit;
             PluginInterface.UiBuilder.Draw += windowSystem.Draw;
             PluginInterface.UiBuilder.Draw += nearbyWindow.DrawMarkers;
             PluginInterface.UiBuilder.Draw += mediaExpBarHandler.DrawOverlay;
@@ -349,6 +354,13 @@ public sealed partial class Plugin : IDalamudPlugin
         }
     }
 
+    // The settings list only fills up by drawing the pages, and Wotsit can't wait for someone to open them
+    private void WarmSettingsForWotsit()
+    {
+        if (configuration.WotsitSettingsEnabled && configWindow.WarmSearchIndexHidden())
+            wotsitHandler.RequestSync();
+    }
+
     private void OnRequestShowNotePreview(List<NoteRecord> notes) => notePreviewWindow.Show(notes);
 
     private void OnRequestUpdateDutyPreview(List<NoteRecord> notes, int? dutyId) => notePreviewWindow.UpdateDutyPreview(notes, dutyId);
@@ -404,6 +416,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         // Stop everything that can call back into us first
         PluginInterface.UiBuilder.Draw -= Theme.Sync;
+        PluginInterface.UiBuilder.Draw -= WarmSettingsForWotsit;
         PluginInterface.UiBuilder.Draw -= windowSystem.Draw;
         PluginInterface.UiBuilder.Draw -= nearbyWindow.DrawMarkers;
         PluginInterface.UiBuilder.Draw -= mediaExpBarHandler.DrawOverlay;
