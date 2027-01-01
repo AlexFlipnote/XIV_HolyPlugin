@@ -14,6 +14,9 @@ namespace HoliestFluffiness.Handlers;
 // PvP kill announcer, League style. The server's Death actor control (category 6) carries the victim as the actor and
 // the killer in p1, and only credits the killing blow. It lands ~2s after the HP hits 0, together with the game's own
 // "You defeat X." line, which is locale-dependent, so this reads the packet instead.
+//
+// The voices are from League of Legends. HoliestFluffiness was created under Riot Games' "Legal Jibber Jabber" policy
+// using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.
 public sealed unsafe class PvpKillHandler : IDisposable
 {
     // Sparkle: 0 for none, 1 to 4 for how much the overlay sparkles around the text

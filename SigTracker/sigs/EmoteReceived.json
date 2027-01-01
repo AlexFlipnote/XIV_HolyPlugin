@@ -1,0 +1,12 @@
+{
+  "name": "EmoteReceived",
+  "history": [
+    {
+      "pattern": "E8 ?? ?? ?? ?? 48 8D 8B ?? ?? ?? ?? 4C 89 74 24",
+      "rva": "0x17cc8f8",
+      "bytes_at_rva": "E8 E3 A0 34 FF 48 8D 8B 00 02 00 00 4C 89 74 24 20 4C 8B CF 44 0F B7 C6 48 8B D5 E8 F8 E3 33 FF",
+      "exe_hash": "fd73754a",
+      "date": "2027-01-01"
+    }
+  ]
+}

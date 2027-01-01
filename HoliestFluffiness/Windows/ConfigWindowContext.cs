@@ -34,6 +34,7 @@ public sealed class ConfigWindowContext
     public required ActionFadeHandler ActionFadeHandler { get; init; }
     public required LocationDtrHandler LocationDtrHandler { get; init; }
     public required PvpKillHandler PvpKillHandler { get; init; }
+    public required PatHandler PatHandler { get; init; }
     public required LotteryRunHandler LotteryRunHandler { get; init; }
     public required CharacterUpdateHandler CharacterUpdateHandler { get; init; }
     public required AliasHandler AliasHandler { get; init; }

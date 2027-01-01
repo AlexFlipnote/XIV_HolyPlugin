@@ -316,6 +316,40 @@ public class Configuration : IPluginConfiguration
     public const float DefaultPvpKillTextScale  = 1f;
     public const float DefaultPvpKillTextHeight = 0.25f;
 
+    // Pats, dotes and hugs from other players
+    public bool  PatTrackPats          { get; set; } = false;
+    public bool  PatTrackDotes         { get; set; } = false;
+    public bool  PatTrackHugs          { get; set; } = false;
+    public bool  PatFlyText            { get; set; } = false;
+    public bool  PatFlyTextNames       { get; set; } = false;
+    public bool  PatMilestoneToast     { get; set; } = false;
+    public bool  PatMilestoneText      { get; set; } = false;
+    public bool  PatComboShow          { get; set; } = false;
+    public bool  PatComboSound         { get; set; } = false;
+    public float PatComboVolume        { get; set; } = 0.5f;
+    public int   PatComboWindowSeconds { get; set; } = 4;
+    public bool  PatFeedShow           { get; set; } = false; // "+1 Name" lines next to the combo
+    public bool  PatTotalShow          { get; set; } = false; // lifetime total under the combo
+    // The ones you give, over their head
+    public bool  PatGivenShow          { get; set; } = false; // the combo
+    public bool  PatGivenTotal         { get; set; } = false;
+    public bool  PatGivenFlyText       { get; set; } = false;
+    public bool  PatGivenSound         { get; set; } = false;
+    public float PatGivenScale         { get; set; } = DefaultPatGivenScale;
+    public float PatTextScale          { get; set; } = DefaultPatTextScale; // the combo, the other two have their own
+    public float PatSplashScale        { get; set; } = DefaultPatSplashScale;
+    public float PatFeedScale          { get; set; } = DefaultPatFeedScale;
+    public float PatTextHeight         { get; set; } = DefaultPatTextHeight;
+    public const float DefaultPatTextScale   = 1f;
+    public const float DefaultPatSplashScale = 1f;
+    public const float DefaultPatGivenScale  = 0.6f;
+    public const float DefaultPatFeedScale   = 1f;
+    public const float DefaultPatTextHeight  = 0.3f;
+    internal bool PatAny      => PatTrackPats || PatTrackDotes || PatTrackHugs;
+    internal bool PatComboAny => PatComboShow || PatComboSound;
+    internal bool PatGivenCombo => PatGivenShow || PatGivenSound;
+    internal bool PatGivenAny => PatGivenCombo || PatGivenTotal || PatGivenFlyText;
+
     // Tables (by table id) whose columns keep fitting their content until the user drags one
     public HashSet<string> AutoWidthTables { get; set; } = [];
 

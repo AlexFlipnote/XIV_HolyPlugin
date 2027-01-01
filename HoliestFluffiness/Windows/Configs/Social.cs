@@ -11,7 +11,7 @@ public partial class ConfigWindow
 
     private void DrawSocialSection()
     {
-        BeginSection("Social", "Nearby players, targeting tracker, house doorbell, commendation sounds, saved addresses, and nameplate tweaks.");
+        BeginSection("Social", "Nearby players, targeting tracker, house doorbell, pats and hugs, commendation sounds, saved addresses, and nameplate tweaks.");
 
         ConfigCheckbox(
             "Replace Wanderer / Traveller with home world##dynamictraveler",
@@ -228,6 +228,8 @@ public partial class ConfigWindow
             configuration.DoorbellLeaveSound,   v => configuration.DoorbellLeaveSound = v,
             configuration.DoorbellLeaveSoundPath,   p => { configuration.DoorbellLeaveSoundPath   = p; configuration.Save(); },
             configuration.DoorbellLeaveSoundVolume, v => configuration.DoorbellLeaveSoundVolume = v);
+
+        DrawPatSettings();
 
         // ── Commendations ─────────────────────────────────────────────────────
 

@@ -79,6 +79,7 @@ public partial class ConfigWindow : HfWindow, IDisposable
         actionFadeHandler = ctx.ActionFadeHandler;
         locationDtrHandler = ctx.LocationDtrHandler;
         pvpKillHandler = ctx.PvpKillHandler;
+        patHandler = ctx.PatHandler;
         lotteryRun = ctx.LotteryRunHandler;
         characterUpdate = ctx.CharacterUpdateHandler;
         aliasHandler = ctx.AliasHandler;

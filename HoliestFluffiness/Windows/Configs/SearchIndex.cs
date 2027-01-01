@@ -62,8 +62,8 @@ public partial class ConfigWindow
                 "welcome message fashion accessory glamour idle movie congestion queue no-kill lobby error");
             Seed(ConfigSection.Indicators, "Settings for in-game indicators and HUD additions.",
                 "loot mp bar repair food check ready check combat hits");
-            Seed(ConfigSection.Social, "Nearby players, targeting tracker, house doorbell, commendation sounds, saved addresses, and nameplate tweaks.",
-                "minimap map dots friends ht travel teleport house plot lifestream address nameplate doorbell commendation targeting server bar");
+            Seed(ConfigSection.Social, "Nearby players, targeting tracker, house doorbell, pats and hugs, commendation sounds, saved addresses, and nameplate tweaks.",
+                "minimap map dots friends ht travel teleport house plot lifestream address nameplate doorbell commendation pat pet hug dote emote combo counter targeting server bar");
             Seed(ConfigSection.Database, "Tracks info for your own characters only, across every world and data center you play on. " +
                 "Everything is stored in a local SQLite database on your machine, nothing is ever sent anywhere.",
                 "sqlite storage backup export house demolition reminder inactive chrdir hchr folder copy import keybinds hud hotbar");
@@ -73,8 +73,8 @@ public partial class ConfigWindow
                 "housing lottery plot ward collect results refund won chain bids paste");
             Seed(ConfigSection.Aliases, "Your own commands that run one or more others.",
                 "alias command macro shortcut custom slash wait");
-            Seed(ConfigSection.About, "Plugin info, credits, and appearance options.",
-                "credits version theme colour color opacity");
+            Seed(ConfigSection.About, "Plugin info and appearance options.",
+                "version theme colour color opacity");
         }
 
         private static void Seed(ConfigSection section, string desc, string keywords) =>

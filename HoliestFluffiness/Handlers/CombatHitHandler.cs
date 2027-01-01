@@ -89,6 +89,8 @@ public sealed unsafe class CombatHitHandler : IDisposable
                            ref uint color, ref uint icon, ref uint damageTypeIcon,
                            ref float yOffset, ref bool handled)
     {
+        if (PatHandler.IsPatFlyText(color)) return;
+
         if      (DcKinds.Contains(kind) && config.CombatDcEnabled)
             Apply(ref text2, config.CombatDcShowText, config.CombatDcText,
                   config.CombatDcSound, SoundPaths.CombatDirectCritical, config.CombatDcVol);

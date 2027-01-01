@@ -17,6 +17,14 @@ internal static class SoundPaths
 
     internal const string FoodCheck      = "Sounds/FoodCheck/hungry.mp3";
     internal const string LotteryBid     = "Sounds/Lottery/cash-register.mp3";
+    // One step per pat, lowest first. Spray sounds from Jet Set Radio by SEGA
+    internal static readonly string[] PatCombo =
+    [
+        "Sounds/Pats/combo_1.ogg", "Sounds/Pats/combo_2.ogg", "Sounds/Pats/combo_3.ogg",
+        "Sounds/Pats/combo_4.ogg", "Sounds/Pats/combo_5.ogg", "Sounds/Pats/combo_6.ogg",
+    ];
+    internal const string PatComboEnd = "Sounds/Pats/combo_end.ogg";
+
     internal const string Targeted       = "Sounds/Targeting/looking.mp3";
     internal const string ApartmentFound = "Sounds/WardInfo/tada.mp3";
     // Same fanfare as a found apartment, on purpose

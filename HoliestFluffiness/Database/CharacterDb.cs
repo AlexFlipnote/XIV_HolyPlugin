@@ -42,6 +42,8 @@ public sealed class CharacterDb : IDisposable
         ClearStaleMapping<AddressRecord>();
         ClearStaleMapping<HouseVisitRecord>();
         ClearStaleMapping<CharacterFolderRecord>();
+        ClearStaleMapping<EmoteCountRecord>();
+        ClearStaleMapping<EmoteGivenRecord>();
         db = new SQLiteConnection(path);
         db.CreateTable<CharacterRecord>();
         db.CreateTable<HousingBidRecord>();
@@ -49,6 +51,8 @@ public sealed class CharacterDb : IDisposable
         db.CreateTable<AddressRecord>();
         db.CreateTable<HouseVisitRecord>();
         db.CreateTable<CharacterFolderRecord>();
+        db.CreateTable<EmoteCountRecord>();
+        db.CreateTable<EmoteGivenRecord>();
         AddColumnIfMissing("characters", "slot", "INTEGER");
         AddColumnIfMissing("characters", "inventory", "TEXT");
         AddColumnIfMissing("characters", "mgp", "INTEGER");
@@ -235,6 +239,8 @@ public sealed class CharacterDb : IDisposable
             db.Delete<CharacterRecord>(key);
             db.Delete<HouseVisitRecord>(key);
             db.Delete<CharacterFolderRecord>(key);
+            db.Delete<EmoteCountRecord>(key);
+            db.Table<EmoteGivenRecord>().Delete(r => r.Giver == key);
             db.Table<HousingBidRecord>().Delete(b => b.CharacterKey == key);
         }
         houseVisitsVersion.Bump();
@@ -346,6 +352,29 @@ public sealed class CharacterDb : IDisposable
     // Bumped on every visit write, so the reminder only rebuilds its list when something changed
     private readonly ChangeCounter houseVisitsVersion = new();
     public int HouseVisitsVersion => houseVisitsVersion.Value;
+
+    public EmoteCountRecord? GetEmoteCounts(string key)
+    {
+        lock (dbLock) return db.Find<EmoteCountRecord>(key);
+    }
+
+    // Keyed by character, no autoincrement id, so InsertOrReplace is safe here
+    public void SetEmoteCounts(EmoteCountRecord counts)
+    {
+        lock (dbLock) db.InsertOrReplace(counts);
+    }
+
+    public List<EmoteGivenRecord> GetEmotesGiven(string giver)
+    {
+        lock (dbLock) return [.. db.Table<EmoteGivenRecord>().Where(r => r.Giver == giver)];
+    }
+
+    // Keyed by giver and target, so InsertOrReplace is safe here too
+    public void SetEmotesGiven(IEnumerable<EmoteGivenRecord> records)
+    {
+        lock (dbLock)
+            foreach (var rec in records) db.InsertOrReplace(rec);
+    }
 
     // Character key -> content id, for every character seen at login or on the character select list
     public Dictionary<string, ulong> GetAllContentIds()

@@ -13,6 +13,8 @@ public static class Sigs
     // Runs through `cmp byte [rcx+38]` and `mov [rcx+2C]`, so a patch moving the countdown fields FoodCheckHandler
     // reads (0x38 active, 0x2C remaining) breaks this sig instead of silently misreading memory
     public const string CountdownTimer         = "40 53 48 83 EC 40 80 79 38 00 48 8B D9 0F 84 ?? ?? ?? ?? 8B 41 28 89 41 2C";
+    // A character emoting at a target
+    public const string EmoteReceived          = "E8 ?? ?? ?? ?? 48 8D 8B ?? ?? ?? ?? 4C 89 74 24";
     public const string LoadIconByID           = "E8 ?? ?? ?? ?? 41 8D 45 3E";
     public const string LobbyError             = "40 53 48 83 EC 30 48 8B D9 49 8B C8 E8 ?? ?? ?? ?? 8B D0";
     public const string MouseClickDelay        = "EB 3F B8 ?? ?? ?? ?? 48 8B D7";

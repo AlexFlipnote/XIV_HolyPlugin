@@ -41,6 +41,7 @@ public sealed partial class Plugin : IDalamudPlugin
     [PluginService] private IPartyList PartyList { get; init; } = null!;
     [PluginService] private ITargetManager TargetManager { get; init; } = null!;
     [PluginService] private IFlyTextGui FlyTextGui { get; init; } = null!;
+    [PluginService] private IToastGui ToastGui { get; init; } = null!;
     [PluginService] private INamePlateGui NamePlateGui { get; init; } = null!;
     [PluginService] private IFateTable FateTable { get; init; } = null!;
     [PluginService] private IDutyState DutyState { get; init; } = null!;
@@ -75,6 +76,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly NearbyWindow nearbyWindow;
     private readonly NearbyMapOverlay nearbyMap;
     private readonly NearbySelection nearbySelection;
+    private readonly PatWindow patWindow;
     private readonly FateListWindow fateListWindow;
     private readonly CommandListWindow commandListWindow;
     private readonly AliasHandler aliasHandler;
@@ -202,8 +204,14 @@ public sealed partial class Plugin : IDalamudPlugin
             var actionFadeHandler = Own(new ActionFadeHandler(configuration, GameInterop, Framework, ObjectTable, DataManager, Log));
             var repairHandler    = Own(new RepairHandler(configuration, SigScanner, GameInterop, AddonLifecycle, ClientState, Log));
             var pvpKillHandler   = Own(new PvpKillHandler(configuration, ClientState, ObjectTable, Framework, GameInterop, Log));
-            var pvpKillFont      = Own(PluginInterface.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.TrumpGothic, 68f)));
-            var pvpKillOverlay   = new PvpKillOverlay(configuration, pvpKillHandler, pvpKillFont);
+            var calloutFont      = Own(PluginInterface.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.TrumpGothic, 68f)));
+            var pvpKillOverlay   = new PvpKillOverlay(configuration, pvpKillHandler, calloutFont);
+
+            // Pats
+            var patHandler = Own(new PatHandler(configuration, characterDb, ClientState, ObjectTable, Framework, FlyTextGui, ToastGui, GameInterop, Log,
+                                     Path.Combine(PluginInterface.ConfigDirectory.Parent!.FullName, "PatMe.json")));
+            var patOverlay = new PatOverlay(configuration, patHandler, calloutFont, ObjectTable, GameGui);
+            patWindow      = new PatWindow(patHandler);
 
             // Media
             mediaHandler       = Own(new MediaHandler(configuration, Log));
@@ -261,6 +269,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 ActionFadeHandler        = actionFadeHandler,
                 LocationDtrHandler       = locationDtrHandler,
                 PvpKillHandler           = pvpKillHandler,
+                PatHandler               = patHandler,
                 LotteryRunHandler        = lotteryRunHandler,
                 CharacterUpdateHandler   = characterUpdateHandler,
                 AliasHandler             = aliasHandler,
@@ -277,6 +286,7 @@ public sealed partial class Plugin : IDalamudPlugin
             [
                 configWindow, loginInfoWindow, noKillWindow, charPickerWindow, readyCheckOverlay, raiseCleanseOverlay,
                 nearbyWindow, fateListWindow, pingChartWindow, fpsChartWindow, foodCheckOverlay, pvpKillOverlay,
+                patOverlay, patWindow,
                 notesWindow, notePreviewWindow, wardInfoWindow, lotterySaleWindow, estateQuickAddWindow,
                 apartmentSweepWindow, houseReminderWindow, characterFolderWindow, mediaWindow, processMonitorWindow,
                 commandListWindow, addressWindow, aliasEditWindow,
@@ -353,6 +363,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private void CloseWindowsWhenOff()
     {
         if (!configuration.AddressesEnabled) addressWindow.IsOpen = false;
+        if (!configuration.PatAny) patWindow.IsOpen = false;
         if (!configuration.NotesEnabled)
         {
             notesWindow.IsOpen       = false;

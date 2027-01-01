@@ -47,6 +47,8 @@ public sealed partial class ProcessMonitorWindow
         new("Food check countdown", null,                                         ["FoodCheckHandler"],        [], ["CountdownTimer"], []),
         new("Login tweaks",         c => c.LoginSkipLogo || c.PreloadTerritory,   ["LoginEnhancementHandler"], [], [], []),
         new("No kill",              c => c.NoKillEnabled,                         ["NoKillHandler"],           [], ["LobbyError"], []),
+        new("Pat counter",          c => c.PatAny,                                ["PatHandler"],              ["PatFlyText"], ["EmoteReceived"],
+            ["Client.Game.BattleLog.AddToScreenLogWithScreenLogKind"]),
         new("Physics",              c => c.PhysicsEnabled,                        ["PhysicsHandler"],          [], [], []),
         new("Ready check",          null,                                         ["ReadyCheckHandler", "Plugin"], [], [], []),
         new("Repair indicator",     c => c.RepairLowEnabled || c.RepairCriticalEnabled, ["RepairHandler"],     ["Repair"],

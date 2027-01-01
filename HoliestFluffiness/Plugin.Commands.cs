@@ -64,6 +64,10 @@ public sealed partial class Plugin
             {
                 HelpMessage = "Toggle notes. Needs notes enabled under Settings > Client."
             }),
+            ("/pats", new CommandInfo((_, _) => TogglePats())
+            {
+                HelpMessage = "Toggle your pat, dote and hug totals. Needs tracking enabled under Settings > Social."
+            }),
             ("/wardinfo", new CommandInfo(OnWardInfoCommand)
             {
                 HelpMessage = "Open ward info anywhere, using data cached this session. Also /wi."
@@ -101,6 +105,7 @@ public sealed partial class Plugin
         ("Run food check",             "/foodcheck",  true),
         ("Toggle active FATEs",        "/fates",      true),
         ("Toggle notes",               "/notes",      configuration.NotesEnabled),
+        ("Toggle pat counter",         "/pats",       configuration.PatAny),
         ("Open ward info",             "/wardinfo",   configuration.WardInfoWindowEnabled),
         ("Toggle media controls",      MediaCommand,  configuration.MediaEnabled),
         ("Toggle character folder",    "/hchr",       true),
@@ -255,6 +260,16 @@ public sealed partial class Plugin
             return;
         }
         notesWindow.Toggle();
+    }
+
+    private void TogglePats()
+    {
+        if (!configuration.PatAny)
+        {
+            ChatGui.PrintError("[HF] Nothing is tracked, enable \"Track pats\" under Settings > Social first.");
+            return;
+        }
+        patWindow.Toggle();
     }
 
     private void OnWardInfoCommand(string command, string args)
