@@ -25,6 +25,10 @@ internal static class Player
     internal static string CharacterKey(IPlayerCharacter player) =>
         $"{player.Name.TextValue}@{WorldName(player)}";
 
+    // Stays the same through renames and world transfers
+    internal static unsafe long ContentId(IPlayerCharacter player) =>
+        (long)((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)player.Address)->ContentId;
+
     internal static string? CurrentKey(IObjectTable objectTable) =>
         TryGetLocal(objectTable, out var player) ? CharacterKey(player) : null;
 

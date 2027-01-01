@@ -59,6 +59,9 @@ public sealed class CharacterDb : IDisposable
         AddColumnIfMissing("characters", "fc_points", "INTEGER");
         AddColumnIfMissing("characters", "fc_leader", "INTEGER");
         AddColumnIfMissing("notes", "hide_on_combat", "INTEGER");
+        // Counts from before we stored the id, most of our own are known from the character list
+        db.Execute("UPDATE emote_counts SET content_id = (SELECT f.content_id FROM character_folders f WHERE f.key = emote_counts.key) " +
+                   "WHERE IFNULL(content_id, 0) = 0");
         FixDataCenters();
     }
 
@@ -353,9 +356,53 @@ public sealed class CharacterDb : IDisposable
     private readonly ChangeCounter houseVisitsVersion = new();
     public int HouseVisitsVersion => houseVisitsVersion.Value;
 
-    public EmoteCountRecord? GetEmoteCounts(string key)
+    // Finds the counts by content id and brings them over to the current name, along with what was given
+    public EmoteCountRecord ClaimEmoteCounts(string key, long contentId)
     {
-        lock (dbLock) return db.Find<EmoteCountRecord>(key);
+        lock (dbLock)
+        {
+            if (contentId != 0) db.RunInTransaction(() =>
+            {
+                // Another of ours had this name before, theirs waits under the id until they log in
+                if (db.Find<EmoteCountRecord>(key) is { } other && other.ContentId != 0 && other.ContentId != contentId)
+                    MoveEmotes(other, $"{key}#{other.ContentId}");
+                foreach (var old in db.Table<EmoteCountRecord>().Where(r => r.ContentId == contentId && r.Key != key).ToList())
+                    MoveEmotes(old, key);
+            });
+
+            var counts = db.Find<EmoteCountRecord>(key) ?? new EmoteCountRecord { Key = key };
+            if (contentId == 0 || counts.ContentId == contentId) return counts;
+            counts.ContentId = contentId;
+            db.Update(counts); // does nothing for a new one, that gets saved with the first pat
+            return counts;
+        }
+    }
+
+    // The name only matches counts that have no id yet. Miss those and they'd be added on top at the next login
+    public string? FindEmoteKey(long contentId, string name)
+    {
+        var all = All<EmoteCountRecord>();
+        if (all.Find(r => r.ContentId == contentId) is { } known) return known.Key;
+        var named = all.FindAll(r => r.ContentId == 0 && r.Key.StartsWith($"{name}@", StringComparison.Ordinal));
+        return named.Count == 1 ? named[0].Key : null;
+    }
+
+    private void MoveEmotes(EmoteCountRecord counts, string to)
+    {
+        var from = counts.Key;
+        if (db.Find<EmoteCountRecord>(to) is { } already) counts.Add(already);
+        db.Delete<EmoteCountRecord>(from);
+        counts.Key = to;
+        db.InsertOrReplace(counts);
+
+        foreach (var rec in db.Table<EmoteGivenRecord>().Where(r => r.Giver == from).ToList())
+        {
+            db.Delete<EmoteGivenRecord>(rec.Key);
+            rec.Giver = to;
+            rec.Key   = to + rec.Key[from.Length..];
+            if (db.Find<EmoteGivenRecord>(rec.Key) is { } same) rec.Add(same);
+            db.InsertOrReplace(rec);
+        }
     }
 
     // Keyed by character, no autoincrement id, so InsertOrReplace is safe here

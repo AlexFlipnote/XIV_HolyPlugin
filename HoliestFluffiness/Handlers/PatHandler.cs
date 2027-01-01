@@ -72,8 +72,8 @@ public sealed unsafe class PatHandler : IDisposable
     private EmoteCountRecord? counts;
     private bool dirty;
 
-    // What this character gave others, by target
-    private readonly Dictionary<string, EmoteGivenRecord> given = [];
+    // What this character gave others
+    private readonly List<EmoteGivenRecord> given = [];
     private readonly HashSet<EmoteGivenRecord> givenUnsaved = [];
 
     private readonly Throttle saveGate   = new(5000);
@@ -227,7 +227,7 @@ public sealed unsafe class PatHandler : IDisposable
 
     public int Total(PatKind kind) => counts == null ? 0 : Get(counts, kind);
 
-    public int TotalGiven(PatKind kind) => given.Values.Sum(r => Get(r, kind));
+    public int TotalGiven(PatKind kind) => given.Sum(r => Get(r, kind));
 
     private static bool IsMilestone(int total) => total < 25 ? total is 5 or 15 : total % 25 == 0;
 
@@ -312,14 +312,31 @@ public sealed unsafe class PatHandler : IDisposable
         LoadCounts(me);
         var name = target.Name.TextValue;
         if (counts == null || name.Length == 0) return;
-        var key = target is IPlayerCharacter player ? Player.CharacterKey(player) : name;
-        if (!given.TryGetValue(key, out var rec))
-            given[key] = rec = new EmoteGivenRecord { Key = EmoteGivenRecord.KeyOf(counts.Key, key), Giver = counts.Key, Target = key };
+        var rec = target is IPlayerCharacter player
+            ? GivenTo(counts.Key, Player.CharacterKey(player), Player.ContentId(player))
+            : GivenTo(counts.Key, name, 0);
         Set(rec, kind, Get(rec, kind) + 1);
         givenUnsaved.Add(rec);
         dirty = true;
         Given.ShowTotal(kind, Get(rec, kind));
         if (config.PatGivenFlyText) ShowGivenFlyText(kind, Get(rec, kind), me, target);
+    }
+
+    private EmoteGivenRecord GivenTo(string giver, string target, long contentId)
+    {
+        // By name only for NPCs and the ones from before we stored the id
+        var rec = contentId == 0 ? null : given.Find(r => r.ContentId == contentId);
+        rec ??= given.Find(r => r.Target == target && (contentId == 0 || r.ContentId == 0));
+        if (rec == null)
+        {
+            var key = EmoteGivenRecord.KeyOf(giver, target);
+            // Somebody else had that name first
+            if (given.Exists(r => r.Key == key)) key += $"#{contentId}";
+            given.Add(rec = new EmoteGivenRecord { Key = key, Giver = giver });
+        }
+        rec.Target = target;
+        if (contentId != 0) rec.ContentId = contentId;
+        return rec;
     }
 
     private void AddToCombo(PatCombo combo, bool sound)
@@ -406,11 +423,12 @@ public sealed unsafe class PatHandler : IDisposable
     {
         if (string.IsNullOrEmpty(Player.WorldName(me))) return;
         var key = Player.CharacterKey(me);
-        if (counts?.Key == key) return;
+        var cid = Player.ContentId(me);
+        if (counts?.Key == key && (cid == 0 || counts.ContentId == cid)) return;
         Save();
-        counts = characterDb.GetEmoteCounts(key) ?? new EmoteCountRecord { Key = key };
+        counts = characterDb.ClaimEmoteCounts(key, cid);
         given.Clear();
-        foreach (var rec in characterDb.GetEmotesGiven(key)) given[rec.Target] = rec;
+        given.AddRange(characterDb.GetEmotesGiven(key));
     }
 
     private void Save(bool inBackground = false)
@@ -462,14 +480,20 @@ public sealed unsafe class PatHandler : IDisposable
             if (Player.TryGetLocal(objectTable, out var me) && !string.IsNullOrEmpty(Player.WorldName(me)))
                 ids[PlayerState.Instance()->ContentId] = Player.CharacterKey(me);
 
-            int imported = 0, unknown = 0;
+            int imported = 0, waiting = 0, skipped = 0;
             foreach (var owner in owners.EnumerateArray())
             {
                 var found = ReadPatMeOwner(owner);
                 if (found.Pats + found.Dotes + found.Hugs == 0) continue;
-                if (KeyForPatMeOwner(owner, ids) is not { } key) { unknown++; continue; }
+                var cid = owner.GetProperty("CID").GetUInt64();
+                if (cid == 0) { skipped++; continue; }
 
-                var rec = characterDb.GetEmoteCounts(key) ?? new EmoteCountRecord { Key = key };
+                // Never seen them? Then the counts wait under the id until they log in
+                var name = owner.GetProperty("Name").GetString() ?? "";
+                var key  = ids.GetValueOrDefault(cid) ?? characterDb.FindEmoteKey((long)cid, name) ?? $"{name}#{cid}";
+                if (key.Contains('#')) waiting++;
+                var rec = characterDb.ClaimEmoteCounts(key, (long)cid);
+                rec.ContentId = (long)cid;
                 foreach (var kind in Kinds) Set(rec, kind, Math.Max(Get(rec, kind), Get(found, kind)));
                 characterDb.SetEmoteCounts(rec);
                 imported++;
@@ -478,7 +502,9 @@ public sealed unsafe class PatHandler : IDisposable
             counts = null; // picks the new numbers up on the next check
             playerGate.Reset();
             var text = $"Imported {imported} {(imported == 1 ? "character" : "characters")}.";
-            return unknown == 0 ? text : $"{text} Skipped {unknown} we don't know yet, log in to them and import again.";
+            if (waiting > 0) text += $" {waiting} of them we haven't seen yet, they get theirs when you log in to them.";
+            if (skipped > 0) text += $" Skipped {skipped} that Pat Me has no id for.";
+            return text;
         }
         catch (Exception ex)
         {
@@ -501,15 +527,6 @@ public sealed unsafe class PatHandler : IDisposable
             }
         }
         return rec;
-    }
-
-    // Pat Me doesn't store the world, so it's the content id, or the name when only one of ours has it
-    private string? KeyForPatMeOwner(JsonElement owner, Dictionary<ulong, string> ids)
-    {
-        if (ids.TryGetValue(owner.GetProperty("CID").GetUInt64(), out var key)) return key;
-        var name    = owner.GetProperty("Name").GetString();
-        var matches = characterDb.GetAllCached().Where(r => r.Name == name).Take(2).ToList();
-        return matches.Count == 1 ? matches[0].Key : null;
     }
 
     public void Dispose()

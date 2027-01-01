@@ -18,6 +18,17 @@ public class EmoteCountRecord
     [Column("hugs")]
     public int Hugs { get; set; }
 
+    // Survives renames and world transfers, unlike the key. 0 when we don't know it
+    [Column("content_id")]
+    public long ContentId { get; set; }
+
+    public void Add(EmoteCountRecord other)
+    {
+        Pats  += other.Pats;
+        Dotes += other.Dotes;
+        Hugs  += other.Hugs;
+    }
+
     // For saving on another thread while this one keeps counting
     public EmoteCountRecord Copy() => (EmoteCountRecord)MemberwiseClone();
 }
