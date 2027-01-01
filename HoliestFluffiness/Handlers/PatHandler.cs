@@ -28,15 +28,23 @@ public sealed unsafe class PatHandler : IDisposable
     public static readonly PatKind[] Kinds = Enum.GetValues<PatKind>();
 
     // From: the combo it starts at. Sparkle: 0 for none, up to 4
-    public sealed record Tier(int From, string Name, Vector4 Color, int Sparkle);
+    public sealed record Tier(int From, string Pat, string Dote, string Hug, Vector4 Color, int Sparkle)
+    {
+        public string Name(PatKind kind) => kind switch
+        {
+            PatKind.Dote => Dote,
+            PatKind.Hug  => Hug,
+            _            => Pat,
+        };
+    }
 
     public static readonly Tier[] Tiers =
     [
-        new(2,  "PAT PAT",      Theme.CalloutWhite,  0),
-        new(4,  "HEADPATS",     Theme.ColBlue,       1),
-        new(6,  "PAT FRENZY",   Theme.CalloutPurple, 2),
-        new(10, "PATPOCALYPSE", Theme.CalloutOrange, 3),
-        new(15, "PATMAGEDDON",  Theme.CalloutGold,   4),
+        new(2,  "PAT PAT",      "DOTE DOTE",     "HUG HUG",      Theme.CalloutWhite,  0),
+        new(4,  "HEADPATS",     "SMITTEN",       "CUDDLES",      Theme.ColBlue,       1),
+        new(6,  "PAT FRENZY",   "LOVE FRENZY",   "SNUGGLE FEST", Theme.CalloutPurple, 2),
+        new(10, "PATPOCALYPSE", "LOVEPOCALYPSE", "HUGPOCALYPSE", Theme.CalloutOrange, 3),
+        new(15, "PATMAGEDDON",  "DOTEMAGEDDON",  "HUGMAGEDDON",  Theme.CalloutGold,   4),
     ];
 
     // Below this it's just a pat, not a combo
@@ -86,6 +94,7 @@ public sealed unsafe class PatHandler : IDisposable
     private int  testHitsLeft;
     private long nextTestTick;
     private bool testIsGiven;
+    private PatKind testKind = PatKind.Hug; // so the first test is a pat
 
     // Read by the overlay
     public PatCombo Received      { get; } = new();
@@ -190,7 +199,7 @@ public sealed unsafe class PatHandler : IDisposable
         if (targetId != me.GameObjectId) return;
         if (objectTable.CharacterManagerObjects.FirstOrDefault(o => o.Address == instigator) is not IPlayerCharacter from) return;
 
-        if (config.PatComboAny) AddToCombo(Received, config.PatComboSound);
+        if (config.PatComboAny) AddToCombo(Received, kind, config.PatComboSound);
         AddToFeed(from.Name.TextValue);
         LoadCounts(me);
         if (counts == null) return;
@@ -307,7 +316,7 @@ public sealed unsafe class PatHandler : IDisposable
         // Someone new, so a new combo
         if (GivenTargetId != target.GameObjectId) Given.Reset();
         GivenTargetId = target.GameObjectId;
-        if (config.PatGivenCombo) AddToCombo(Given, config.PatGivenSound);
+        if (config.PatGivenCombo) AddToCombo(Given, kind, config.PatGivenSound);
 
         LoadCounts(me);
         var name = target.Name.TextValue;
@@ -339,10 +348,10 @@ public sealed unsafe class PatHandler : IDisposable
         return rec;
     }
 
-    private void AddToCombo(PatCombo combo, bool sound)
+    private void AddToCombo(PatCombo combo, PatKind kind, bool sound)
     {
         EndIfOver(combo, sound);
-        combo.Hit();
+        combo.Hit(kind);
 
         // Every pat goes one sound up, and the last one repeats from there
         if (sound)
@@ -369,6 +378,14 @@ public sealed unsafe class PatHandler : IDisposable
     private void StartTest(bool isGiven)
     {
         testIsGiven  = isGiven;
+        // The next one you track on every press, so you get to see them all
+        for (var i = 1; i <= Kinds.Length; i++)
+        {
+            var next = Kinds[((int)testKind + i) % Kinds.Length];
+            if (!IsTracked(next)) continue;
+            testKind = next;
+            break;
+        }
         testHitsLeft = TestHits;
         nextTestTick = 0;
     }
@@ -387,8 +404,8 @@ public sealed unsafe class PatHandler : IDisposable
         if (objectTable.LocalPlayer is not { } self) return;
         if (!testIsGiven)
         {
-            if (config.PatComboAny) AddToCombo(Received, config.PatComboSound);
-            Received.ShowTotal(PatKind.Pat, Total(PatKind.Pat) + hits);
+            if (config.PatComboAny) AddToCombo(Received, testKind, config.PatComboSound);
+            Received.ShowTotal(testKind, Total(testKind) + hits);
             AddToFeed(self.Name.TextValue);
             return;
         }
@@ -396,9 +413,9 @@ public sealed unsafe class PatHandler : IDisposable
         // Nobody else to try it on, so it goes over your own head
         if (GivenTargetId != self.GameObjectId) Given.Reset();
         GivenTargetId = self.GameObjectId;
-        if (config.PatGivenCombo) AddToCombo(Given, config.PatGivenSound);
-        Given.ShowTotal(PatKind.Pat, hits);
-        if (config.PatGivenFlyText) ShowGivenFlyText(PatKind.Pat, hits, self, self);
+        if (config.PatGivenCombo) AddToCombo(Given, testKind, config.PatGivenSound);
+        Given.ShowTotal(testKind, hits);
+        if (config.PatGivenFlyText) ShowGivenFlyText(testKind, hits, self, self);
     }
 
     private void OnUpdate(IFramework _)

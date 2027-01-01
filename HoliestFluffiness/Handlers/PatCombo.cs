@@ -6,6 +6,7 @@ namespace HoliestFluffiness.Handlers;
 public sealed class PatCombo
 {
     public int  Count   { get; private set; }
+    public PatKind Kind { get; private set; } // the latest one, a combo can mix them
     public long HitTick { get; private set; }
     public long EndTick { get; private set; } // 0 while it still runs
 
@@ -20,8 +21,9 @@ public sealed class PatCombo
     public float TimeLeft(long windowMs) =>
         Running ? Math.Clamp(1f - (Environment.TickCount64 - HitTick) / (float)windowMs, 0f, 1f) : 0f;
 
-    public void Hit()
+    public void Hit(PatKind kind)
     {
+        Kind    = kind;
         Count   = Running ? Count + 1 : 1;
         HitTick = Environment.TickCount64;
         EndTick = 0;
