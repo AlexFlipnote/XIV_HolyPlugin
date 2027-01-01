@@ -69,7 +69,7 @@ public class PatOverlay : HfOverlayWindow
 
     private static float Since(long tick) => Environment.TickCount64 - tick;
 
-    private bool ComboUp(View v) => v.ShowCombo && v.Combo.IsCombo &&
+    private bool ComboUp(View v) => v.ShowCombo && v.Combo.Count > 0 &&
                                     (v.Combo.EndTick == 0 || Since(v.Combo.EndTick) < ComboHoldMs + FadeMs);
 
     private bool MilestoneUp => config.PatMilestoneText && handler.Milestone != null &&
@@ -143,9 +143,12 @@ public class PatOverlay : HfOverlayWindow
     private static (Vector2 Split, float NameWidth) Layout(View v, Vector2 center)
     {
         var name   = 0f;
-        var number = CalloutText.Measure(v.Tight ? $"x{v.Combo.Count}" : "x00", v.Unit).X;
+        // The first one has no number yet, but its spot is kept so nothing moves when x2 shows up
+        var number = CalloutText.Measure(v.Tight ? $"x{Math.Max(v.Combo.Count, PatHandler.MinCombo)}" : "x00", v.Unit).X;
         if (v.Tight) name = CalloutText.Measure(PatHandler.TierFor(v.Combo.Count).Name, v.Unit).X;
         else foreach (var tier in PatHandler.Tiers) name = Math.Max(name, CalloutText.Measure(tier.Name, v.Unit).X);
+        // Just a name and nothing under it to line up with
+        if (v.Tight && !v.Combo.IsCombo && !v.ShowTotal) number = -NumberGap * v.Unit;
         return (center + new Vector2((number - name) * 0.5f, 0), name);
     }
 
@@ -156,12 +159,12 @@ public class PatOverlay : HfOverlayWindow
         var tier   = PatHandler.TierFor(combo.Count);
         var over   = combo.EndTick != 0;
         var alpha  = over ? Fade(Since(combo.EndTick), ComboHoldMs) : 1f;
-        var number = $"x{combo.Count}";
+        var number = combo.IsCombo ? $"x{combo.Count}" : "";
         var height = ImGui.GetFontSize() * unit;
         var gap    = NumberGap * unit * 0.5f;
         var split  = Layout(v, center).Split;
 
-        var left  = split.X - gap - CalloutText.Measure(number, unit).X;
+        var left  = combo.IsCombo ? split.X - gap - CalloutText.Measure(number, unit).X : split.X + gap;
         var right = split.X + gap + CalloutText.Measure(tier.Name, unit).X;
         var mid   = new Vector2((left + right) * 0.5f, center.Y);
         var size  = new Vector2(right - left, height);
@@ -180,7 +183,7 @@ public class PatOverlay : HfOverlayWindow
         var nameScale   = Pop(Since(v.BurstTick)) * unit;
         var numberHalf  = CalloutText.Measure(number, numberScale).X * 0.5f;
         var nameHalf    = CalloutText.Measure(tier.Name, nameScale).X * 0.5f;
-        CalloutText.Draw(drawList, number, split - new Vector2(gap + numberHalf, 0), numberScale, tier.Color, alpha);
+        if (combo.IsCombo) CalloutText.Draw(drawList, number, split - new Vector2(gap + numberHalf, 0), numberScale, tier.Color, alpha);
         CalloutText.Draw(drawList, tier.Name, split + new Vector2(gap + nameHalf, 0), nameScale, tier.Color, alpha);
 
         if (!over) DrawTimer(drawList, combo, new Vector2(left, center.Y + height * 0.55f), right - left, tier.Color, unit);

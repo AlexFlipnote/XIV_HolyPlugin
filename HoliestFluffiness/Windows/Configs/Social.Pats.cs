@@ -34,7 +34,7 @@ public partial class ConfigWindow
         SectionRow();
         Ui.DimmedText("Our own");
         ConfigCheckbox("Show the combo##patcomboshow", configuration.PatComboShow, v => configuration.PatComboShow = v,
-            "Big text once they come in quick succession, with a line that runs out when nobody keeps it going.");
+            "Big text from the first one, with a line that runs out when nobody keeps it going. Counts from x2.");
         ConfigCheckbox("Show who did it##patfeed", configuration.PatFeedShow, v => configuration.PatFeedShow = v,
             "\"+1 Name\" lines to the right of the combo. Each one is gone after 5 seconds, with 5 at most.");
         ConfigCheckbox("Show your total##pattotal", configuration.PatTotalShow, v => configuration.PatTotalShow = v,
