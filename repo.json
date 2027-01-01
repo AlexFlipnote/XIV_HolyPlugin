@@ -24,17 +24,17 @@
             "fluffiness",
             "cute"
         ],
-        "AssemblyVersion": "1.1.21",
+        "AssemblyVersion": "1.1.22",
         "DalamudApiLevel": 15,
         "IconUrl": "https://raw.githubusercontent.com/AlexFlipnote/XIV_HolyPlugin/master/HoliestFluffiness/Images/icon.png",
         "ImageUrls": [],
         "IsHide": false,
         "IsTestingExclusive": false,
-        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.21/latest.zip",
-        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.21/latest.zip",
-        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.21/latest.zip",
-        "Changelog": "General:\n- Features that are off no longer hook into the game at all, so they use even less resources. Turning one on or off works right away, no reload needed.",
-        "DownloadCount": 808,
-        "LastUpdate": 1798843130
+        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.22/latest.zip",
+        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.22/latest.zip",
+        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.22/latest.zip",
+        "Changelog": "Social:\n- Pat, dote and hug counts now survive name changes and world transfers, both for your own characters and the people you give them to. People you've already patted are remembered this way from the next time you pat them.\n- The Pat Me import now includes characters the plugin hasn't seen yet. They get their counts the next time you log in to them.\n- Lined up the columns in /pats.",
+        "DownloadCount": 809,
+        "LastUpdate": 1798843623
     }
 ]
