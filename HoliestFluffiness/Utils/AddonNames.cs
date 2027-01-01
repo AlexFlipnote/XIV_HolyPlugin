@@ -11,6 +11,7 @@ internal static class AddonNames
     internal const string CastBar         = "_CastBar";
     internal const string Dtr             = "_DTR";
     internal const string Exp             = "_Exp";
+    internal const string NaviMap         = "_NaviMap"; // the minimap
     internal const string NotificationLoot = "_NotificationLoot";
     internal const string ParameterWidget = "_ParameterWidget";
     internal const string PartyList       = "_PartyList";
@@ -39,6 +40,9 @@ internal static class AddonNames
     internal const string HousingSelectBlock = "HousingSelectBlock";
     internal const string HousingSignBoard   = "HousingSignBoard";
     internal const string MansionSelectRoom  = "MansionSelectRoom";
+
+    // Map
+    internal const string AreaMap = "AreaMap"; // the big one
 
     // Social
     internal const string FreeCompany = "FreeCompany";

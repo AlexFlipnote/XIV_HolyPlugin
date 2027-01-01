@@ -63,7 +63,7 @@ public partial class ConfigWindow
             Seed(ConfigSection.Indicators, "Settings for in-game indicators and HUD additions.",
                 "loot mp bar repair food check ready check combat hits");
             Seed(ConfigSection.Social, "Nearby players, targeting tracker, house doorbell, commendation sounds, saved addresses, and nameplate tweaks.",
-                "ht travel teleport house plot lifestream address nameplate doorbell commendation targeting server bar");
+                "minimap map dots friends ht travel teleport house plot lifestream address nameplate doorbell commendation targeting server bar");
             Seed(ConfigSection.Database, "Tracks info for your own characters only, across every world and data center you play on. " +
                 "Everything is stored in a local SQLite database on your machine, nothing is ever sent anywhere.",
                 "sqlite storage backup export house demolition reminder inactive chrdir hchr folder copy import keybinds hud hotbar");

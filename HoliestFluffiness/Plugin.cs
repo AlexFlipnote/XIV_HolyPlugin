@@ -73,6 +73,8 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly CharacterFolderWindow characterFolderWindow;
     private readonly CharacterFolderHandler characterFolderHandler;
     private readonly NearbyWindow nearbyWindow;
+    private readonly NearbyMapOverlay nearbyMap;
+    private readonly NearbySelection nearbySelection;
     private readonly FateListWindow fateListWindow;
     private readonly CommandListWindow commandListWindow;
     private readonly AliasHandler aliasHandler;
@@ -187,8 +189,10 @@ public sealed partial class Plugin : IDalamudPlugin
             // Social
             var nearbyHandler = Own(new NearbyHandler(configuration, ObjectTable, Framework, PartyList, TargetManager));
             serverInfoHandler.SetNearbyHandler(nearbyHandler);
-            nearbyWindow = new NearbyWindow(configuration, nearbyHandler, ObjectTable, TargetManager, Condition, GameGui, ClientState);
-            nearbyHandler.ShouldRun    = () => !ClientState.IsPvP && (nearbyWindow.IsOpen || configuration.NearbyDtrEnabled);
+            nearbySelection = new NearbySelection(ObjectTable, TargetManager);
+            nearbyWindow = new NearbyWindow(configuration, nearbyHandler, ObjectTable, TargetManager, Condition, GameGui, ClientState, nearbySelection);
+            nearbyHandler.ShouldRun    = () => !ClientState.IsPvP && (nearbyWindow.IsOpen || configuration.NearbyDtrEnabled || configuration.NearbyMinimapAny);
+            nearbyMap = new NearbyMapOverlay(configuration, nearbyHandler, nearbySelection, ObjectTable, Condition, ClientState);
             nearbyHandler.DetailWanted = () => nearbyWindow.IsOpen;
             Own(new CommendationHandler(configuration, ClientState, Framework, PartyList));
             var doorbellHandler = Own(new DoorbellHandler(configuration, ClientState, ObjectTable, Framework, ChatGui));
@@ -290,6 +294,8 @@ public sealed partial class Plugin : IDalamudPlugin
             PluginInterface.UiBuilder.Draw += WarmSettingsForWotsit;
             PluginInterface.UiBuilder.Draw += windowSystem.Draw;
             PluginInterface.UiBuilder.Draw += nearbyWindow.DrawMarkers;
+            PluginInterface.UiBuilder.Draw += nearbyMap.Draw;
+            PluginInterface.UiBuilder.Draw += nearbySelection.Apply; // after the two above, they say who
             PluginInterface.UiBuilder.Draw += mediaExpBarHandler.DrawOverlay;
             PluginInterface.UiBuilder.Draw += Toasts.Draw;
             PluginInterface.UiBuilder.OpenConfigUi += OpenConfigUi;
@@ -419,6 +425,8 @@ public sealed partial class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.Draw -= WarmSettingsForWotsit;
         PluginInterface.UiBuilder.Draw -= windowSystem.Draw;
         PluginInterface.UiBuilder.Draw -= nearbyWindow.DrawMarkers;
+        PluginInterface.UiBuilder.Draw -= nearbyMap.Draw;
+        PluginInterface.UiBuilder.Draw -= nearbySelection.Apply;
         PluginInterface.UiBuilder.Draw -= mediaExpBarHandler.DrawOverlay;
         PluginInterface.UiBuilder.Draw -= Toasts.Draw;
         PluginInterface.UiBuilder.OpenConfigUi -= OpenConfigUi;

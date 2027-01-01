@@ -198,6 +198,17 @@ public class Configuration : IPluginConfiguration
     public string  NearbyTargeterSoundPath   { get; set; } = "";
     public float   NearbyTargeterSoundVolume { get; set; } = 0.5f;
 
+    // Dots on the minimap. Friends and FC use the nearby colours above, party is skipped as the game shows them
+    public bool    NearbyMinimapFriends      { get; set; } = false;
+    public bool    NearbyMinimapFc           { get; set; } = false;
+    public bool    NearbyMinimapOthers       { get; set; } = false;
+    public bool    NearbyBigMapEnabled       { get; set; } = false; // the same dots on the big map too
+    public bool    NearbyMinimapHideInCombat { get; set; } = false;
+    public int     NearbyMinimapDotSize      { get; set; } = 5;
+    public Vector4 NearbyMinimapColOther     { get; set; } = Theme.ColBlue;
+    public Vector4 NearbyMapColHighlight     { get; set; } = new(1f, 80/255f, 200/255f, 1f); // hovered or locked
+    internal bool  NearbyMinimapAny => NearbyMinimapFriends || NearbyMinimapFc || NearbyMinimapOthers;
+
     public bool   CommendationEnabled           { get; set; } = false;
     public string CommendationOneThirdPath      { get; set; } = "";
     public float  CommendationOneThirdVolume    { get; set; } = 0.5f;

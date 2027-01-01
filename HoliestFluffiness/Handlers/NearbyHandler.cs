@@ -19,6 +19,11 @@ public sealed record NearbyPlayer(
     ulong  GameObjectId
 );
 
+// In drawing order, so friends end up on top
+public enum MapDotKind { Other, Fc, Friend }
+
+public readonly record struct MapDot(int ObjectIndex, ulong GameObjectId, MapDotKind Kind);
+
 public sealed record Targeter(
     string   Name,
     string   HomeWorld,
@@ -42,6 +47,7 @@ public sealed class NearbyHandler : IDisposable
     public List<NearbyPlayer> NearbyPlayers     { get; private set; } = [];
     public List<Targeter>     CurrentTargeters  { get; private set; } = [];
     public List<Targeter>     PreviousTargeters { get; private set; } = [];
+    public List<MapDot>       MapDots           { get; } = [];
 
     public NearbyHandler(Configuration config, IObjectTable objectTable, IFramework framework, IPartyList partyList, ITargetManager targetManager)
     {
@@ -85,6 +91,9 @@ public sealed class NearbyHandler : IDisposable
         else
             CountNearby(local);
 
+        MapDots.Clear();
+        if (config.NearbyMinimapAny) UpdateMapDots(local);
+
         if (config.NearbyShowTargeters)
             UpdateTargeters(local);
         else if (CurrentTargeters.Count > 0)
@@ -103,6 +112,37 @@ public sealed class NearbyHandler : IDisposable
         foreach (var obj in objectTable.CharacterManagerObjects)
             if (obj is IPlayerCharacter pc && Counts(pc, local)) count++;
         NearbyCount = count;
+    }
+
+    // Only who to draw. Where they are is read every frame by the overlay, or the dots would stutter.
+    private unsafe void UpdateMapDots(IPlayerCharacter local)
+    {
+        var localFcTag = ((Character*)local.Address)->FreeCompanyTag;
+        var hasFc      = localFcTag[0] != 0;
+
+        foreach (var obj in objectTable.CharacterManagerObjects)
+        {
+            if (obj is not IPlayerCharacter pc || !Counts(pc, local)) continue;
+            var chara = (Character*)pc.Address;
+            if (chara->IsPartyMember || chara->IsAllianceMember) continue; // the game already shows them
+
+            AddMapDot(pc, chara->IsFriend, hasFc && localFcTag.SequenceEqual(chara->FreeCompanyTag));
+        }
+
+        if (config.NearbyDebugSelf)
+            AddMapDot(local, config.NearbyDebugSelfAs == 1, config.NearbyDebugSelfAs == 2);
+
+        MapDots.Sort((a, b) => a.Kind.CompareTo(b.Kind));
+    }
+
+    // A friend in the same FC still shows when only one of the two is ticked
+    private void AddMapDot(IPlayerCharacter pc, bool isFriend, bool isFc)
+    {
+        MapDotKind? kind =
+            isFriend && config.NearbyMinimapFriends             ? MapDotKind.Friend :
+            isFc && config.NearbyMinimapFc                      ? MapDotKind.Fc :
+            !isFriend && !isFc && config.NearbyMinimapOthers    ? MapDotKind.Other : null;
+        if (kind is { } k) MapDots.Add(new MapDot(pc.ObjectIndex, pc.GameObjectId, k));
     }
 
     private string JobAbbrev(IPlayerCharacter pc)

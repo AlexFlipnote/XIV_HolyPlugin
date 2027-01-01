@@ -20,14 +20,11 @@ public sealed class NearbyWindow : HfThemedWindow
     private readonly ITargetManager  targetManager;
     private readonly ICondition      condition;
     private readonly IGameGui        gameGui;
+    private readonly NearbySelection selection;
     private readonly IClientState    clientState;
 
     private readonly SearchBox search = new("nearbysearch");
-    private bool   hoveredTargeterRow;
-    private bool   hoveredNearbyRow;
     private bool   historyOpen;
-    private ulong? pinnedNearbyId;
-    private ulong? historyHoveredNearbyId;
 
     // Recomputed only when the underlying data or search text changes, not every frame
     private List<NearbyPlayer>? cachedNearbySource;
@@ -39,7 +36,7 @@ public sealed class NearbyWindow : HfThemedWindow
 
     public NearbyWindow(
         Configuration config, NearbyHandler handler, IObjectTable objectTable,
-        ITargetManager targetManager, ICondition condition, IGameGui gameGui, IClientState clientState)
+        ITargetManager targetManager, ICondition condition, IGameGui gameGui, IClientState clientState, NearbySelection selection)
         : base("Nearby Players##HFNearby")
     {
         this.config         = config;
@@ -49,6 +46,7 @@ public sealed class NearbyWindow : HfThemedWindow
         this.condition      = condition;
         this.gameGui        = gameGui;
         this.clientState    = clientState;
+        this.selection      = selection;
 
         Size          = new Vector2(500, 430);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -70,6 +68,7 @@ public sealed class NearbyWindow : HfThemedWindow
 
     public override void Draw()
     {
+        selection.KeepAlive();
         DrawNearbyTable();
         DrawFooter();
 
@@ -172,9 +171,6 @@ public sealed class NearbyWindow : HfThemedWindow
         var targeterIds = cachedTargeterIds;
         var sorted      = cachedSorted;
 
-        var prevHoveredNearby = hoveredNearbyRow;
-        hoveredNearbyRow = false;
-
         foreach (var p in sorted)
         {
             ImGui.TableNextRow();
@@ -182,9 +178,10 @@ public sealed class NearbyWindow : HfThemedWindow
             if (leftmostIdx == 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
 
             var isTargeter = targeterIds.Contains(p.GameObjectId);
-            var isPinned   = pinnedNearbyId == p.GameObjectId;
+            var isPinned   = selection.PinnedId == p.GameObjectId;
 
-            var isCrossHovered = !isPinned && historyHoveredNearbyId == p.GameObjectId;
+            // Hovered somewhere else: the target history or a dot on the map
+            var isCrossHovered = !isPinned && selection.HoveredId == p.GameObjectId;
 
             var col = p.IsParty     ? config.NearbyColParty
                     : p.IsFriend    ? config.NearbyColFriend
@@ -204,18 +201,13 @@ public sealed class NearbyWindow : HfThemedWindow
             var rowHovered = ImGui.IsItemHovered();
 
             if (clicked)
-                pinnedNearbyId = isPinned ? null : p.GameObjectId;
+                selection.TogglePin(p.GameObjectId);
 
             if (rowHovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
                 ImGui.OpenPopup($"##ctx{p.GameObjectId}");
             DrawContextMenu(p.Name, p.HomeWorld, p.GameObjectId, forTargeter: false);
 
-            if (rowHovered)
-            {
-                hoveredNearbyRow = true;
-                var focusObj = objectTable.SearchById(p.GameObjectId);
-                if (focusObj != null) targetManager.FocusTarget = focusObj;
-            }
+            if (rowHovered) selection.Hover(p.GameObjectId);
 
             ImGui.TableNextColumn();
             if (leftmostIdx == 1) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
@@ -243,9 +235,6 @@ public sealed class NearbyWindow : HfThemedWindow
             else
                 Ui.DimmedText(p.CompanyTag);
         }
-
-        if (!hoveredNearbyRow)
-            ApplyPinnedOrClearFocus(prevHoveredNearby);
 
         ImGui.EndTable();
     }
@@ -298,23 +287,6 @@ public sealed class NearbyWindow : HfThemedWindow
 
     private void ToggleHistory() => historyOpen = !historyOpen;
 
-    // Clears FocusTarget only on the hover->no-hover transition, so we don't fight a target set elsewhere
-    private void ApplyPinnedOrClearFocus(bool wasHoveredLastCheck)
-    {
-        if (pinnedNearbyId is ulong pinId)
-        {
-            var pinObj = objectTable.SearchById(pinId);
-            if (pinObj != null)
-                targetManager.FocusTarget = pinObj;
-            else
-                pinnedNearbyId = null;
-        }
-        else if (wasHoveredLastCheck)
-        {
-            targetManager.FocusTarget = null;
-        }
-    }
-
     // ── Attached history window ───────────────────────────────────────────────
 
     private void DrawAttachedHistoryWindow() => Widgets.AttachedPanel("##nearbyhistorypanel", 275, DrawHistoryPanel);
@@ -334,10 +306,6 @@ public sealed class NearbyWindow : HfThemedWindow
         var scrollH  = ImGui.GetContentRegionAvail().Y - btnH;
 
         ImGui.BeginChild("##historyscroll", new Vector2(0, scrollH));
-
-        var prevHovered        = hoveredTargeterRow;
-        hoveredTargeterRow     = false;
-        historyHoveredNearbyId = null;
 
         if (current.Count == 0 && previous.Count == 0)
         {
@@ -363,9 +331,6 @@ public sealed class NearbyWindow : HfThemedWindow
             }
         }
 
-        if (!hoveredTargeterRow)
-            ApplyPinnedOrClearFocus(prevHovered);
-
         ImGui.EndChild();
 
         var clearW = ImGui.CalcTextSize("Clear history").X + ImGui.GetStyle().FramePadding.X * 2 + 16;
@@ -388,7 +353,7 @@ public sealed class NearbyWindow : HfThemedWindow
         // Only mirrors the nearby-row pin/highlight when this person is actually in range.
         var isInNearby = handler.NearbyPlayers.Any(p => p.GameObjectId == t.GameObjectId);
         if (isInNearby && ImGui.IsItemClicked(ImGuiMouseButton.Left))
-            pinnedNearbyId = pinnedNearbyId == t.GameObjectId ? null : t.GameObjectId;
+            selection.TogglePin(t.GameObjectId);
 
         var timeW  = ImGui.CalcTextSize(timeStr).X;
         var rightX = ImGui.GetWindowPos().X + ImGui.GetWindowSize().X - ImGui.GetStyle().WindowPadding.X - timeW;
@@ -396,13 +361,7 @@ public sealed class NearbyWindow : HfThemedWindow
             new Vector2(rightX, ImGui.GetItemRectMin().Y),
             ImGui.GetColorU32(Theme.ColWhiteDim), timeStr);
 
-        if (ImGui.IsItemHovered())
-        {
-            hoveredTargeterRow = true;
-            if (isInNearby) historyHoveredNearbyId = t.GameObjectId;
-            var obj = objectTable.SearchById(t.GameObjectId);
-            if (obj != null) targetManager.FocusTarget = obj;
-        }
+        if (ImGui.IsItemHovered()) selection.Hover(t.GameObjectId);
 
         DrawContextMenu(t.Name, t.HomeWorld, t.GameObjectId, forTargeter: true);
     }

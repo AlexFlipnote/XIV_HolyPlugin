@@ -119,6 +119,36 @@ public partial class ConfigWindow
             }
         }
 
+        // ── Minimap ───────────────────────────────────────────────────────────
+        SubsectionLabel("Players on the map",
+            "Dots on the minimap for the people around you, in the colours above. Hover one to see who it is and focus them, click to lock that, same as in the nearby list. Hovering someone in the list highlights them on the map. Only reaches as far as the game loads players. " +
+            "Your party is left out since the game shows them already, and it's always off in PvP.");
+
+        ConfigCheckbox("Show friends##nearbymapfriends", configuration.NearbyMinimapFriends,
+            v => configuration.NearbyMinimapFriends = v);
+        ConfigCheckbox("Show FC members##nearbymapfc", configuration.NearbyMinimapFc,
+            v => configuration.NearbyMinimapFc = v);
+        ConfigCheckbox("Show everyone else##nearbymapothers", configuration.NearbyMinimapOthers,
+            v => configuration.NearbyMinimapOthers = v,
+            "The AFK and low-level filters above count here too.");
+
+        ImGui.BeginDisabled(!configuration.NearbyMinimapAny);
+        ConfigCheckbox("Also show on the big map##nearbybigmap", configuration.NearbyBigMapEnabled,
+            v => configuration.NearbyBigMapEnabled = v,
+            "The same dots on the full map, while it shows the area you are in.");
+        ConfigCheckbox("Hide dots while in combat##nearbymapcombat", configuration.NearbyMinimapHideInCombat,
+            v => configuration.NearbyMinimapHideInCombat = v);
+        SectionRow();
+        ConfigColorEdit4("Everyone else##nearbymapcolother", configuration.NearbyMinimapColOther,
+            v => configuration.NearbyMinimapColOther = v, title: "Map dot colour for everyone else");
+        ImGui.SameLine(0, 20);
+        ConfigColorEdit4("Highlight##nearbymapcolhighlight", configuration.NearbyMapColHighlight,
+            v => configuration.NearbyMapColHighlight = v, title: "Map dot colour while hovered or locked");
+        ImGui.SameLine(0, 20);
+        ConfigSliderInt("Dot size##nearbymapsize", configuration.NearbyMinimapDotSize, 2, 12,
+            v => configuration.NearbyMinimapDotSize = v, width: 200, padding: false);
+        ImGui.EndDisabled();
+
         // ── Targeting you ─────────────────────────────────────────────────────
         SubsectionLabel("Targeting you");
         ConfigCheckbox(

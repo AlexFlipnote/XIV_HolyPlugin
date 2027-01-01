@@ -60,7 +60,8 @@ public partial class ConfigWindow
 
         SubsectionLabel("Credits",
             "The PvP kill announcer voices are from League of Legends. HoliestFluffiness was created under Riot Games' " +
-            "\"Legal Jibber Jabber\" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.");
+            "\"Legal Jibber Jabber\" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project. " +
+            "The map dots are based on Mini-Mappingway by jaycewhite (MIT licence).");
 
         EndSection(10);
     }
