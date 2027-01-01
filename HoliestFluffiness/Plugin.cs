@@ -326,8 +326,10 @@ public sealed partial class Plugin : IDalamudPlugin
                 readyCheckHook = Hooks.TryCreate<InitiateReadyCheckDelegate>(
                     (nint)AgentReadyCheck.MemberFunctionPointers.InitiateReadyCheck,
                     OnReadyCheckInitiated, GameInterop, Log,
-                    "ReadyCheck: InitiateReadyCheck hook failed, ready-check overlay disabled.");
+                    "ReadyCheck: InitiateReadyCheck hook failed, ready-check overlay disabled.", enable: false);
             }
+            SyncReadyCheckHook();
+            configuration.Saved += SyncReadyCheckHook;
         }
         catch
         {
@@ -416,6 +418,8 @@ public sealed partial class Plugin : IDalamudPlugin
             clientWindow.Flash();
     }
 
+    private void SyncReadyCheckHook() => readyCheckHook.SetEnabled(configuration.NeedsReadyCheck);
+
     private unsafe void OnReadyCheckInitiated(AgentReadyCheck* self)
     {
         readyCheckHook?.Original(self);
@@ -446,6 +450,7 @@ public sealed partial class Plugin : IDalamudPlugin
         ClientState.Login  -= OnLogin;
         ClientState.Logout -= OnLogout;
         AddonLifecycle.UnregisterListener(OnCharaSelectForPicker, OnCharaSelectListOpened);
+        configuration.Saved -= SyncReadyCheckHook;
         readyCheckHook?.Dispose();
         readyCheckHandler.ReadyCheckEnded  -= foodCheckHandler.Invalidate;
         foodCheckHandler.CountdownStarted  -= OnCountdownStarted;

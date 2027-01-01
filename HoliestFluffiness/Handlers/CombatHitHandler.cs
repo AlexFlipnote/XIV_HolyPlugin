@@ -64,8 +64,14 @@ public sealed unsafe class CombatHitHandler : IDisposable
 
         screenLogHook = Hooks.TryCreate<AddToScreenLogDelegate>(
             (nint)BattleLog.MemberFunctionPointers.AddToScreenLogWithScreenLogKind, OnScreenLog, gameInterop, log,
-            "CombatHit: screen-log hook failed, damage crits still work but heal-crit ownership will not");
+            "CombatHit: screen-log hook failed, damage crits still work but heal-crit ownership will not",
+            enable: false);
+        SyncHook();
+        config.Saved += SyncHook;
     }
+
+    // Only the heal crits need to know whose heal it was
+    private void SyncHook() => screenLogHook.SetEnabled(config.CombatChoEnabled || config.CombatChtEnabled);
 
     private void OnScreenLog(BattleChara* target, BattleChara* source, int kind,
                              byte option, byte actionKind, uint actionId, int val1, int val2, int damageType)
@@ -144,6 +150,7 @@ public sealed unsafe class CombatHitHandler : IDisposable
 
     public void Dispose()
     {
+        config.Saved -= SyncHook;
         flyTextGui.FlyTextCreated -= OnFlyText;
         screenLogHook?.Dispose();
     }

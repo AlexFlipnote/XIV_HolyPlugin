@@ -37,11 +37,22 @@ public sealed unsafe class LoginEnhancementHandler : IDisposable
 
         charaSelectHook = Hooks.TryCreate<UpdateCharaSelectDelegate>(
             (nint)AgentLobby.MemberFunctionPointers.UpdateCharaSelectDisplay, CharaSelectDetour, gameInterop, log,
-            "LoginEnhancement: UpdateCharaSelectDisplay hook failed.");
+            "LoginEnhancement: UpdateCharaSelectDisplay hook failed.", enable: false);
 
         loginWaitHook = Hooks.TryCreate<OpenLoginWaitDelegate>(
             (nint)AgentLobby.MemberFunctionPointers.OpenLoginWaitDialog, LoginWaitDetour, gameInterop, log,
-            "LoginEnhancement: OpenLoginWaitDialog hook failed.");
+            "LoginEnhancement: OpenLoginWaitDialog hook failed.", enable: false);
+
+        SyncHooks();
+        config.Saved += SyncHooks;
+    }
+
+    private void SyncHooks()
+    {
+        charaSelectHook.SetEnabled(config.PreloadTerritory);
+        loginWaitHook.SetEnabled(config.PreloadTerritory);
+        // Or turning it back on could preload the zone of someone you picked earlier
+        if (!config.PreloadTerritory) currentTerritoryType = 0;
     }
 
     // ── Skip logo ─────────────────────────────────────────────────────────────
@@ -82,7 +93,6 @@ public sealed unsafe class LoginEnhancementHandler : IDisposable
     private void LoginWaitDetour(AgentLobby* self, int position)
     {
         loginWaitHook!.Original(self, position);
-        if (!config.PreloadTerritory) return;
         try { PreloadCurrentTerritory(); }
         catch (Exception ex) { log.Debug(ex, "LoginEnhancement: preload territory failed."); }
     }
@@ -107,6 +117,7 @@ public sealed unsafe class LoginEnhancementHandler : IDisposable
 
     public void Dispose()
     {
+        config.Saved -= SyncHooks;
         addonLifecycle.UnregisterListener(OnLogoSetup);
         charaSelectHook?.Dispose();
         loginWaitHook?.Dispose();

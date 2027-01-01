@@ -345,6 +345,12 @@ public class Configuration : IPluginConfiguration
     public const float DefaultPatGivenScale  = 0.6f;
     public const float DefaultPatFeedScale   = 1f;
     public const float DefaultPatTextHeight  = 0.3f;
+    internal bool FoodCheckAny  => FoodCheckEcho || FoodCheckHighlight || FoodCheckSound;
+    internal bool ReadyCheckAny => ReadyCheckShowNames || ReadyCheckDrawOverlay;
+    // These two hooks serve more than one feature each
+    internal bool NeedsCountdown  => FoodCheckAny || ClientFlashOnCountdown;
+    internal bool NeedsReadyCheck => FoodCheckAny || ReadyCheckAny || ClientFlashOnReadyCheck;
+
     internal bool PatAny      => PatTrackPats || PatTrackDotes || PatTrackHugs;
     internal bool PatComboAny => PatComboShow || PatComboSound;
     internal bool PatGivenCombo => PatGivenShow || PatGivenSound;

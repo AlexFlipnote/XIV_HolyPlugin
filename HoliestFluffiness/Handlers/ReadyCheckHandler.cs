@@ -43,13 +43,24 @@ public sealed class ReadyCheckHandler : IDisposable
         {
             endHook = Hooks.TryCreate<EndReadyCheckDelegate>(
                 (nint)AgentReadyCheck.MemberFunctionPointers.EndReadyCheck, OnEnd, gameInterop, log,
-                "ReadyCheck: EndReadyCheck hook failed, overlay will not clear on its own.");
+                "ReadyCheck: EndReadyCheck hook failed, overlay will not clear on its own.",
+                enable: false);
         }
+        SyncHook();
+        config.Saved += SyncHook;
         framework.Update += OnUpdate;
+    }
+
+    private void SyncHook()
+    {
+        // The food check highlight also goes away when the ready check ends
+        endHook.SetEnabled(config.ReadyCheckAny || config.FoodCheckHighlight);
+        if (!config.ReadyCheckAny && active) Invalidate();
     }
 
     public void Dispose()
     {
+        config.Saved -= SyncHook;
         framework.Update -= OnUpdate;
         endHook?.Dispose();
         Async.CancelAndDispose(ref clearCts);
@@ -59,7 +70,7 @@ public sealed class ReadyCheckHandler : IDisposable
     // Called from Plugin.cs's InitiateReadyCheck hook
     public void OnBegin()
     {
-        if (!clientState.IsLoggedIn) return;
+        if (!clientState.IsLoggedIn || !config.ReadyCheckAny) return;
         active = true;
         IsValid = true;
         ScheduleClear(SafetyClearMs);
@@ -105,9 +116,12 @@ public sealed class ReadyCheckHandler : IDisposable
         endHook?.Original(ptr);
         if (!clientState.IsLoggedIn) return;
         active = false;
-        ProcessData();
-        CapturePartyIds();
-        AfterReadyCheck();
+        if (config.ReadyCheckAny)
+        {
+            ProcessData();
+            CapturePartyIds();
+            AfterReadyCheck();
+        }
         ReadyCheckEnded?.Invoke();
     }
 

@@ -59,10 +59,19 @@ public sealed unsafe class RepairHandler : IDisposable
 
         receiveEventHook = Hooks.TryCreateFromSignature<ReceiveEventDelegate>(
             Sigs.ReceiveEvent, OnReceiveEvent, gameInterop, log,
-            "Repair: ReceiveEvent hook failed; hover tooltip disabled.");
+            "Repair: ReceiveEvent hook failed; hover tooltip disabled.", enable: false);
+        SyncHook();
+        config.Saved += SyncHook;
 
         addonLifecycle.RegisterListener(AddonEvent.PostRequestedUpdate, AddonNames.StatusCustom2, OnRequestedUpdate);
         addonLifecycle.RegisterListener(AddonEvent.PostUpdate,          AddonNames.StatusCustom2, OnPostUpdate);
+    }
+
+    private void SyncHook()
+    {
+        var on = config.RepairLowEnabled || config.RepairCriticalEnabled;
+        receiveEventHook.SetEnabled(on);
+        if (!on) hoveredComp = 0; // we'd miss the mouse leaving
     }
 
     // Fires before PostUpdate. Hides last frame's injected node before counting, but only while it
@@ -239,6 +248,7 @@ public sealed unsafe class RepairHandler : IDisposable
 
     public void Dispose()
     {
+        config.Saved -= SyncHook;
         addonLifecycle.UnregisterListener(OnRequestedUpdate, OnPostUpdate);
         tooltip.Hide();
         receiveEventHook?.Dispose();

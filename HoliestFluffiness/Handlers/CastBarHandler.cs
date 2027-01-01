@@ -43,14 +43,23 @@ public sealed unsafe class CastBarHandler : IDisposable
 
         teleportHook = Hooks.TryCreate<TeleportDelegate>(
             (nint)Telepo.MemberFunctionPointers.Teleport, TeleportDetour, gameInterop, log,
-            "CastBar: Teleport hook failed.");
+            "CastBar: Teleport hook failed.", enable: false);
 
         castBarOpenHook = Hooks.TryCreate<OpenCastBarDelegate>(
             (nint)ActionManager.MemberFunctionPointers.OpenCastBar, OpenCastBarDetour, gameInterop, log,
-            "CastBar: OpenCastBar hook failed.");
+            "CastBar: OpenCastBar hook failed.", enable: false);
+
+        SyncHooks();
+        config.Saved += SyncHooks;
 
         addonLifecycle.RegisterListener(AddonEvent.PreRefresh, AddonNames.CastBar, OnCastBarPreRefresh);
         clientState.TerritoryChanged += OnTerritoryChanged;
+    }
+
+    private void SyncHooks()
+    {
+        teleportHook.SetEnabled(config.CastBarAetheryteEnabled);
+        castBarOpenHook.SetEnabled(config.CastBarAetheryteEnabled);
     }
 
     private bool TeleportDetour(Telepo* self, uint aetheryteId, byte subIndex)
@@ -149,6 +158,7 @@ public sealed unsafe class CastBarHandler : IDisposable
 
     public void Dispose()
     {
+        config.Saved -= SyncHooks;
         clientState.TerritoryChanged -= OnTerritoryChanged;
         addonLifecycle.UnregisterListener(OnCastBarPreRefresh);
         teleportHook?.Dispose();

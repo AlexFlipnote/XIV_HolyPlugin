@@ -60,11 +60,22 @@ public sealed class FoodCheckHandler : IDisposable
 
         countdownHook = Hooks.TryCreateFromSignature<CountdownTimerDelegate>(
             Sigs.CountdownTimer, OnCountdownTimer, gameInterop, log,
-            "FoodCheck: countdown hook failed, countdown trigger will not work.");
+            "FoodCheck: countdown hook failed, countdown trigger will not work.",
+            enable: false);
+        SyncHook();
+        config.Saved += SyncHook;
+    }
+
+    private void SyncHook()
+    {
+        countdownHook.SetEnabled(config.NeedsCountdown);
+        // Nothing refreshes the pointer while the hook is off, so don't keep reading it
+        if (!config.NeedsCountdown && countdownParam != 0) ResetCountdown();
     }
 
     public void Dispose()
     {
+        config.Saved -= SyncHook;
         framework.Update -= OnFrameworkUpdate;
         clientState.Logout -= OnLogout;
         clientState.TerritoryChanged -= OnTerritoryChanged;

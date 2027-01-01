@@ -45,9 +45,19 @@ public sealed unsafe class DrawSheatheHandler : IDisposable
 
         hook = Hooks.TryCreate<SetUnsheathedDelegate>(
             (nint)WeaponState.MemberFunctionPointers.SetUnsheathed, OnSetUnsheathed, gameInterop, log,
-            "DrawSheathe: failed to hook SetUnsheathed, feature disabled.");
+            "DrawSheathe: failed to hook SetUnsheathed, feature disabled.", enable: false);
+        SyncHook();
+        config.Saved += SyncHook;
 
         framework.Update += OnFrameworkUpdate;
+    }
+
+    private void SyncHook()
+    {
+        hook.SetEnabled(config.DrawSheatheEmoteEnabled);
+        if (config.DrawSheatheEmoteEnabled) return;
+        pendingEmote = null;
+        passThroughEmoteToggle = false;
     }
 
     // Running the queued emote here keeps it off the input code path that triggered the toggle.
@@ -76,9 +86,6 @@ public sealed unsafe class DrawSheatheHandler : IDisposable
 
     private byte OnSetUnsheathed(WeaponState* thisPtr, byte newState, byte sendPacket, byte isInstant)
     {
-        if (!config.DrawSheatheEmoteEnabled)
-            return hook!.Original(thisPtr, newState, sendPacket, isInstant);
-
         // Combat auto-draw/sheathe passes straight through. Keyboard shows up as SWARD /
         // NOTARGET_SWORD; gamepad never sets those and is checked separately.
         var input = UIInputData.Instance();
@@ -120,6 +127,7 @@ public sealed unsafe class DrawSheatheHandler : IDisposable
 
     public void Dispose()
     {
+        config.Saved -= SyncHook;
         framework.Update -= OnFrameworkUpdate;
         hook?.Dispose();
     }
