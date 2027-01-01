@@ -27,7 +27,15 @@ public sealed class PatWindow : HfThemedWindow
         ImGui.TableSetupColumn("Emote", ImGuiTableColumnFlags.WidthStretch);
         ImGui.TableSetupColumn("Received", ImGuiTableColumnFlags.WidthStretch);
         ImGui.TableSetupColumn("Given", ImGuiTableColumnFlags.WidthStretch);
-        Styles.TableHeadersRow();
+
+        // ImGui's own header row can only do left
+        using (Styles.TableHeader())
+        {
+            ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
+            Cell(0, "Emote");
+            Cell(1, "Received");
+            Cell(2, "Given");
+        }
 
         foreach (var kind in PatHandler.Kinds)
         {
@@ -36,10 +44,17 @@ public sealed class PatWindow : HfThemedWindow
             ImGui.TableSetColumnIndex(0);
             var word = PatHandler.Words(kind).Many;
             Ui.GoldText(char.ToUpperInvariant(word[0]) + word[1..]);
-            ImGui.TableSetColumnIndex(1);
-            ImGui.TextUnformatted($"{handler.Total(kind):N0}");
-            ImGui.TableSetColumnIndex(2);
-            ImGui.TextUnformatted($"{handler.TotalGiven(kind):N0}");
+            Cell(1, $"{handler.Total(kind):N0}");
+            Cell(2, $"{handler.TotalGiven(kind):N0}");
         }
+    }
+
+    // First column sits left, the middle one centered and the last one right
+    private static void Cell(int column, string text)
+    {
+        ImGui.TableSetColumnIndex(column);
+        var spare = ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize(text).X;
+        if (spare > 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + spare * column / 2f);
+        ImGui.TextUnformatted(text);
     }
 }
