@@ -9,6 +9,7 @@ namespace HoliestFluffiness.Handlers;
 
 public sealed class NotesHandler : IDisposable
 {
+    private readonly Configuration config;
     private readonly CharacterDb characterDb;
     private readonly IClientState clientState;
     private readonly ICondition condition;
@@ -25,9 +26,10 @@ public sealed class NotesHandler : IDisposable
     private const int DutyCheckDelayFrames = 120;
 
     public NotesHandler(
-        CharacterDb characterDb, IClientState clientState, ICondition condition,
+        Configuration config, CharacterDb characterDb, IClientState clientState, ICondition condition,
         IObjectTable objectTable, IDataManager dataManager, IFramework framework, IDutyState dutyState)
     {
+        this.config        = config;
         this.characterDb   = characterDb;
         this.clientState   = clientState;
         this.condition     = condition;
@@ -55,9 +57,10 @@ public sealed class NotesHandler : IDisposable
 
     public string? CurrentCharacterKey => Player.CurrentKey(objectTable);
 
-    // Enabled, applicable to this character, and duty-bound notes only while in that duty
+    // Nothing while notes are off. Otherwise enabled, applicable to this character, and duty-bound notes only while in that duty
     public List<NoteRecord> GetApplicableNotes()
     {
+        if (!config.NotesEnabled) return [];
         var key = CurrentCharacterKey;
         if (key == null) return [];
 

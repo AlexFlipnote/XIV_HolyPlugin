@@ -187,11 +187,14 @@ public sealed class HousingLotteryHandler : IDisposable
             log.Debug("HousingLottery: Added bid for {Key}: {D} W{W} P{P} #{N}", charKey, district, ward, plot, bidNum);
     }
 
+    // The bids toggle is hidden while the database is off, so without both there'd be no way to stop it
+    private bool TrackingEnabled => config.CharactersDbEnabled && config.BidsEnabled;
+
     // Stores the bid unless this character already has it; true when it was new.
     // Only adding is off with the toggle: finished bids still get removed, so the list isn't outdated when it's back on.
     private bool TrackBid(string charKey, string district, int ward, int plot, int bidNum, BidType type)
     {
-        if (!config.BidsEnabled) return false;
+        if (!TrackingEnabled) return false;
         if (characterDb.GetBidsByCharacter(charKey).Exists(b => IsSameBid(b, district, ward, plot, bidNum)))
             return false;
 
@@ -242,7 +245,7 @@ public sealed class HousingLotteryHandler : IDisposable
             int bidNum   = int.Parse(sub.Groups[4].Value);
 
             // Only this line means a bid was just placed; the Timers window also reports older bids
-            if (config.BidsEnabled && config.LotteryBidSound)
+            if (TrackingEnabled && config.LotteryBidSound)
                 SoundEngine.PlayConfigured(config.LotteryBidSoundPath, SoundPaths.LotteryBid, config.LotteryBidSoundVolume);
 
             if (TrackBid(charKey, district, ward, plot, bidNum, pendingBidType))

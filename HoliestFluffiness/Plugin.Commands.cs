@@ -59,9 +59,9 @@ public sealed partial class Plugin
             {
                 HelpMessage = "Toggle active FATEs."
             }),
-            ("/notes", new CommandInfo((_, _) => notesWindow.Toggle())
+            ("/notes", new CommandInfo((_, _) => ToggleNotes())
             {
-                HelpMessage = "Toggle notes."
+                HelpMessage = "Toggle notes. Needs notes enabled under Settings > Client."
             }),
             ("/wardinfo", new CommandInfo(OnWardInfoCommand)
             {
@@ -109,7 +109,7 @@ public sealed partial class Plugin
             case "ping":              pingChartWindow.Toggle(); break;
             case "hdebug":            processMonitorWindow.Toggle(); break;
             case "foodcheck":         foodCheckHandler.ForceCheck(); break;
-            case "notes":             notesWindow.Toggle(); break;
+            case "notes":             ToggleNotes(); break;
             case "house" or "houses": houseReminderHandler.Show(); break;
             case "chr" or "chrdir":   characterFolderWindow.Toggle(); break;
             default:                  configWindow.Toggle(); break;
@@ -209,6 +209,16 @@ public sealed partial class Plugin
         }
 
         addressTravelHandler.TravelByName(query);
+    }
+
+    private void ToggleNotes()
+    {
+        if (!configuration.NotesEnabled)
+        {
+            ChatGui.PrintError("[HF] Notes are off, enable \"Enable notes\" under Settings > Client first.");
+            return;
+        }
+        notesWindow.Toggle();
     }
 
     private void OnWardInfoCommand(string command, string args)

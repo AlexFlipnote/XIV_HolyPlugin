@@ -57,7 +57,7 @@ public partial class ConfigWindow
         static SearchIndex()
         {
             Seed(ConfigSection.Client, "Settings that change client/application behaviour.",
-                "window title taskbar flash physics fps limit cap frame rate unfocused background ping server bar anti-afk mouse media music spotify song aliases");
+                "window title taskbar flash physics fps limit cap frame rate unfocused background ping server bar anti-afk mouse media music spotify song aliases notes");
             Seed(ConfigSection.Login, "Settings for what happens when you log in with a character.",
                 "welcome message fashion accessory glamour idle movie congestion queue no-kill lobby error");
             Seed(ConfigSection.Indicators, "Settings for in-game indicators and HUD additions.",

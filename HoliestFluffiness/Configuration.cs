@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.Serialization;
 using Dalamud.Configuration;
 using Dalamud.Plugin;
 
@@ -25,7 +26,7 @@ public class Configuration : IPluginConfiguration
     public static readonly Vector4 DefaultRaiseColRedundant = new(1f, 0f, 0f, 1f);
     public static readonly Vector4 DefaultRaiseColCleanse   = new(202/255f, 0f, 1f, 1f);
 
-    public int Version { get; set; } = 1;
+    public int Version { get; set; } = 2;
 
     // Unlocked from the About page
     public bool  ThemeDisableCustom { get; set; } = false;
@@ -49,7 +50,7 @@ public class Configuration : IPluginConfiguration
     public int CharactersDbStaleDays { get; set; } = 7;
     public bool FcPointsTrackingEnabled { get; set; } = false;
     public bool AddressesEnabled { get; set; } = false;
-    public bool BidsEnabled { get; set; } = true; // on by default, it was always on before the toggle existed
+    public bool BidsEnabled { get; set; } = false;
     public bool AddressQuickAddEnabled { get; set; } = false;
     public bool HouseReminderEnabled { get; set; } = false;
     public int  HouseReminderDays    { get; set; } = 5;
@@ -102,15 +103,15 @@ public class Configuration : IPluginConfiguration
     public bool   MediaEnabled       { get; set; } = false;
     public bool   MediaExpBarEnabled { get; set; } = false;
     // What the experience bar shows, and in which corner around the bar
-    public bool         MediaBarShowSong     { get; set; } = true;
+    public bool         MediaBarShowSong     { get; set; } = false;
     public MediaBarSlot MediaBarSongSlot     { get; set; } = MediaBarSlot.TopLeft;
-    public bool         MediaBarShowTime     { get; set; } = true;
+    public bool         MediaBarShowTime     { get; set; } = false;
     public MediaBarSlot MediaBarTimeSlot     { get; set; } = MediaBarSlot.TopRight;
-    public bool         MediaBarShowVolume   { get; set; } = true;
+    public bool         MediaBarShowVolume   { get; set; } = false;
     public MediaBarSlot MediaBarVolumeSlot   { get; set; } = MediaBarSlot.BottomLeft;
-    public bool         MediaBarShowControls { get; set; } = true;
+    public bool         MediaBarShowControls { get; set; } = false;
     public MediaBarSlot MediaBarControlsSlot { get; set; } = MediaBarSlot.BottomRight;
-    // The game's own job/level/EXP line keeps its spot under the bar unless hidden
+    // The game's own job/level/EXP line keeps its spot under the bar unless hidden, so this one starts on
     public bool         MediaBarShowJob      { get; set; } = true;
     public bool   MediaDtrEnabled    { get; set; } = false;
     public string MediaDtrFormat     { get; set; } = DefaultMediaDtrFormat;
@@ -165,12 +166,12 @@ public class Configuration : IPluginConfiguration
     // Clicking an unowned plot in /wardinfo also walks to and opens its placard on arrival
     public bool WardInfoOpenPlacard { get; set; } = false;
 
-    // Districts "Sweep all districts" walks; all on by default
-    public bool WardInfoAutoSweepMist          { get; set; } = true;
-    public bool WardInfoAutoSweepLavenderBeds  { get; set; } = true;
-    public bool WardInfoAutoSweepGoblet        { get; set; } = true;
-    public bool WardInfoAutoSweepShirogane     { get; set; } = true;
-    public bool WardInfoAutoSweepEmpyreum      { get; set; } = true;
+    // Districts "Sweep all districts" walks
+    public bool WardInfoAutoSweepMist          { get; set; } = false;
+    public bool WardInfoAutoSweepLavenderBeds  { get; set; } = false;
+    public bool WardInfoAutoSweepGoblet        { get; set; } = false;
+    public bool WardInfoAutoSweepShirogane     { get; set; } = false;
+    public bool WardInfoAutoSweepEmpyreum      { get; set; } = false;
 
     // "Find apartment" plays this when it reaches a building with a vacant room.
     public bool   WardInfoApartmentSound        { get; set; } = false;
@@ -231,9 +232,9 @@ public class Configuration : IPluginConfiguration
     // /hdebug view options
     public bool  HdebugHideIdlePlugins { get; set; } = false;
     public bool  HdebugHideSelf        { get; set; } = false;
-    public bool  HdebugHideIdleThreads { get; set; } = true;
+    public bool  HdebugHideIdleThreads { get; set; } = false;
     public float HdebugSpikeThresholdMs { get; set; } = 25f;
-    public bool  HdebugIgnoreLoading   { get; set; } = true;
+    public bool  HdebugIgnoreLoading   { get; set; } = false;
     // Sources tab: which sections are expanded (all collapsed by default)
     public bool  HdebugSrcOfficialOpen   { get; set; } = false;
     public bool  HdebugSrcThirdPartyOpen { get; set; } = false;
@@ -241,7 +242,7 @@ public class Configuration : IPluginConfiguration
     public bool  HdebugSrcDuplicatesOpen { get; set; } = false;
     public bool  HdebugSrcUnusedReposOpen { get; set; } = false;
     public bool  HdebugSrcOverlapOpen     { get; set; } = false;
-    public bool  HdebugSrcOverlapInstalledOnly { get; set; } = true;
+    public bool  HdebugSrcOverlapInstalledOnly { get; set; } = false;
 
     public bool DynamicTravelerEnabled    { get; set; } = false;
     public bool BlacklistContextMenuEnabled { get; set; } = false;
@@ -295,8 +296,8 @@ public class Configuration : IPluginConfiguration
     public bool  PvpKillEnabled       { get; set; } = false;
     // Per-callout on/off by callout id; a missing id uses the callout's default
     public Dictionary<string, bool> PvpKillCallouts { get; set; } = new();
-    public bool  PvpKillSound         { get; set; } = true;
-    public bool  PvpKillShowText      { get; set; } = true;
+    public bool  PvpKillSound         { get; set; } = false;
+    public bool  PvpKillShowText      { get; set; } = false;
     public float PvpKillVolume        { get; set; } = 0.5f;
     public int   PvpKillWindowSeconds { get; set; } = 10;
     public float PvpKillTextScale     { get; set; } = DefaultPvpKillTextScale;
@@ -307,10 +308,43 @@ public class Configuration : IPluginConfiguration
     // Tables (by table id) whose columns keep fitting their content until the user drags one
     public HashSet<string> AutoWidthTables { get; set; } = [];
 
+    public bool NotesEnabled { get; set; } = false;
+
     public bool AliasesEnabled { get; set; } = false;
     public List<CommandAlias> CommandAliases { get; set; } = [];
 
     private IDalamudPluginInterface pluginInterface = null!;
+
+    // These used to be on by default, and an older save may not have them in it. Without this they'd
+    // quietly switch off for people already using them
+    [OnDeserializing]
+    private void KeepOldDefaults(StreamingContext _)
+    {
+        BidsEnabled = true;
+        MediaBarShowSong = true;
+        MediaBarShowTime = true;
+        MediaBarShowVolume = true;
+        MediaBarShowControls = true;
+        WardInfoAutoSweepMist = true;
+        WardInfoAutoSweepLavenderBeds = true;
+        WardInfoAutoSweepGoblet = true;
+        WardInfoAutoSweepShirogane = true;
+        WardInfoAutoSweepEmpyreum = true;
+        HdebugHideIdleThreads = true;
+        HdebugIgnoreLoading = true;
+        HdebugSrcOverlapInstalledOnly = true;
+        PvpKillSound = true;
+        PvpKillShowText = true;
+    }
+
+    // Notes had no toggle before version 2, so keep them on for anyone who wrote some
+    public void Migrate(bool hasNotes)
+    {
+        if (Version >= 2) return;
+        NotesEnabled = hasNotes;
+        Version      = 2;
+        Save();
+    }
 
     public void Initialize(IDalamudPluginInterface pi)
     {

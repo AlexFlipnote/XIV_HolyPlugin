@@ -60,6 +60,13 @@ public partial class ConfigWindow
             "Replaces your draw/sheathe weapon keybind with the /draw and /sheathe emotes when possible.");
 
         ConfigCheckbox(
+            "Enable notes##notesenabled",
+            configuration.NotesEnabled,
+            v => configuration.NotesEnabled = v,
+            "Turns on the /notes command and its window, for notes that can pop up on login or in a duty. " +
+            "Turning it off keeps the notes you already have.");
+
+        ConfigCheckbox(
             "Enable aliases##aliasesenabled",
             configuration.AliasesEnabled,
             v => configuration.AliasesEnabled = v,

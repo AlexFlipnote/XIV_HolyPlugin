@@ -116,19 +116,29 @@ public sealed unsafe class WardInfoHandler : IDisposable
         // AgentHousingPortal::ReadPacket(this, packet); ClientStructs resolves it, so no sig of our own
         wardInfoHook = Hooks.TryCreate<HandleHousingWardInfoDelegate>(
             (nint)AgentHousingPortal.MemberFunctionPointers.ReadPacket, OnHousingWardInfo, gameInterop, log,
-            "WardInfo: AgentHousingPortal.ReadPacket hook failed; ward capture disabled.");
+            "WardInfo: AgentHousingPortal.ReadPacket hook failed; ward capture disabled.",
+            enable: config.WardInfoWindowEnabled);
 
         framework.Update  += OnUpdate;
         clientState.Login  += OnLogin;
         clientState.Logout += OnLogout;
+        config.Saved       += OnConfigSaved;
     }
 
     // Each real relog/character switch starts clean; there is no per-character freshness tracking
     private void OnLogin() => ClearCache();
 
-    private void OnLogout(int type, int code)
+    // Stop any automation rather than carry its state into the next login
+    private void OnLogout(int type, int code) => Reset();
+
+    private void OnConfigSaved()
     {
-        // Stop any automation rather than carry its state into the next login
+        wardInfoHook.SetEnabled(config.WardInfoWindowEnabled);
+        if (!config.WardInfoWindowEnabled) Reset();
+    }
+
+    private void Reset()
+    {
         afterMenusClosed = null;
         if (IsAutoSweeping) CancelAutoSweepAll();
         if (IsSweeping) CancelSweep();
@@ -326,7 +336,8 @@ public sealed unsafe class WardInfoHandler : IDisposable
     // aetheryte, interact, "Residential District Aethernet", "Go to specified ward", then stop when
     // HousingSelectBlock opens. Never confirms travel into a ward, and never restarts itself.
 
-    public bool CanAutoSweepAll => !IsSweeping && !IsAutoSweeping && AutoSweepDistricts.Any(IsAutoSweepDistrictEnabled);
+    public bool HasAutoSweepDistricts => AutoSweepDistricts.Any(IsAutoSweepDistrictEnabled);
+    public bool CanAutoSweepAll => !IsSweeping && !IsAutoSweeping && HasAutoSweepDistricts;
 
     // Unticked districts are skipped entirely
     private bool IsAutoSweepDistrictEnabled(string district) => district switch
@@ -652,6 +663,7 @@ public sealed unsafe class WardInfoHandler : IDisposable
         framework.Update  -= OnUpdate;
         clientState.Login  -= OnLogin;
         clientState.Logout -= OnLogout;
+        config.Saved       -= OnConfigSaved;
         afterMenusClosed = null;
         IsSweeping = false;
         IsAutoSweeping = false;

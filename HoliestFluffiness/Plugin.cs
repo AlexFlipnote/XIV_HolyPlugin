@@ -107,8 +107,9 @@ public sealed partial class Plugin : IDalamudPlugin
 
             clientWindow = Own(new ClientWindowHandler(configuration, Framework, ObjectTable, ChatGui, Condition));
             characterDb  = Own(new CharacterDb(Path.Combine(PluginInterface.GetPluginConfigDirectory(), "storage.db")));
+            configuration.Migrate(characterDb.GetAllNotes().Count > 0);
 
-            notesHandler      = Own(new NotesHandler(characterDb, ClientState, Condition, ObjectTable, DataManager, Framework, DutyState));
+            notesHandler      = Own(new NotesHandler(configuration, characterDb, ClientState, Condition, ObjectTable, DataManager, Framework, DutyState));
             notePreviewWindow = new NotePreviewWindow();
             notesWindow       = new NotesWindow(characterDb, notesHandler, DataManager, notePreviewWindow);
             notesHandler.RequestShowPreview       += OnRequestShowNotePreview;
@@ -278,7 +279,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
             RegisterCommands();
             aliasHandler.Start();
-            configuration.Saved += CloseAddressesWhenOff; // needs the window to exist
+            configuration.Saved += CloseWindowsWhenOff; // needs the windows to exist
 
             // Snapshot before anything draws, so a mid-frame toggle cannot desync the colour stack
             PluginInterface.UiBuilder.Draw += Theme.Sync;
@@ -338,9 +339,14 @@ public sealed partial class Plugin : IDalamudPlugin
     private void OnLogin()  => clientWindow.UpdateTitle();
     private void OnLogout(int type, int code) => clientWindow.OnLogout();
 
-    private void CloseAddressesWhenOff()
+    private void CloseWindowsWhenOff()
     {
         if (!configuration.AddressesEnabled) addressWindow.IsOpen = false;
+        if (!configuration.NotesEnabled)
+        {
+            notesWindow.IsOpen       = false;
+            notePreviewWindow.IsOpen = false;
+        }
     }
 
     private void OnRequestShowNotePreview(List<NoteRecord> notes) => notePreviewWindow.Show(notes);
@@ -414,7 +420,7 @@ public sealed partial class Plugin : IDalamudPlugin
         noKillHandler.OnLobbyError         -= OnNoKillLobbyError;
         notesHandler.RequestShowPreview       -= OnRequestShowNotePreview;
         notesHandler.RequestUpdateDutyPreview -= OnRequestUpdateDutyPreview;
-        configuration.Saved                   -= CloseAddressesWhenOff;
+        configuration.Saved                   -= CloseWindowsWhenOff;
         UnregisterCommands();
 
         if (titleMenuEntry != null)

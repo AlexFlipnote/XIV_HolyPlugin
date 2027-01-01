@@ -117,6 +117,7 @@ public sealed class WardInfoWindow : HfWindow
 
     public override unsafe void PreOpenCheck()
     {
+        if (!config.WardInfoWindowEnabled) standaloneOpen = false;
         var addonOpen = config.WardInfoWindowEnabled && GetAddon() != null;
 
         // Require a real open-to-closed transition; standaloneOpen is set before IsOpen catches up, so checking it alone would undo the open.
@@ -523,7 +524,12 @@ public sealed class WardInfoWindow : HfWindow
         if (ImGui.Button(label))
             handler.StartAutoSweepAll();
         ImGui.EndDisabled();
-        if (ImGui.IsItemHovered())
+        if (!handler.HasAutoSweepDistricts)
+        {
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                Ui.Tooltip("Pick the districts to check under Settings > Indicators first.");
+        }
+        else if (ImGui.IsItemHovered())
             Ui.Tooltip("Teleports to each housing district's gateway aetheryte, opens its ward menu, and sweeps it - repeating until every district is done.\nRuns unattended once started; press Cancel to stop early.");
     }
 
