@@ -14,8 +14,6 @@ public partial class ConfigWindow
 {
     private readonly CharacterUpdateHandler characterUpdate;
 
-    private readonly HouseReminderHandler houseReminderHandler;
-
     private static string FormatStatNum(long n, bool shorten) => TextFormat.Number(n, shorten);
 
     private static string CsvEscape(string? s)
@@ -67,42 +65,12 @@ public partial class ConfigWindow
                 "the plugin briefly opens it once per login (if you're in an FC) and closes it again to " +
                 "grab the value.");
 
-            // Locked while collecting, or the page showing its progress would vanish
-            using (ImRaii.Disabled(lotteryRun.IsRunning))
-                ConfigCheckbox(
-                    "Enable house bids##bidsenabled",
-                    configuration.BidsEnabled,
-                    v => configuration.BidsEnabled = v,
-                    "Adds a House bids tab that keeps track of your housing lottery bids. " +
-                    "Turning it off stops new bids from being tracked, the ones already listed are kept.");
-
             ConfigCheckbox(
                 "Allow copy character folder to other characters##chrfoldercopy",
                 configuration.CharacterFolderCopyEnabled,
                 v => configuration.CharacterFolderCopyEnabled = v,
                 "Adds an Import section to /hchr that copies keybinds, HUD layout, hotbars and other settings " +
                 "from the character you are on into another one. Their old files are backed up first.");
-
-            ConfigCheckbox(
-                "Enable private house reminder##housereminder",
-                configuration.HouseReminderEnabled,
-                v => configuration.HouseReminderEnabled = v,
-                $"Warns on game start when a private house nears the {HouseReminderHandler.DemolitionDays} day " +
-                "auto-demolition, with a button to go home. Also /hf house.");
-
-            ImGui.BeginDisabled(!configuration.HouseReminderEnabled);
-            ConfigInputInt("Days of warning##housereminderdays", configuration.HouseReminderDays, 1,
-                HouseReminderHandler.DemolitionDays - 1, v => configuration.HouseReminderDays = v, width: 90,
-                desc: "How many days before demolition a house shows up in the reminder");
-            ImGui.SameLine();
-            using (ButtonStyle())
-            {
-                if (ImGui.Button("Show reminder##housereminderopen"))
-                    houseReminderHandler.Show();
-            }
-            ImGui.EndDisabled();
-
-            if (configuration.BidsEnabled) DrawBidSounds();
 
             DrawUpdater();
 
@@ -198,47 +166,6 @@ public partial class ConfigWindow
         }
 
         EndSection(10);
-    }
-
-    private void DrawBidSounds()
-    {
-        SubsectionLabel("House bid sounds");
-
-        ConfigCheckbox(
-            "Play sound when a lottery bid is placed##lotterybidsound",
-            configuration.LotteryBidSound,
-            v => configuration.LotteryBidSound = v,
-            "Plays a sound when the game confirms your lottery entry for a plot.");
-
-        ImGui.BeginDisabled(!configuration.LotteryBidSound);
-        ImGui.Dummy(new Vector2(0, 2));
-        DrawSoundPicker(
-            "lotterybid", "Lottery bid sound",
-            SoundEngine.Bundled(SoundPaths.LotteryBid),
-            configuration.LotteryBidSoundPath,
-            configuration.LotteryBidSoundVolume,
-            p => { configuration.LotteryBidSoundPath = p; configuration.Save(); },
-            v => configuration.LotteryBidSoundVolume = v);
-        ImGui.EndDisabled();
-
-        ImGui.Dummy(new Vector2(0, 10));
-        ConfigCheckbox(
-            "Play sound when Collect results finds a won lottery##lotterywinsound",
-            configuration.LotteryWinSound,
-            v => configuration.LotteryWinSound = v,
-            "Plays a sound when the Collect results button in House bids opens a placard you won. " +
-            "The taskbar flashes either way.");
-
-        ImGui.BeginDisabled(!configuration.LotteryWinSound);
-        ImGui.Dummy(new Vector2(0, 2));
-        DrawSoundPicker(
-            "lotterywin", "Lottery win sound",
-            SoundEngine.Bundled(SoundPaths.LotteryWon),
-            configuration.LotteryWinSoundPath,
-            configuration.LotteryWinSoundVolume,
-            p => { configuration.LotteryWinSoundPath = p; configuration.Save(); },
-            v => configuration.LotteryWinSoundVolume = v);
-        ImGui.EndDisabled();
     }
 
     // Beside the big section title, nudged down so it sits on the title's middle

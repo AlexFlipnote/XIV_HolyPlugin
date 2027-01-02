@@ -89,7 +89,7 @@ public sealed class HouseReminderWindow : HfPopupWindow
         ImGui.Dummy(new Vector2(ContentWidth, 4));
         if (Widgets.CenteredButton("Later", Styles.GreyButton()))
             handler.Close();
-        Ui.TooltipOnHover("Close the reminder. It comes back on the next game start, or from the Database settings.");
+        Ui.TooltipOnHover("Close the reminder. It comes back on the next game start, or from the Housing settings.");
     }
 
     private void DrawRow(HouseRisk r, string? currentKey, string? busy)

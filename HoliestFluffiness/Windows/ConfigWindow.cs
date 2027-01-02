@@ -105,7 +105,6 @@ public partial class ConfigWindow : HfWindow, IDisposable
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
-
     public void NavigateTo(ConfigSection section)
     {
         if (IsSectionHidden(section))
@@ -130,9 +129,10 @@ public partial class ConfigWindow : HfWindow, IDisposable
     };
 
     // Where an opt-in page is turned on, so asking for a hidden one lands on its toggle
-    private static ConfigSection ToggleSection(ConfigSection section) => section switch
+    private ConfigSection ToggleSection(ConfigSection section) => section switch
     {
         ConfigSection.Aliases => ConfigSection.Client,
+        ConfigSection.Bids when configuration.CharactersDbEnabled => ConfigSection.Housing,
         _                     => ConfigSection.Database,
     };
 
@@ -235,7 +235,7 @@ public partial class ConfigWindow : HfWindow, IDisposable
             foreach (var section in new[]
                      {
                          ConfigSection.Client, ConfigSection.Login, ConfigSection.Indicators,
-                         ConfigSection.Social, ConfigSection.Database,
+                         ConfigSection.Social, ConfigSection.Housing, ConfigSection.Database,
                      })
             {
                 currentDrawSection = section;
@@ -245,6 +245,7 @@ public partial class ConfigWindow : HfWindow, IDisposable
                     case ConfigSection.Login:      DrawLoginSection();      break;
                     case ConfigSection.Indicators: DrawIndicatorsSection(); break;
                     case ConfigSection.Social:     DrawSocialSection();     break;
+                    case ConfigSection.Housing:    DrawHousingSection();    break;
                     case ConfigSection.Database:   DrawDatabaseSection();   break;
                 }
             }
@@ -294,6 +295,7 @@ public partial class ConfigWindow : HfWindow, IDisposable
             SidebarItem("Login", ConfigSection.Login);
             SidebarItem("Indicators", ConfigSection.Indicators);
             SidebarItem("Social", ConfigSection.Social);
+            SidebarItem("Housing", ConfigSection.Housing);
             SidebarItem("Database", ConfigSection.Database);
 
             // Opt-in pages get their own group between the lines, gone when nothing is turned on
@@ -411,6 +413,7 @@ public partial class ConfigWindow : HfWindow, IDisposable
                 case ConfigSection.Aliases:    DrawAliasesSection();    break;
                 case ConfigSection.About:      DrawAboutSection();      break;
                 case ConfigSection.Social:     DrawSocialSection();     break;
+                case ConfigSection.Housing:    DrawHousingSection();    break;
             }
         }
 

@@ -1,4 +1,3 @@
-using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 
@@ -6,12 +5,9 @@ namespace HoliestFluffiness.Windows;
 
 public partial class ConfigWindow
 {
-    // Previews a doorbell event (0=enter, 1=already-here, 2=leave); wired to Plugin.TestDoorbell.
-    private readonly Action<int>? onTestDoorbell;
-
     private void DrawSocialSection()
     {
-        BeginSection("Social", "Nearby players, targeting tracker, house doorbell, pats and hugs, commendation sounds, saved addresses, and nameplate tweaks.");
+        BeginSection("Social", "Nearby players, targeting tracker, pats and hugs, commendation sounds, and nameplate tweaks.");
 
         ConfigCheckbox(
             "Replace Wanderer / Traveller with home world##dynamictraveler",
@@ -24,26 +20,6 @@ public partial class ConfigWindow
             configuration.BlacklistContextMenuEnabled,
             v => configuration.BlacklistContextMenuEnabled = v,
             "Right-clicking a player in the world, or on the target / focus target bar, offers to blacklist them without waiting for them to speak in chat.");
-
-        // ── Addresses ─────────────────────────────────────────────────────────
-        SubsectionLabel("Addresses",
-            "Save housing plots under a name and teleport there through Lifestream. Open the list with /ht, or go straight " +
-            "to one with /ht NAME (partial names work).");
-
-        ConfigCheckbox(
-            "Enable addresses##addressesenabled",
-            configuration.AddressesEnabled,
-            v => configuration.AddressesEnabled = v,
-            "Turns on the /ht command and its window.");
-
-        ImGui.BeginDisabled(!configuration.AddressesEnabled);
-        ConfigCheckbox(
-            "Show quick-add in estate info##addressquickadd",
-            configuration.AddressQuickAddEnabled,
-            v => configuration.AddressQuickAddEnabled = v,
-            "Puts an \"Add to addresses\" button above the estate placard (any plot, owned or for sale). " +
-            "It opens the window with the district, ward and plot already filled in.");
-        ImGui.EndDisabled();
 
         // ── Nearby players ────────────────────────────────────────────────────
         SubsectionLabel("Nearby players",
@@ -211,36 +187,6 @@ public partial class ConfigWindow
         ImGui.EndDisabled();
         ImGui.Unindent(NestedIndent);
 
-        // ── House doorbell ────────────────────────────────────────────────────
-
-        SubsectionLabel("House doorbell",
-            "Alerts when players enter or leave a house, or are already present when you arrive.");
-
-        DrawDoorbellBlock(
-            "doorbellenter", "Someone entered", SoundEngine.Bundled(SoundPaths.DoorbellEnter), () => onTestDoorbell?.Invoke(0),
-            configuration.DoorbellEnterChat,    v => configuration.DoorbellEnterChat = v,
-            configuration.DoorbellEnterText,    v => configuration.DoorbellEnterText = v, Configuration.DefaultDoorbellEnterText,
-            configuration.DoorbellEnterSound,   v => configuration.DoorbellEnterSound = v,
-            configuration.DoorbellEnterSoundPath,   p => { configuration.DoorbellEnterSoundPath   = p; configuration.Save(); },
-            configuration.DoorbellEnterSoundVolume, v => configuration.DoorbellEnterSoundVolume = v,
-            firstSet: true);
-
-        DrawDoorbellBlock(
-            "doorbellalready", "Already inside when you arrive", SoundEngine.Bundled(SoundPaths.DoorbellEnter), () => onTestDoorbell?.Invoke(1),
-            configuration.DoorbellAlreadyHereChat,    v => configuration.DoorbellAlreadyHereChat = v,
-            configuration.DoorbellAlreadyHereText,    v => configuration.DoorbellAlreadyHereText = v, Configuration.DefaultDoorbellAlreadyHereText,
-            configuration.DoorbellAlreadyHereSound,   v => configuration.DoorbellAlreadyHereSound = v,
-            configuration.DoorbellAlreadyHereSoundPath,   p => { configuration.DoorbellAlreadyHereSoundPath   = p; configuration.Save(); },
-            configuration.DoorbellAlreadyHereSoundVolume, v => configuration.DoorbellAlreadyHereSoundVolume = v);
-
-        DrawDoorbellBlock(
-            "doorbellleave", "Someone left", SoundEngine.Bundled(SoundPaths.DoorbellLeave), () => onTestDoorbell?.Invoke(2),
-            configuration.DoorbellLeaveChat,    v => configuration.DoorbellLeaveChat = v,
-            configuration.DoorbellLeaveText,    v => configuration.DoorbellLeaveText = v, Configuration.DefaultDoorbellLeaveText,
-            configuration.DoorbellLeaveSound,   v => configuration.DoorbellLeaveSound = v,
-            configuration.DoorbellLeaveSoundPath,   p => { configuration.DoorbellLeaveSoundPath   = p; configuration.Save(); },
-            configuration.DoorbellLeaveSoundVolume, v => configuration.DoorbellLeaveSoundVolume = v);
-
         DrawPatSettings();
 
         // ── Commendations ─────────────────────────────────────────────────────
@@ -302,71 +248,5 @@ public partial class ConfigWindow
         ImGui.EndDisabled();
 
         EndSection(10);
-    }
-
-    // One doorbell event: Test button, optional chat line ("<player>" token) and optional sound. Mirrors DrawCombatBlock.
-    private void DrawDoorbellBlock(
-        string id, string label, string defaultSoundPath, Action onTest,
-        bool chat,        Action<bool>   setChat,
-        string text,      Action<string> setText, string defaultText,
-        bool sound,       Action<bool>   setSound,
-        string soundPath, Action<string> setSoundPath,
-        float volume,     Action<float>  setVolume,
-        bool firstSet = false)
-    {
-        ImGui.BeginGroup();
-
-        if (firstSet) SectionRow();
-        else RowGap(6);
-
-        Ui.DimmedTextWrapped(label);
-
-        ImGui.SameLine();
-        using (ButtonStyle())
-        {
-            if (ImGui.Button($"Test##{id}test")) onTest();
-        }
-
-        // Row 1: [x] Print in chat  [message]  [Reset]  <player> = name
-        using (CheckboxStyle())
-        {
-            var c = chat;
-            SectionRow();
-            if (ImGui.Checkbox($"Print in chat##{id}chat", ref c)) { setChat(c); configuration.Save(); }
-        }
-        ImGui.SameLine(0, 8);
-        ImGui.BeginDisabled(!chat);
-        ImGui.SetNextItemWidth(220);
-        var t = text;
-        using (InputStyle())
-        {
-            if (ImGui.InputText($"##{id}txt", ref t, 128)) setText(t);
-            if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
-        }
-        ImGui.SameLine();
-        using (ButtonStyle())
-        {
-            if (ImGui.Button($"Reset##{id}txtrst")) { setText(defaultText); configuration.Save(); }
-        }
-        ImGui.SameLine();
-        Ui.DimmedText("<player> = name");
-        ImGui.EndDisabled();
-
-        // Row 2: [x] Play a sound
-        SectionRow();
-        using (CheckboxStyle())
-        {
-            var s = sound;
-            if (ImGui.Checkbox($"Play a sound##{id}en", ref s)) { setSound(s); configuration.Save(); }
-        }
-
-        // Sound file + volume (dimmed when disabled). No per-picker test; the Test button above covers it.
-        ImGui.BeginDisabled(!sound);
-        ImGui.Dummy(new Vector2(0, 2));
-        DrawSoundPicker(id, $"Doorbell: {label}", defaultSoundPath, soundPath, volume, setSoundPath, setVolume, showTest: false);
-        ImGui.EndDisabled();
-
-        ImGui.EndGroup();
-        Anchor(id, $"Doorbell: {label}", "Doorbell chat text and sound settings");
     }
 }

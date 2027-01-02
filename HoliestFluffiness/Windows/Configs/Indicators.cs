@@ -1,8 +1,6 @@
-using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility.Raii;
 using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
@@ -75,66 +73,6 @@ public partial class ConfigWindow
         if (previewText.Length > 0)
             locationHelp += $"\nPreview: {previewText}\nTooltip: {previewTooltip.Replace("\n", " / ")}";
         Ui.DimmedText(locationHelp);
-        ImGui.EndDisabled();
-
-        // ── Ward Info ──────────────────────────────────────────────────────────
-        SubsectionLabel("Ward Info");
-
-        ConfigCheckbox(
-            "Show ward info panel##wardinfoenabled",
-            configuration.WardInfoWindowEnabled,
-            v => configuration.WardInfoWindowEnabled = v,
-            "Docks a searchable, sortable plot table (owner/FC, price, availability) to the right of the " +
-            "\"Select Residential Ward\" menu, and enables the /wardinfo (alias /wi) command that opens it " +
-            "as its own standalone window. Also docks a lottery panel (entries, odds, \"Copy sale\") next to " +
-            "\"For Sale\" placards that are selling via lottery. Session-only: never written to disk.");
-
-        ImGui.BeginDisabled(!configuration.WardInfoWindowEnabled);
-        ConfigCheckbox(
-            "Auto-copy lottery sales##lotteryautocopy",
-            configuration.LotteryAutoCopy,
-            v => configuration.LotteryAutoCopy = v,
-            "Copies the sale to your clipboard as soon as a lottery \"For Sale\" placard opens, same as " +
-            "pressing \"Copy sale\". Overwrites whatever was on the clipboard.");
-        ConfigCheckbox(
-            "Open placard of empty plots##wardinfoopenplacard",
-            configuration.WardInfoOpenPlacard,
-            v => configuration.WardInfoOpenPlacard = v,
-            "When you click an unowned plot in the /wardinfo window, walks to its placard once Lifestream " +
-            "arrives and opens the preview (does not bid for you).");
-
-        NestedLabel("Auto districts to check");
-        ImGui.Indent(NestedIndent);
-        DrawWardInfoAutoSweepCheckbox("Mist##wardinfoautosweepmist",
-            configuration.WardInfoAutoSweepMist, v => configuration.WardInfoAutoSweepMist = v);
-        DrawWardInfoAutoSweepCheckbox("The Lavender Beds##wardinfoautosweeplavenderbeds",
-            configuration.WardInfoAutoSweepLavenderBeds, v => configuration.WardInfoAutoSweepLavenderBeds = v);
-        DrawWardInfoAutoSweepCheckbox("The Goblet##wardinfoautosweepgoblet",
-            configuration.WardInfoAutoSweepGoblet, v => configuration.WardInfoAutoSweepGoblet = v);
-        DrawWardInfoAutoSweepCheckbox("Shirogane##wardinfoautosweepshirogane",
-            configuration.WardInfoAutoSweepShirogane, v => configuration.WardInfoAutoSweepShirogane = v);
-        DrawWardInfoAutoSweepCheckbox("Empyreum##wardinfoautosweepempyreum",
-            configuration.WardInfoAutoSweepEmpyreum, v => configuration.WardInfoAutoSweepEmpyreum = v);
-        ImGui.Unindent(NestedIndent);
-
-        NestedLabel("Apartment sound");
-        ImGui.Indent(NestedIndent);
-        ConfigCheckbox(
-            "Play sound when an apartment is found##wardinfoapartmentsound",
-            configuration.WardInfoApartmentSound,
-            v => configuration.WardInfoApartmentSound = v,
-            "Plays a sound when \"Find apartment\" reaches a building with a vacant room.");
-
-        ImGui.BeginDisabled(!configuration.WardInfoApartmentSound);
-        DrawSoundPicker(
-            "wardinfoapartment", "Apartment found sound",
-            SoundEngine.Bundled(SoundPaths.ApartmentFound),
-            configuration.WardInfoApartmentSoundPath,
-            configuration.WardInfoApartmentSoundVolume,
-            p => { configuration.WardInfoApartmentSoundPath = p; configuration.Save(); },
-            v => configuration.WardInfoApartmentSoundVolume = v);
-        ImGui.EndDisabled();
-        ImGui.Unindent(NestedIndent);
         ImGui.EndDisabled();
 
         // ── Fade ──────────────────────────────────────────────────────────────
@@ -436,9 +374,4 @@ public partial class ConfigWindow
     private const float PvpKillTestColumn = 200f;
 
     // Dims unticked districts so it's clear which ones auto-sweep-all will visit.
-    private void DrawWardInfoAutoSweepCheckbox(string label, bool current, Action<bool> setter)
-    {
-        using (ImRaii.PushColor(ImGuiCol.Text, Theme.ColWhiteDim, !current))
-            ConfigCheckbox(label, current, setter);
-    }
 }

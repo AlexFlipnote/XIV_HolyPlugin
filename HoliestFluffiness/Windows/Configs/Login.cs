@@ -16,13 +16,38 @@ public partial class ConfigWindow
 
     private void DrawLoginSection()
     {
-        BeginSection("Login", "Settings for what happens when you log in with a character.");
+        BeginSection("Login", "The title screen, the login queue, and what happens when you log in with a character.");
 
         ConfigCheckbox(
             "Show on character select##charPicker",
             configuration.CharacterPickerOnMainMenu,
             v => configuration.CharacterPickerOnMainMenu = v,
             "Shows a character picker popup when you enter the main menu");
+
+        ConfigCheckbox(
+            "Skip logo on launch##skiplogo",
+            configuration.LoginSkipLogo,
+            v => configuration.LoginSkipLogo = v,
+            "Jumps straight to the title screen, skipping the intro movie");
+
+        ConfigCheckbox(
+            "Preload territory on character select##preloadterritory",
+            configuration.PreloadTerritory,
+            v => configuration.PreloadTerritory = v,
+            "Starts loading the destination zone in the background while in the login queue");
+
+        ConfigCheckbox(
+            "Disable idle movie##titlemovie",
+            configuration.TitleMovieDisabled,
+            v => configuration.TitleMovieDisabled = v,
+            "Prevents the intro video from playing on the title screen");
+
+        ConfigCheckbox(
+            "Show congestion queue timer##queuetimer",
+            configuration.QueueTimerEnabled,
+            v => configuration.QueueTimerEnabled = v,
+            "Adds a countdown to the \"server is currently congested\" dialog. The refresh rate is measured " +
+            "while you wait, so it shows time since the queue started or last updated until it is known.");
 
         // ── Login info ────────────────────────────────────────────────────────
         SubsectionLabel(
@@ -69,34 +94,6 @@ public partial class ConfigWindow
             }
         }
         ImGui.EndDisabled();
-
-        // ── Login enhancements ────────────────────────────────────────────────
-        SubsectionLabel("Login enhancements");
-
-        ConfigCheckbox(
-            "Skip logo on launch##skiplogo",
-            configuration.LoginSkipLogo,
-            v => configuration.LoginSkipLogo = v,
-            "Jumps straight to the title screen, skipping the intro movie");
-
-        ConfigCheckbox(
-            "Preload territory on character select##preloadterritory",
-            configuration.PreloadTerritory,
-            v => configuration.PreloadTerritory = v,
-            "Starts loading the destination zone in the background while in the login queue");
-
-        ConfigCheckbox(
-            "Disable idle movie##titlemovie",
-            configuration.TitleMovieDisabled,
-            v => configuration.TitleMovieDisabled = v,
-            "Prevents the intro video from playing on the title screen");
-
-        ConfigCheckbox(
-            "Show congestion queue timer##queuetimer",
-            configuration.QueueTimerEnabled,
-            v => configuration.QueueTimerEnabled = v,
-            "Adds a countdown to the \"server is currently congested\" dialog. The refresh rate is measured " +
-            "while you wait, so it shows time since the queue started or last updated until it is known.");
 
         // ── No-kill ───────────────────────────────────────────────────────────
         SubsectionLabel("No-kill",
@@ -264,10 +261,11 @@ public partial class ConfigWindow
 
     private void DrawRestrictionsSubsection(bool enabled)
     {
+        NestedLabel("Restrictions", "When to leave the accessory off.");
+        ImGui.Indent(NestedIndent);
         ImGui.BeginDisabled(!enabled);
-        RowGap(8);
         ConfigInputInt("Stop if N or fewer free inventory slots (0-140)##max", configuration.AccessoryInventory, 0, 140,
-            v => configuration.AccessoryInventory = v, hint: "(0 = skip check)", padding: false,
+            v => configuration.AccessoryInventory = v, hint: "(0 = skip check)",
             desc: "Accessory equip is skipped if you have this many free inventory slots or fewer");
 
         ConfigInputInt("Stop if N or more free inventory slots (0-140)##min", configuration.AccessoryInventoryMin, 0, 140,
@@ -315,5 +313,6 @@ public partial class ConfigWindow
         ImGui.EndDisabled();
 
         ImGui.EndDisabled();
+        ImGui.Unindent(NestedIndent);
     }
 }

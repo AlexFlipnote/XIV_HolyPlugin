@@ -44,6 +44,7 @@ public partial class ConfigWindow
             ConfigSection.Login      => "Login",
             ConfigSection.Indicators => "Indicators",
             ConfigSection.Social     => "Social",
+            ConfigSection.Housing    => "Housing",
             ConfigSection.Database   => "Database",
             ConfigSection.Characters => "Characters",
             ConfigSection.Bids       => "House bids",
@@ -58,15 +59,17 @@ public partial class ConfigWindow
         {
             Seed(ConfigSection.Client, "Settings that change client/application behaviour.",
                 "window title taskbar flash physics fps limit cap frame rate unfocused background ping server bar anti-afk mouse media music spotify song aliases notes");
-            Seed(ConfigSection.Login, "Settings for what happens when you log in with a character.",
+            Seed(ConfigSection.Login, "The title screen, the login queue, and what happens when you log in with a character.",
                 "welcome message fashion accessory glamour idle movie congestion queue no-kill lobby error");
             Seed(ConfigSection.Indicators, "Settings for in-game indicators and HUD additions.",
                 "loot mp bar repair food check ready check combat hits");
-            Seed(ConfigSection.Social, "Nearby players, targeting tracker, house doorbell, pats and hugs, commendation sounds, saved addresses, and nameplate tweaks.",
-                "minimap map dots friends ht travel teleport house plot lifestream address nameplate doorbell commendation pat pet hug dote emote combo counter targeting server bar");
+            Seed(ConfigSection.Social, "Nearby players, targeting tracker, pats and hugs, commendation sounds, and nameplate tweaks.",
+                "minimap map dots friends nameplate commendation pat pet hug dote emote combo counter targeting server bar");
+            Seed(ConfigSection.Housing, "Saved addresses, ward info, lottery bids, the demolition reminder and the house doorbell.",
+                "house plot ward district apartment ht wardinfo travel teleport lifestream address lottery bid placard demolition reminder inactive doorbell");
             Seed(ConfigSection.Database, "Tracks info for your own characters only, across every world and data center you play on. " +
                 "Everything is stored in a local SQLite database on your machine, nothing is ever sent anywhere.",
-                "sqlite storage backup export house demolition reminder inactive chrdir hchr folder copy import keybinds hud hotbar");
+                "sqlite storage backup export chrdir hchr folder copy import keybinds hud hotbar");
             Seed(ConfigSection.Characters, "Cached info for every character you've logged into, including gil, MGP, houses, and tracked items.",
                 "gil mgp inventory houses submarine alt");
             Seed(ConfigSection.Bids, "Housing lottery bids tracked automatically when you place or confirm a bid.",

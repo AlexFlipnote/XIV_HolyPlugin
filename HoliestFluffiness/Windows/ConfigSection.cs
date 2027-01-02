@@ -12,6 +12,7 @@ public enum ConfigSection
     About      = 7,
     Social     = 8,
     Aliases    = 12,
-    // 9 unused (Inventory merged into Characters), 10 unused (Ward Info settings moved into Indicators),
+    Housing    = 13,
+    // 9 unused (Inventory merged into Characters), 10 unused (Ward Info settings are in Housing),
     // 11 unused (Addresses got its own window); same reason
 }
