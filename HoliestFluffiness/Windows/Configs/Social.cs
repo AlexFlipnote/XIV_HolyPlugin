@@ -89,9 +89,8 @@ public partial class ConfigWindow
                 v => configuration.NearbyMinimapHideInCombat = v);
             ImGui.EndDisabled();
 
-            NestedLabel("Colours",
+            SubsectionLabel("Colours",
                 "Friend and FC colours are used for both names in the nearby list and dots on the map. Everyone else, targeting me and highlight are only for the map, and so are the sizes.");
-            ImGui.Indent(NestedIndent);
 
             SectionRow();
             ConfigColorEdit4("Party##nearbycolparty", configuration.NearbyColParty, v => configuration.NearbyColParty = v,
@@ -132,7 +131,6 @@ public partial class ConfigWindow
                     configuration.Save();
                 }
             }
-            ImGui.Unindent(NestedIndent);
             EndFeature();
         }
 
@@ -188,8 +186,7 @@ public partial class ConfigWindow
         {
             ImGui.BeginDisabled(!configuration.CommendationEnabled);
 
-            NestedLabel("1/3 commends");
-            ImGui.Indent(NestedIndent);
+            SubsectionLabel("1/3 commends");
             DrawSoundPicker(
                 "commendot", "Commendation sound: 1/3",
                 SoundEngine.Bundled(SoundPaths.CommendOneThird),
@@ -197,10 +194,8 @@ public partial class ConfigWindow
                 configuration.CommendationOneThirdVolume,
                 p => { configuration.CommendationOneThirdPath   = p; configuration.Save(); },
                 v => configuration.CommendationOneThirdVolume = v);
-            ImGui.Unindent(NestedIndent);
 
-            NestedLabel("2/3 commends");
-            ImGui.Indent(NestedIndent);
+            SubsectionLabel("2/3 commends");
             DrawSoundPicker(
                 "commendtt", "Commendation sound: 2/3",
                 SoundEngine.Bundled(SoundPaths.CommendTwoThirds),
@@ -208,10 +203,8 @@ public partial class ConfigWindow
                 configuration.CommendationTwoThirdsVolume,
                 p => { configuration.CommendationTwoThirdsPath   = p; configuration.Save(); },
                 v => configuration.CommendationTwoThirdsVolume = v);
-            ImGui.Unindent(NestedIndent);
 
-            NestedLabel("3/3 commends");
-            ImGui.Indent(NestedIndent);
+            SubsectionLabel("3/3 commends");
             DrawSoundPicker(
                 "commendth", "Commendation sound: 3/3",
                 SoundEngine.Bundled(SoundPaths.CommendThreeThirds),
@@ -219,10 +212,8 @@ public partial class ConfigWindow
                 configuration.CommendationThreeThirdsVolume,
                 p => { configuration.CommendationThreeThirdsPath   = p; configuration.Save(); },
                 v => configuration.CommendationThreeThirdsVolume = v);
-            ImGui.Unindent(NestedIndent);
 
-            NestedLabel("All 7 (full party)");
-            ImGui.Indent(NestedIndent);
+            SubsectionLabel("All 7 (full party)");
             DrawSoundPicker(
                 "commendas", "Commendation sound: all 7 (full party)",
                 SoundEngine.Bundled(SoundPaths.CommendAllSeven),
@@ -230,7 +221,6 @@ public partial class ConfigWindow
                 configuration.CommendationAllSevenVolume,
                 p => { configuration.CommendationAllSevenPath   = p; configuration.Save(); },
                 v => configuration.CommendationAllSevenVolume = v);
-            ImGui.Unindent(NestedIndent);
 
             ImGui.EndDisabled();
             EndFeature();

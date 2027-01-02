@@ -215,24 +215,15 @@ public partial class ConfigWindow
         Anchor(ExtractKey(label), ExtractTitle(label), desc);
     }
 
-    private const float NestedIndent = 12f;
-
-    private void SubsectionLabel(string label, string? desc = null) => GroupLabel(label, desc, Theme.ColGold, 8);
-
-    // A group inside a subsection, indent what's under it by NestedIndent
-    private void NestedLabel(string label, string? desc = null)
+    // A heading, with a line above it inside an open row. Everything under it stays on the same left edge.
+    private void SubsectionLabel(string label, string? desc = null)
     {
-        ImGui.Indent(NestedIndent);
-        GroupLabel(label, desc, Theme.ColWhite, 4);
-        ImGui.Unindent(NestedIndent);
-    }
-
-    private void GroupLabel(string label, string? desc, Vector4 colour, float gap)
-    {
-        ImGui.Dummy(new Vector2(0, gap));
+        var first = ImGui.GetCursorScreenPos().Y - featureTop < 12f; // right under the row's own title
+        ImGui.Dummy(new Vector2(0, featureRight > 0f ? 4 : 8));
+        if (featureRight > 0f && !first) RowLine();
         SectionRow();
         ImGui.BeginGroup();
-        Ui.ColoredText(Styles.Themed(colour, ImGuiCol.Text), label);
+        Ui.ColoredText(Styles.Themed(Theme.ColGold, ImGuiCol.Text), label);
         if (desc != null)
         {
             DimWrapped(desc);

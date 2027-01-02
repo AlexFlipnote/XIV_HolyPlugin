@@ -88,8 +88,7 @@ public partial class ConfigWindow
                 configuration.FoodCheckThreshold, 1, 60,
                 v => configuration.FoodCheckThreshold = v, width: 150, hint: "(default 15)");
 
-            NestedLabel("How to warn you");
-            ImGui.Indent(NestedIndent);
+            SubsectionLabel("How to warn you");
             ConfigCheckbox(
                 "Echo to chat##foodcheckecho",
                 configuration.FoodCheckEcho,
@@ -118,11 +117,9 @@ public partial class ConfigWindow
                 p => { configuration.FoodCheckSoundPath   = p; configuration.Save(); },
                 v => configuration.FoodCheckSoundVolume = v);
             ImGui.EndDisabled();
-            ImGui.Unindent(NestedIndent);
 
-            NestedLabel("Duty scope",
+            SubsectionLabel("Duty scope",
                 "Where it checks by itself. Combine freely, at least one must be ticked.");
-            ImGui.Indent(NestedIndent);
             ConfigCheckbox(
                 "High-end duty##foodscopehighend",
                 configuration.FoodCheckScopeHighEnd,
@@ -146,7 +143,6 @@ public partial class ConfigWindow
                 configuration.FoodCheckScopeAny,
                 v => configuration.FoodCheckScopeAny = v,
                 "You're crazy if you pick this...");
-            ImGui.Unindent(NestedIndent);
             EndFeature();
         }
 
@@ -220,8 +216,7 @@ public partial class ConfigWindow
             ImGui.SameLine();
             Ui.DimmedText("Previews on the top party list row, not saved");
 
-            NestedLabel("Colours");
-            ImGui.Indent(NestedIndent);
+            SubsectionLabel("Colours");
             SectionRow();
             ConfigColorEdit4("Already raised##raisecolraised", configuration.RaiseColRaised, v => configuration.RaiseColRaised = v);
             SectionRow();
@@ -243,7 +238,6 @@ public partial class ConfigWindow
                     configuration.Save();
                 }
             }
-            ImGui.Unindent(NestedIndent);
             EndFeature();
         }
 

@@ -146,6 +146,14 @@ public partial class ConfigWindow
         featureRight   = 0f;
     }
 
+    // Splits up the options inside an open row
+    private static void RowLine()
+    {
+        var line = ImGui.GetCursorScreenPos() + new Vector2(FeatureInset, 0);
+        ImGui.GetWindowDrawList().AddLine(line, line with { X = featureRight }, ImGui.GetColorU32(Theme.ColLine));
+        ImGui.Dummy(new Vector2(0, 2));
+    }
+
     // Keeps wrapped text inside the open row
     private static void DimWrapped(string text)
     {

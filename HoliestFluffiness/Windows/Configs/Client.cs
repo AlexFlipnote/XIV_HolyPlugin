@@ -144,8 +144,7 @@ public partial class ConfigWindow
                 DimWrapped("Windows media sessions are not available here (for example under Wine).");
 
             ImGui.BeginDisabled(!configuration.MediaEnabled);
-            NestedLabel("Experience bar");
-            ImGui.Indent(NestedIndent);
+            SubsectionLabel("Experience bar");
             ConfigCheckbox(
                 "Show song on the experience bar##mediaexpbar",
                 configuration.MediaExpBarEnabled,
@@ -168,10 +167,8 @@ public partial class ConfigWindow
             ImGui.SameLine(column);
             Ui.DimmedText("Bottom left, the game's own line");
             ImGui.EndDisabled();
-            ImGui.Unindent(NestedIndent);
 
-            NestedLabel("Song in server bar");
-            ImGui.Indent(NestedIndent);
+            SubsectionLabel("Song in server bar");
             ConfigCheckbox(
                 "Show current song in server bar##mediadtr",
                 configuration.MediaDtrEnabled,
@@ -191,7 +188,6 @@ public partial class ConfigWindow
             else
                 Ui.DimmedText(tagsHelper);
             ImGui.EndDisabled();
-            ImGui.Unindent(NestedIndent);
             ImGui.EndDisabled();
             EndFeature();
         }

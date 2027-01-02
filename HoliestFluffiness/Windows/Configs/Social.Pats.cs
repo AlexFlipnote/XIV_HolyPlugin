@@ -30,8 +30,7 @@ public partial class ConfigWindow
         }
         Ui.TooltipOnHover("Copies your totals over from the Pat Me plugin. The higher number is kept, so importing twice is fine.");
 
-        NestedLabel("Our own overlay", "What you see when someone gives you pats, dotes or hugs. Use this, the vanilla style, or both.");
-        ImGui.Indent(NestedIndent);
+        SubsectionLabel("Our own overlay", "What you see when someone gives you pats, dotes or hugs. Use this, the vanilla style, or both.");
         ImGui.BeginDisabled(!configuration.PatAny);
         ConfigCheckbox("Show the combo##patcomboshow", configuration.PatComboShow, v => configuration.PatComboShow = v,
             "Big text from the first one, with a line that runs out when nobody keeps it going. Counts from x2.");
@@ -68,10 +67,8 @@ public partial class ConfigWindow
         ImGui.EndDisabled();
 
         ImGui.EndDisabled();
-        ImGui.Unindent(NestedIndent);
 
-        NestedLabel("Size and position", "For our own pats overlay.");
-        ImGui.Indent(NestedIndent);
+        SubsectionLabel("Size and position", "For our own pats overlay.");
         ImGui.BeginDisabled(!configuration.PatAny);
         ConfigSliderFloat("Combo size##patscale", configuration.PatTextScale, 0.3f, 3f,
             v => configuration.PatTextScale = v, format: "%.2fx");
@@ -95,10 +92,8 @@ public partial class ConfigWindow
         }
 
         ImGui.EndDisabled();
-        ImGui.Unindent(NestedIndent);
 
-        NestedLabel("Vanilla style", "Your pats in the same pop-ups the game itself uses.");
-        ImGui.Indent(NestedIndent);
+        SubsectionLabel("Vanilla style", "Your pats in the same pop-ups the game itself uses.");
         ImGui.BeginDisabled(!configuration.PatAny);
         ConfigCheckbox("Fly text##patflytext", configuration.PatFlyText, v => configuration.PatFlyText = v,
             "Pops up over your character like a damage number, with your total.");
@@ -113,11 +108,9 @@ public partial class ConfigWindow
             if (Widgets.Button(FontAwesomeIcon.Play, "Test vanilla##patvanillatest")) patHandler.TestVanilla();
         }
         ImGui.EndDisabled();
-        ImGui.Unindent(NestedIndent);
 
-        NestedLabel("Over other people's heads",
+        SubsectionLabel("Over other people's heads",
             "For the pats, dotes and hugs you give. With any of these on, it also remembers how many you've given each person.");
-        ImGui.Indent(NestedIndent);
         ImGui.BeginDisabled(!configuration.PatAny);
         ConfigCheckbox("Combo over their head##patgivenshow", configuration.PatGivenShow, v => configuration.PatGivenShow = v,
             "A smaller combo above whoever you're patting. Uses the combo window from above.");
@@ -137,7 +130,6 @@ public partial class ConfigWindow
         }
         ImGui.EndDisabled();
         ImGui.EndDisabled();
-        ImGui.Unindent(NestedIndent);
         EndFeature();
     }
 }

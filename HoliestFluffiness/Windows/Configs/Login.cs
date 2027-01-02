@@ -258,8 +258,7 @@ public partial class ConfigWindow
 
     private void DrawRestrictionsSubsection(bool enabled)
     {
-        NestedLabel("Restrictions", "When to leave the accessory off.");
-        ImGui.Indent(NestedIndent);
+        SubsectionLabel("Restrictions", "When to leave the accessory off.");
         ImGui.BeginDisabled(!enabled);
         ConfigInputInt("Stop if N or fewer free inventory slots (0-140)##max", configuration.AccessoryInventory, 0, 140,
             v => configuration.AccessoryInventory = v, hint: "(0 = skip check)",
@@ -304,6 +303,5 @@ public partial class ConfigWindow
         ImGui.EndDisabled();
 
         ImGui.EndDisabled();
-        ImGui.Unindent(NestedIndent);
     }
 }

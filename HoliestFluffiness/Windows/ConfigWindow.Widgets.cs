@@ -169,9 +169,7 @@ public partial class ConfigWindow
         if (!firstSet)
         {
             ImGui.Dummy(new Vector2(0, 4));
-            var line = ImGui.GetCursorScreenPos() + new Vector2(8f, 0);
-            ImGui.GetWindowDrawList().AddLine(line, line with { X = featureRight }, ImGui.GetColorU32(Theme.ColLine));
-            ImGui.Dummy(new Vector2(0, 2));
+            RowLine();
         }
 
         SectionRow();

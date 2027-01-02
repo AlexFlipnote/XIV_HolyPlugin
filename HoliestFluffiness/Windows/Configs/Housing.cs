@@ -53,8 +53,7 @@ public partial class ConfigWindow
                 "When you click an unowned plot in the /wardinfo window, walks to its placard once Lifestream " +
                 "arrives and opens the preview (does not bid for you).");
 
-            NestedLabel("Auto districts to check");
-            ImGui.Indent(NestedIndent);
+            SubsectionLabel("Auto districts to check");
             DrawWardInfoAutoSweepCheckbox("Mist##wardinfoautosweepmist",
                 configuration.WardInfoAutoSweepMist, v => configuration.WardInfoAutoSweepMist = v);
             DrawWardInfoAutoSweepCheckbox("The Lavender Beds##wardinfoautosweeplavenderbeds",
@@ -65,10 +64,8 @@ public partial class ConfigWindow
                 configuration.WardInfoAutoSweepShirogane, v => configuration.WardInfoAutoSweepShirogane = v);
             DrawWardInfoAutoSweepCheckbox("Empyreum##wardinfoautosweepempyreum",
                 configuration.WardInfoAutoSweepEmpyreum, v => configuration.WardInfoAutoSweepEmpyreum = v);
-            ImGui.Unindent(NestedIndent);
 
-            NestedLabel("Apartment sound");
-            ImGui.Indent(NestedIndent);
+            SubsectionLabel("Apartment sound");
             ConfigCheckbox(
                 "Play sound when an apartment is found##wardinfoapartmentsound",
                 configuration.WardInfoApartmentSound,
@@ -84,7 +81,6 @@ public partial class ConfigWindow
                 p => { configuration.WardInfoApartmentSoundPath = p; configuration.Save(); },
                 v => configuration.WardInfoApartmentSoundVolume = v);
             ImGui.EndDisabled();
-            ImGui.Unindent(NestedIndent);
             ImGui.EndDisabled();
             EndFeature();
         }
@@ -165,8 +161,7 @@ public partial class ConfigWindow
 
     private void DrawBidSounds()
     {
-        NestedLabel("Bid sounds");
-        ImGui.Indent(NestedIndent);
+        SubsectionLabel("Bid sounds");
         ConfigCheckbox(
             "Play sound when a lottery bid is placed##lotterybidsound",
             configuration.LotteryBidSound,
@@ -202,7 +197,6 @@ public partial class ConfigWindow
             p => { configuration.LotteryWinSoundPath = p; configuration.Save(); },
             v => configuration.LotteryWinSoundVolume = v);
         ImGui.EndDisabled();
-        ImGui.Unindent(NestedIndent);
     }
 
     private void DrawWardInfoAutoSweepCheckbox(string label, bool current, Action<bool> setter)

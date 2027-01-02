@@ -78,18 +78,15 @@ public partial class ConfigWindow
             v => configuration.PvpKillWindowSeconds = v,
             hint: "(default 10)", desc: "How long after a kill the next one still adds to the streak. After a quadra kill, a penta gets at least 30s, like in League.");
 
-        NestedLabel("Sound");
-        ImGui.Indent(NestedIndent);
+        SubsectionLabel("Sound");
         ConfigCheckbox(
             "Play sound##pvpkillsound",
             configuration.PvpKillSound,
             v => configuration.PvpKillSound = v);
         ConfigSliderFloat("Volume##pvpkillvol", configuration.PvpKillVolume * 100f, 0f, 100f,
             v => configuration.PvpKillVolume = v / 100f, format: "%.0f%%");
-        ImGui.Unindent(NestedIndent);
 
-        NestedLabel("Text");
-        ImGui.Indent(NestedIndent);
+        SubsectionLabel("Text");
         ConfigCheckbox(
             "Show text##pvpkilltext",
             configuration.PvpKillShowText,
@@ -110,7 +107,6 @@ public partial class ConfigWindow
                 configuration.Save();
             }
         }
-        ImGui.Unindent(NestedIndent);
 
         DrawPvpKillCallouts("Multikills", PvpKillHandler.Multikills);
         DrawPvpKillCallouts("Killing sprees", PvpKillHandler.Sprees);
@@ -123,8 +119,7 @@ public partial class ConfigWindow
     // and a full-size Test button to the right, centred on the two lines
     private void DrawPvpKillCallouts(string header, PvpKillHandler.Callout[] callouts)
     {
-        NestedLabel(header);
-        ImGui.Indent(NestedIndent);
+        SubsectionLabel(header);
 
         foreach (var c in callouts)
         {
@@ -146,7 +141,6 @@ public partial class ConfigWindow
                 if (Widgets.Button(FontAwesomeIcon.Play, $"Test##pvpkilltest{c.Id}")) pvpKillHandler.Test(c);
             }
         }
-        ImGui.Unindent(NestedIndent);
     }
 
     private void DrawCombatBlock(
