@@ -212,20 +212,23 @@ internal static class ConfigTable
         lastSortedRows[tableId] = rows;
 
         // Selectables grow by half the spacing each way, so this makes them fill the row
-        using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(ImGui.GetStyle().ItemSpacing.X, UiConst.CellPadding.Y * 2f));
-        foreach (var row in rows)
+        // Has to be popped before EndTable; a scrolling table is a child window and ImGui complains otherwise
+        using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(ImGui.GetStyle().ItemSpacing.X, UiConst.CellPadding.Y * 2f)))
         {
-            if (filter != null && !filter(row)) continue;
-
-            ImGui.TableNextRow();
-            for (int i = 0; i < columns.Count; i++)
+            foreach (var row in rows)
             {
-                ImGui.TableNextColumn();
-                if (i == leftmostIdx)
-                    ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-                columns[i].DrawCell(row);
+                if (filter != null && !filter(row)) continue;
+
+                ImGui.TableNextRow();
+                for (int i = 0; i < columns.Count; i++)
+                {
+                    ImGui.TableNextColumn();
+                    if (i == leftmostIdx)
+                        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
+                    columns[i].DrawCell(row);
+                }
+                PaintRow();
             }
-            PaintRow();
         }
 
         ImGui.EndTable();

@@ -404,10 +404,12 @@ public sealed class WardInfoWindow : HfWindow
         using var style = Styles.GoldCombo();
         if (ImGui.BeginCombo("##wardinfotenantfilter", preview))
         {
-            using var boxes = Styles.GoldCheckbox();
-            ImGui.Checkbox("Unrestricted##wardinfotenantunrestricted", ref showUnrestricted);
-            ImGui.Checkbox("FC##wardinfotenantfc",                     ref showFcOnly);
-            ImGui.Checkbox("Private##wardinfotenantprivate",           ref showPrivateOnly);
+            using (Styles.GoldCheckbox())
+            {
+                ImGui.Checkbox("Unrestricted##wardinfotenantunrestricted", ref showUnrestricted);
+                ImGui.Checkbox("FC##wardinfotenantfc",                     ref showFcOnly);
+                ImGui.Checkbox("Private##wardinfotenantprivate",           ref showPrivateOnly);
+            }
             ImGui.EndCombo();
         }
     }
@@ -427,9 +429,11 @@ public sealed class WardInfoWindow : HfWindow
         using var style = Styles.GoldCombo();
         if (ImGui.BeginCombo("##wardinfoplotsubset", preview))
         {
-            using var boxes = Styles.GoldCheckbox();
-            ImGui.Checkbox("Main##wardinfoplotmain",               ref showMainPlots);
-            ImGui.Checkbox("Subdivision##wardinfoplotsubdivision", ref showSubdivisionPlots);
+            using (Styles.GoldCheckbox())
+            {
+                ImGui.Checkbox("Main##wardinfoplotmain",               ref showMainPlots);
+                ImGui.Checkbox("Subdivision##wardinfoplotsubdivision", ref showSubdivisionPlots);
+            }
             ImGui.EndCombo();
         }
     }
@@ -449,10 +453,12 @@ public sealed class WardInfoWindow : HfWindow
         using var style = Styles.GoldCombo();
         if (ImGui.BeginCombo("##wardinfosizefilter", preview))
         {
-            using var boxes = Styles.GoldCheckbox();
-            ImGui.Checkbox("Small##wardinfosizesmall",   ref showSmall);
-            ImGui.Checkbox("Medium##wardinfosizemedium", ref showMedium);
-            ImGui.Checkbox("Large##wardinfosizelarge",   ref showLarge);
+            using (Styles.GoldCheckbox())
+            {
+                ImGui.Checkbox("Small##wardinfosizesmall",   ref showSmall);
+                ImGui.Checkbox("Medium##wardinfosizemedium", ref showMedium);
+                ImGui.Checkbox("Large##wardinfosizelarge",   ref showLarge);
+            }
             ImGui.EndCombo();
         }
     }

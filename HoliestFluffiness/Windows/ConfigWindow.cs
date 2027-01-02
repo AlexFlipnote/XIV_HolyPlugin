@@ -308,31 +308,33 @@ public partial class ConfigWindow : HfWindow, IDisposable
             ImGui.Dummy(new Vector2(0, 4));
             DrawSearchBox();
 
-            using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(8, 2));
-            ImGui.Dummy(new Vector2(0, 2));
-
-            SidebarItem(ConfigSection.Client);
-            SidebarItem(ConfigSection.Performance);
-            SidebarItem(ConfigSection.Indicators);
-            SidebarItem(ConfigSection.Combat);
-            SidebarItem(ConfigSection.Login);
-            SidebarItem(ConfigSection.Social);
-            SidebarItem(ConfigSection.Housing);
-            SidebarItem(ConfigSection.Database);
-
-            // Opt-in pages get their own group between the lines, gone when nothing is turned on
-            if (OptInSections.Any(section => !IsSectionHidden(section)))
+            using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(8, 2)))
             {
+                ImGui.Dummy(new Vector2(0, 2));
+
+                SidebarItem(ConfigSection.Client);
+                SidebarItem(ConfigSection.Performance);
+                SidebarItem(ConfigSection.Indicators);
+                SidebarItem(ConfigSection.Combat);
+                SidebarItem(ConfigSection.Login);
+                SidebarItem(ConfigSection.Social);
+                SidebarItem(ConfigSection.Housing);
+                SidebarItem(ConfigSection.Database);
+
+                // Opt-in pages get their own group between the lines, gone when nothing is turned on
+                if (OptInSections.Any(section => !IsSectionHidden(section)))
+                {
+                    ImGui.Dummy(new Vector2(0, 4));
+                    SidebarSeparator();
+                    foreach (var section in OptInSections)
+                        if (!IsSectionHidden(section) && SidebarItem(section))
+                            LoadSection(section);
+                }
+
                 ImGui.Dummy(new Vector2(0, 4));
                 SidebarSeparator();
-                foreach (var section in OptInSections)
-                    if (!IsSectionHidden(section) && SidebarItem(section))
-                        LoadSection(section);
+                SidebarItem(ConfigSection.About);
             }
-
-            ImGui.Dummy(new Vector2(0, 4));
-            SidebarSeparator();
-            SidebarItem(ConfigSection.About);
 
             ImGui.EndChild();
         }
