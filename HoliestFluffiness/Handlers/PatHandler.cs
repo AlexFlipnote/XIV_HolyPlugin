@@ -192,7 +192,7 @@ public sealed unsafe class PatHandler : IDisposable
         if (instigator == me.Address)
         {
             var hasTarget = targetId is not (0 or GameConstants.InvalidEntityId) && targetId != me.GameObjectId;
-            if (hasTarget && objectTable.SearchById(targetId) is { } target) OnGiven(kind, me, target);
+            if (hasTarget && objectTable.SearchById(targetId) is IPlayerCharacter target) OnGiven(kind, me, target);
             return;
         }
 
@@ -309,7 +309,7 @@ public sealed unsafe class PatHandler : IDisposable
         damageTypeIcon = 0;
     }
 
-    private void OnGiven(PatKind kind, IPlayerCharacter me, IGameObject target)
+    private void OnGiven(PatKind kind, IPlayerCharacter me, IPlayerCharacter target)
     {
         if (!config.PatGivenAny) return;
 
@@ -319,11 +319,8 @@ public sealed unsafe class PatHandler : IDisposable
         if (config.PatGivenCombo) AddToCombo(Given, kind, config.PatGivenSound);
 
         LoadCounts(me);
-        var name = target.Name.TextValue;
-        if (counts == null || name.Length == 0) return;
-        var rec = target is IPlayerCharacter player
-            ? GivenTo(counts.Key, Player.CharacterKey(player), Player.ContentId(player))
-            : GivenTo(counts.Key, name, 0);
+        if (counts == null) return;
+        var rec = GivenTo(counts.Key, Player.CharacterKey(target), Player.ContentId(target));
         Set(rec, kind, Get(rec, kind) + 1);
         givenUnsaved.Add(rec);
         dirty = true;
@@ -333,7 +330,7 @@ public sealed unsafe class PatHandler : IDisposable
 
     private EmoteGivenRecord GivenTo(string giver, string target, long contentId)
     {
-        // By name only for NPCs and the ones from before we stored the id
+        // By name only for the ones from before we stored the id
         var rec = contentId == 0 ? null : given.Find(r => r.ContentId == contentId);
         rec ??= given.Find(r => r.Target == target && (contentId == 0 || r.ContentId == 0));
         if (rec == null)
@@ -445,7 +442,8 @@ public sealed unsafe class PatHandler : IDisposable
         Save();
         counts = characterDb.ClaimEmoteCounts(key, cid);
         given.Clear();
-        given.AddRange(characterDb.GetEmotesGiven(key));
+        // NPCs used to count too, and they're the ones without a world
+        given.AddRange(characterDb.GetEmotesGiven(key).Where(r => r.Target.Contains('@')));
     }
 
     private void Save(bool inBackground = false)

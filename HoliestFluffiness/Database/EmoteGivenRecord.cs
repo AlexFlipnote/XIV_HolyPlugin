@@ -10,7 +10,7 @@ public class EmoteGivenRecord : EmoteCountRecord
     [Indexed, Column("giver")]
     public string Giver { get; set; } = "";
 
-    // Name@World, or just the name for an NPC. Yes, you can pat those
+    // Name@World. Old rows can be just a name, from when patting an NPC still counted
     [Column("target")]
     public string Target { get; set; } = "";
 
