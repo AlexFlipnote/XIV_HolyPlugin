@@ -179,17 +179,12 @@ public sealed class AddressWindow : HfThemedWindow
             submit = ImGui.InputTextWithHint("##addrname", "e.g. Home", ref name, 64, ImGuiInputTextFlags.EnterReturnsTrue);
 
         Ui.DimmedText("District");
-        ImGui.SetNextItemWidth(-1);
-        using (Styles.GoldCombo())
+        Widgets.Dropdown("##addrdistrict", Districts[district], 0f, () =>
         {
-            if (ImGui.BeginCombo("##addrdistrict", Districts[district]))
-            {
-                for (int i = 0; i < Districts.Length; i++)
-                    if (ImGui.Selectable(Districts[i], i == district))
-                        district = i;
-                ImGui.EndCombo();
-            }
-        }
+            for (int i = 0; i < Districts.Length; i++)
+                if (ImGui.Selectable(Districts[i], i == district))
+                    district = i;
+        });
 
         using (Styles.GreyButton())
         {

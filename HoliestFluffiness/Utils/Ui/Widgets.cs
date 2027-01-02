@@ -185,19 +185,41 @@ internal static class Widgets
             return ImGui.Button(label, new Vector2(width, 0));
     }
 
-    // A text box with a magnifier in it. invalid turns the border red.
-    internal static bool SearchField(string id, string hint, ref string text, float width, int maxLength = 64, bool invalid = false)
+    // A text box with a magnifier in it. invalid turns the border red, trailing leaves room inside the frame for a button.
+    internal static bool SearchField(string id, string hint, ref string text, float width, int maxLength = 64, bool invalid = false, float trailing = 0f)
     {
+        if (width <= 0f) width = ImGui.GetContentRegionAvail().X;
+        var min = ImGui.GetCursorScreenPos();
+        var max = min + new Vector2(width, ImGui.GetFrameHeight());
+        var dl  = ImGui.GetWindowDrawList();
+        dl.AddRectFilled(min, max, ImGui.GetColorU32(Theme.ColInput), UiConst.Rounding);
+        dl.AddRect(min, max, ImGui.GetColorU32(invalid ? Theme.ColRed : Theme.ColInputBorder), UiConst.Rounding);
+
+        // The input itself is see-through, or the frame would stop where the text does
         bool changed;
-        ImGui.SetNextItemWidth(width);
-        using (Styles.SearchInput().Push(ImGuiCol.Border, Theme.ColRed, invalid))
-        using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(26f, ImGui.GetStyle().FramePadding.Y)))
+        ImGui.SetNextItemWidth(width - trailing);
+        using (ImRaii.PushColor(ImGuiCol.FrameBg, Vector4.Zero).Push(ImGuiCol.FrameBgHovered, Vector4.Zero).Push(ImGuiCol.FrameBgActive, Vector4.Zero))
+        using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(26f, ImGui.GetStyle().FramePadding.Y)).Push(ImGuiStyleVar.FrameBorderSize, 0f))
             changed = ImGui.InputTextWithHint(id, hint, ref text, maxLength);
 
-        var min = ImGui.GetItemRectMin();
-        Icon(ImGui.GetWindowDrawList(), FontAwesomeIcon.Search, new Vector2(min.X + 13f, (min.Y + ImGui.GetItemRectMax().Y) / 2f),
-            Theme.ColWhiteDim, 0.75f);
+        Icon(dl, FontAwesomeIcon.Search, new Vector2(min.X + 13f, (min.Y + max.Y) / 2f), Theme.ColWhiteDim, 0.75f);
         return changed;
+    }
+
+    // Same frame as the search box, with a small chevron instead of ImGui's arrow block
+    internal static void Dropdown(string id, string preview, float width, Action drawItems)
+    {
+        if (width <= 0f) width = ImGui.GetContentRegionAvail().X;
+        var centre = ImGui.GetCursorScreenPos() + new Vector2(width - 13f, ImGui.GetFrameHeight() / 2f);
+        var dl     = ImGui.GetWindowDrawList(); // before BeginCombo, which switches to the popup
+
+        ImGui.SetNextItemWidth(width);
+        using var style = Styles.GoldCombo();
+        var open = ImGui.BeginCombo(id, Ellipsize(preview, width - 32f), ImGuiComboFlags.NoArrowButton);
+        Icon(dl, FontAwesomeIcon.ChevronDown, centre, Theme.ColWhiteDim, 0.7f);
+        if (!open) return;
+        drawItems();
+        ImGui.EndCombo();
     }
 
     // Gold fill with the label outlined on top, so it reads over both halves

@@ -273,9 +273,7 @@ public sealed class WardInfoWindow : HfWindow
             ? "All indexes"
             : current != null ? DistrictLabel(current.WorldId, current.TerritoryTypeId) : "Select district...";
 
-        ImGui.SetNextItemWidth(dropdownWidth);
-        using var style = Styles.GoldCombo();
-        if (ImGui.BeginCombo("##wardinfodistrict", currentLabel))
+        Widgets.Dropdown("##wardinfodistrict", currentLabel, dropdownWidth, () =>
         {
             if (ImGui.Selectable("All indexes##wardinfoallindexes", allIndexesSelected))
                 allIndexesSelected = true;
@@ -291,8 +289,7 @@ public sealed class WardInfoWindow : HfWindow
                     allIndexesSelected = false;
                 }
             }
-            ImGui.EndCombo();
-        }
+        });
     }
 
     private string DistrictName(short territoryTypeId) => HousingDistricts.FromTerritoryId((ushort)territoryTypeId) ?? $"Territory {territoryTypeId}";
@@ -309,7 +306,6 @@ public sealed class WardInfoWindow : HfWindow
         return count > 0 ? $"{label} - {count} captured" : label;
     }
 
-    // Regex toggle glued to the left of the search box, matching NearbyWindow's search row
     private void DrawSearchRow()
     {
         search.Draw("Search owner/FC, ward 5, plot 12, large...");
@@ -400,9 +396,7 @@ public sealed class WardInfoWindow : HfWindow
                 .Where(t => t.Item1).Select(t => t.Item2)),
         };
 
-        ImGui.SetNextItemWidth(width);
-        using var style = Styles.GoldCombo();
-        if (ImGui.BeginCombo("##wardinfotenantfilter", preview))
+        Widgets.Dropdown("##wardinfotenantfilter", preview, width, () =>
         {
             using (Styles.GoldCheckbox())
             {
@@ -410,8 +404,7 @@ public sealed class WardInfoWindow : HfWindow
                 ImGui.Checkbox("FC##wardinfotenantfc",                     ref showFcOnly);
                 ImGui.Checkbox("Private##wardinfotenantprivate",           ref showPrivateOnly);
             }
-            ImGui.EndCombo();
-        }
+        });
     }
 
     // Plots 1-30 are the main area, 31-60 the subdivision. Every plot is one or the other, so no fail-open case.
@@ -425,17 +418,14 @@ public sealed class WardInfoWindow : HfWindow
             (false, true)  => "Subdivision",
         };
 
-        ImGui.SetNextItemWidth(width);
-        using var style = Styles.GoldCombo();
-        if (ImGui.BeginCombo("##wardinfoplotsubset", preview))
+        Widgets.Dropdown("##wardinfoplotsubset", preview, width, () =>
         {
             using (Styles.GoldCheckbox())
             {
                 ImGui.Checkbox("Main##wardinfoplotmain",               ref showMainPlots);
                 ImGui.Checkbox("Subdivision##wardinfoplotsubdivision", ref showSubdivisionPlots);
             }
-            ImGui.EndCombo();
-        }
+        });
     }
 
     // Checkboxes keep the popup open across clicks, unlike Selectable.
@@ -449,9 +439,7 @@ public sealed class WardInfoWindow : HfWindow
                 .Where(t => t.Item1).Select(t => t.Item2)),
         };
 
-        ImGui.SetNextItemWidth(width);
-        using var style = Styles.GoldCombo();
-        if (ImGui.BeginCombo("##wardinfosizefilter", preview))
+        Widgets.Dropdown("##wardinfosizefilter", preview, width, () =>
         {
             using (Styles.GoldCheckbox())
             {
@@ -459,8 +447,7 @@ public sealed class WardInfoWindow : HfWindow
                 ImGui.Checkbox("Medium##wardinfosizemedium", ref showMedium);
                 ImGui.Checkbox("Large##wardinfosizelarge",   ref showLarge);
             }
-            ImGui.EndCombo();
-        }
+        });
     }
 
     // Two halves under the district name

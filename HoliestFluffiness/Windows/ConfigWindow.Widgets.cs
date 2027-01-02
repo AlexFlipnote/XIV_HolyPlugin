@@ -191,14 +191,19 @@ public partial class ConfigWindow
     {
         if (padding) SectionRow();
         ImGui.BeginGroup();
-        ImGui.SetNextItemWidth(width);
-        using (InputStyle())
+        Widgets.Dropdown($"##{ExtractKey(label) ?? label}", currentIndex >= 0 && currentIndex < items.Length ? items[currentIndex] : "", width, () =>
         {
-            if (ImGui.Combo(label, ref currentIndex, items, items.Length))
+            for (var i = 0; i < items.Length; i++)
             {
-                setter(currentIndex);
+                if (!ImGui.Selectable($"{items[i]}##{i}", i == currentIndex)) continue;
+                setter(i);
                 configuration.Save();
             }
+        });
+        if (ExtractTitle(label) is { Length: > 0 } text)
+        {
+            ImGui.SameLine(0, ImGui.GetStyle().ItemInnerSpacing.X);
+            ImGui.TextUnformatted(text);
         }
         if (hint != null) { ImGui.SameLine(); Ui.DimmedText(hint); }
         ImGui.EndGroup();
