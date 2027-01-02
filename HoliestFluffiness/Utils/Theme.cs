@@ -48,10 +48,11 @@ internal static class Theme
     internal static Vector4 ColGreyHov => UseCustom ? new( 84/255f,  84/255f,  84/255f, 1f) : Style(ImGuiCol.ButtonHovered); // #545454
     internal static Vector4 ColGreyAct => UseCustom ? new(100/255f, 100/255f, 100/255f, 1f) : Style(ImGuiCol.ButtonActive);  // #646464
 
-    // Feature rows in the settings: the row itself, and the sunken part with its options
-    internal static Vector4 ColCard    => UseCustom ? new(56/255f, 56/255f, 56/255f, 1f) : Style(ImGuiCol.FrameBg);        // #383838
-    internal static Vector4 ColCardHov => UseCustom ? new(64/255f, 64/255f, 64/255f, 1f) : Style(ImGuiCol.FrameBgHovered); // #404040
-    internal static Vector4 ColWell    => UseCustom ? new(43/255f, 43/255f, 43/255f, 1f) : Style(ImGuiCol.FrameBg) with { W = Style(ImGuiCol.FrameBg).W * 0.4f }; // #2B2B2B
+    // Rows and cards: the row itself, and the sunken part with its options. Tints, not solid greys, or they stack on
+    // the window and it ends up solid no matter what the opacity setting says.
+    internal static Vector4 ColCard    => UseCustom ? new(1f, 1f, 1f, 0.04f) : Style(ImGuiCol.FrameBg);        // #383838 on the window
+    internal static Vector4 ColCardHov => UseCustom ? new(1f, 1f, 1f, 0.08f) : Style(ImGuiCol.FrameBgHovered); // #404040 on the window
+    internal static Vector4 ColWell    => UseCustom ? new(0f, 0f, 0f, 0.1f) : Style(ImGuiCol.FrameBg) with { W = Style(ImGuiCol.FrameBg).W * 0.4f }; // #2B2B2B on the window
 
     // Inputs, darker than what they sit on
     internal static Vector4 ColInput       => UseCustom ? new(28/255f, 28/255f, 28/255f, 1f) : Style(ImGuiCol.FrameBg);        // #1C1C1C
@@ -59,7 +60,8 @@ internal static class Theme
     internal static Vector4 ColInputBorder => UseCustom ? new(74/255f, 74/255f, 74/255f, 1f) : Style(ImGuiCol.Border);         // #4A4A4A
 
     // Tables
-    internal static Vector4 ColTableHead => UseCustom ? new(32/255f, 32/255f, 32/255f, 1f) : Style(ImGuiCol.TableHeaderBg);    // #202020
+    internal static Vector4 ColTableHead => UseCustom ? new(0f, 0f, 0f, 0.33f) : Style(ImGuiCol.TableHeaderBg);    // #202020 on the window
+    internal static Vector4 ColRowGap    => UseCustom ? new(0f, 0f, 0f, 0.15f) : Style(ImGuiCol.TableBorderLight); // brings a row back down to the window colour
     internal static Vector4 ColLine      => UseCustom ? new(64/255f, 64/255f, 64/255f, 1f) : Style(ImGuiCol.TableBorderLight); // #404040
     internal static Vector4 ColRowHov    => ColWhite with { W = 0.05f };
 

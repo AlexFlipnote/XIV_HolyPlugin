@@ -19,7 +19,7 @@ public sealed class FateListWindow : HfThemedWindow
     // Remaining-time colour thresholds (seconds): yellow at 05:00, red at 02:30.
     private const long  YellowSeconds = 300;
     private const long  RedSeconds    = 150;
-    private const float IconSize      = 20f;
+    private const float IconSize      = 18f;
 
     public FateListWindow(IFateTable fateTable, ITextureProvider textureProvider)
         : base("Active FATEs##HFFates")
@@ -59,17 +59,18 @@ public sealed class FateListWindow : HfThemedWindow
         ConfigTable.DrawDataTable("##fatelist", columns, ref fates, f => f.FateId);
     }
 
-    // Progress along the bottom of the row, red when it's nearly over. Every cell draws the whole line and its own
+    // Fills the row like a progress bar, red when it's nearly over. Every cell draws the whole bar and its own
     // clipping cuts it to size, so it survives hidden and reordered columns.
     private static Action<IFate> WithProgress(Action<IFate> drawCell) => fate =>
     {
         if (fate.Progress > 0)
         {
-            var row    = ImGuiP.GetCurrentTable().InnerClipRect;
-            var bottom = ImGui.GetCursorScreenPos().Y + ImGui.GetTextLineHeight() + UiConst.CellPadding.Y;
-            var right  = row.Min.X + (row.Max.X - row.Min.X) * Math.Min(1f, fate.Progress / 100f);
-            ImGui.GetWindowDrawList().AddRectFilled(new Vector2(row.Min.X, bottom - 2f), new Vector2(right, bottom),
-                ImGui.GetColorU32(fate.Progress >= 90 ? Theme.ColRed : Theme.ColGold));
+            var row   = ImGuiP.GetCurrentTable().InnerClipRect;
+            var top   = ImGui.GetCursorScreenPos().Y - UiConst.CellPadding.Y;
+            var right = row.Min.X + (row.Max.X - row.Min.X) * Math.Min(1f, fate.Progress / 100f);
+            ImGui.GetWindowDrawList().AddRectFilled(new Vector2(row.Min.X, top),
+                new Vector2(right, top + ImGui.GetTextLineHeight() + UiConst.CellPadding.Y * 2f),
+                ImGui.GetColorU32((fate.Progress >= 90 ? Theme.ColRed : Theme.ColGold) with { W = 0.2f }));
         }
         drawCell(fate);
     };
@@ -84,7 +85,7 @@ public sealed class FateListWindow : HfThemedWindow
         }
         Ui.TooltipOnHover(fate.HasBonus ? "Bonus EXP. Click to flag on the map." : "Click to flag on the map.");
 
-        var iconPos = new Vector2(pos.X, pos.Y + (ImGui.GetTextLineHeight() - IconSize) / 2f - 1f);
+        var iconPos = new Vector2(pos.X, pos.Y + (ImGui.GetTextLineHeight() - IconSize) / 2f);
         ImGui.GetWindowDrawList().AddImage(textureProvider.GetFromGameIcon(fate.MapIconId).GetWrapOrEmpty().Handle, iconPos, iconPos + new Vector2(IconSize, IconSize));
 
         // Gold name = bonus EXP

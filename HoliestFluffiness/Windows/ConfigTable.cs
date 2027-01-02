@@ -22,7 +22,7 @@ public readonly record struct TableColumn<T>(
 // menu, persisted via its table-settings ini keyed on tableId.
 internal static class ConfigTable
 {
-    // The lines are window coloured, so they read as gaps between the rows. Right-click a header to hide or reset columns.
+    // The lines are as dark as the window, so they read as gaps between the rows. Right-click a header to hide or reset columns.
     internal const ImGuiTableFlags Lines = ImGuiTableFlags.Hideable | ImGuiTableFlags.Reorderable | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.NoBordersInBody;
 
     internal const ImGuiTableFlags DefaultFlags = ImGuiTableFlags.Sortable
