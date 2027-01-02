@@ -109,7 +109,7 @@ public partial class ConfigWindow
         if (entry.Desc != null)
         {
             ImGui.SetCursorScreenPos(new Vector2(textX, min.Y + 21f));
-            Ui.DimmedTextWrapped(entry.Desc);
+            DimWrapped(entry.Desc);
         }
 
         // The SetCursorScreenPos calls above leave the cursor mid-row, so later rows would overlap
@@ -145,7 +145,11 @@ public partial class ConfigWindow
         if (key == null) return;
 
         if (title != null)
+        {
             SearchIndex.Register(currentDrawSection, key, title, desc, kind);
+            if (currentFeature != null) featureOfSetting[(currentDrawSection, key)] = currentFeature;
+        }
+        if (indexing) return; // or the hidden pass eats the jump
 
         var min = ImGui.GetItemRectMin();
         var max = ImGui.GetItemRectMax();
@@ -231,7 +235,7 @@ public partial class ConfigWindow
         Ui.ColoredText(Styles.Themed(colour, ImGuiCol.Text), label);
         if (desc != null)
         {
-            Ui.DimmedTextWrapped(desc);
+            DimWrapped(desc);
         }
         ImGui.EndGroup();
         // Keyed off their own text, so no call site has to invent an anchor id

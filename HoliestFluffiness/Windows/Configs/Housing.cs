@@ -15,159 +15,147 @@ public partial class ConfigWindow
 
     private void DrawHousingSection()
     {
-        BeginSection("Housing", "Saved addresses, ward info, lottery bids, the demolition reminder and the house doorbell.");
+        BeginSection("Housing", "Saved addresses, ward info, lottery bids, the demolition reminder and the house doorbell.", filter: true);
 
-        // ── Addresses ─────────────────────────────────────────────────────────
-        SubsectionLabel("Addresses",
-            "Save housing plots under a name and teleport there through Lifestream. Open the list with /ht, or go straight " +
-            "to one with /ht NAME (partial names work).");
-
-        ConfigCheckbox(
-            "Enable addresses##addressesenabled",
-            configuration.AddressesEnabled,
-            v => configuration.AddressesEnabled = v,
-            "Turns on the /ht command and its window.");
-
-        ImGui.BeginDisabled(!configuration.AddressesEnabled);
-        ConfigCheckbox(
-            "Show quick-add in estate info##addressquickadd",
-            configuration.AddressQuickAddEnabled,
-            v => configuration.AddressQuickAddEnabled = v,
-            "Puts an \"Add to addresses\" button above the estate placard (any plot, owned or for sale). " +
-            "It opens the window with the district, ward and plot already filled in.");
-        ImGui.EndDisabled();
-
-        // ── Ward Info ──────────────────────────────────────────────────────────
-        SubsectionLabel("Ward Info");
-
-        ConfigCheckbox(
-            "Show ward info panel##wardinfoenabled",
-            configuration.WardInfoWindowEnabled,
-            v => configuration.WardInfoWindowEnabled = v,
-            "Docks a searchable, sortable plot table (owner/FC, price, availability) to the right of the " +
-            "\"Select Residential Ward\" menu, and enables the /wardinfo (alias /wi) command that opens it " +
-            "as its own standalone window. Also docks a lottery panel (entries, odds, \"Copy sale\") next to " +
-            "\"For Sale\" placards that are selling via lottery. Session-only: never written to disk.");
-
-        ImGui.BeginDisabled(!configuration.WardInfoWindowEnabled);
-        ConfigCheckbox(
-            "Auto-copy lottery sales##lotteryautocopy",
-            configuration.LotteryAutoCopy,
-            v => configuration.LotteryAutoCopy = v,
-            "Copies the sale to your clipboard as soon as a lottery \"For Sale\" placard opens, same as " +
-            "pressing \"Copy sale\". Overwrites whatever was on the clipboard.");
-        ConfigCheckbox(
-            "Open placard of empty plots##wardinfoopenplacard",
-            configuration.WardInfoOpenPlacard,
-            v => configuration.WardInfoOpenPlacard = v,
-            "When you click an unowned plot in the /wardinfo window, walks to its placard once Lifestream " +
-            "arrives and opens the preview (does not bid for you).");
-
-        NestedLabel("Auto districts to check");
-        ImGui.Indent(NestedIndent);
-        DrawWardInfoAutoSweepCheckbox("Mist##wardinfoautosweepmist",
-            configuration.WardInfoAutoSweepMist, v => configuration.WardInfoAutoSweepMist = v);
-        DrawWardInfoAutoSweepCheckbox("The Lavender Beds##wardinfoautosweeplavenderbeds",
-            configuration.WardInfoAutoSweepLavenderBeds, v => configuration.WardInfoAutoSweepLavenderBeds = v);
-        DrawWardInfoAutoSweepCheckbox("The Goblet##wardinfoautosweepgoblet",
-            configuration.WardInfoAutoSweepGoblet, v => configuration.WardInfoAutoSweepGoblet = v);
-        DrawWardInfoAutoSweepCheckbox("Shirogane##wardinfoautosweepshirogane",
-            configuration.WardInfoAutoSweepShirogane, v => configuration.WardInfoAutoSweepShirogane = v);
-        DrawWardInfoAutoSweepCheckbox("Empyreum##wardinfoautosweepempyreum",
-            configuration.WardInfoAutoSweepEmpyreum, v => configuration.WardInfoAutoSweepEmpyreum = v);
-        ImGui.Unindent(NestedIndent);
-
-        NestedLabel("Apartment sound");
-        ImGui.Indent(NestedIndent);
-        ConfigCheckbox(
-            "Play sound when an apartment is found##wardinfoapartmentsound",
-            configuration.WardInfoApartmentSound,
-            v => configuration.WardInfoApartmentSound = v,
-            "Plays a sound when \"Find apartment\" reaches a building with a vacant room.");
-
-        ImGui.BeginDisabled(!configuration.WardInfoApartmentSound);
-        DrawSoundPicker(
-            "wardinfoapartment", "Apartment found sound",
-            SoundEngine.Bundled(SoundPaths.ApartmentFound),
-            configuration.WardInfoApartmentSoundPath,
-            configuration.WardInfoApartmentSoundVolume,
-            p => { configuration.WardInfoApartmentSoundPath = p; configuration.Save(); },
-            v => configuration.WardInfoApartmentSoundVolume = v);
-        ImGui.EndDisabled();
-        ImGui.Unindent(NestedIndent);
-        ImGui.EndDisabled();
-
-        // ── House bids ────────────────────────────────────────────────────────
-        SubsectionLabel("House bids", "Keeps track of your housing lottery bids." + NeedsDatabase);
-
-        ImGui.BeginDisabled(!configuration.CharactersDbEnabled);
-        // Locked while collecting, or the page showing its progress would vanish
-        using (ImRaii.Disabled(lotteryRun.IsRunning))
+        if (BeginFeature("Addresses##addressesenabled", configuration.AddressesEnabled, v => configuration.AddressesEnabled = v,
+                "Save housing plots under a name and teleport there through Lifestream. Open the list with /ht, or go straight " +
+                "to one with /ht NAME (partial names work)."))
+        {
+            ImGui.BeginDisabled(!configuration.AddressesEnabled);
             ConfigCheckbox(
-                "Enable house bids##bidsenabled",
-                configuration.BidsEnabled,
+                "Show quick-add in estate info##addressquickadd",
+                configuration.AddressQuickAddEnabled,
+                v => configuration.AddressQuickAddEnabled = v,
+                "Puts an \"Add to addresses\" button above the estate placard (any plot, owned or for sale). " +
+                "It opens the window with the district, ward and plot already filled in.");
+            ImGui.EndDisabled();
+            EndFeature();
+        }
+
+        if (BeginFeature("Ward info##wardinfoenabled", configuration.WardInfoWindowEnabled, v => configuration.WardInfoWindowEnabled = v,
+                "Docks a searchable, sortable plot table (owner/FC, price, availability) to the right of the " +
+                "\"Select Residential Ward\" menu, and enables the /wardinfo (alias /wi) command that opens it " +
+                "as its own standalone window. Also docks a lottery panel (entries, odds, \"Copy sale\") next to " +
+                "\"For Sale\" placards that are selling via lottery. Session-only: never written to disk."))
+        {
+            ImGui.BeginDisabled(!configuration.WardInfoWindowEnabled);
+            ConfigCheckbox(
+                "Auto-copy lottery sales##lotteryautocopy",
+                configuration.LotteryAutoCopy,
+                v => configuration.LotteryAutoCopy = v,
+                "Copies the sale to your clipboard as soon as a lottery \"For Sale\" placard opens, same as " +
+                "pressing \"Copy sale\". Overwrites whatever was on the clipboard.");
+            ConfigCheckbox(
+                "Open placard of empty plots##wardinfoopenplacard",
+                configuration.WardInfoOpenPlacard,
+                v => configuration.WardInfoOpenPlacard = v,
+                "When you click an unowned plot in the /wardinfo window, walks to its placard once Lifestream " +
+                "arrives and opens the preview (does not bid for you).");
+
+            NestedLabel("Auto districts to check");
+            ImGui.Indent(NestedIndent);
+            DrawWardInfoAutoSweepCheckbox("Mist##wardinfoautosweepmist",
+                configuration.WardInfoAutoSweepMist, v => configuration.WardInfoAutoSweepMist = v);
+            DrawWardInfoAutoSweepCheckbox("The Lavender Beds##wardinfoautosweeplavenderbeds",
+                configuration.WardInfoAutoSweepLavenderBeds, v => configuration.WardInfoAutoSweepLavenderBeds = v);
+            DrawWardInfoAutoSweepCheckbox("The Goblet##wardinfoautosweepgoblet",
+                configuration.WardInfoAutoSweepGoblet, v => configuration.WardInfoAutoSweepGoblet = v);
+            DrawWardInfoAutoSweepCheckbox("Shirogane##wardinfoautosweepshirogane",
+                configuration.WardInfoAutoSweepShirogane, v => configuration.WardInfoAutoSweepShirogane = v);
+            DrawWardInfoAutoSweepCheckbox("Empyreum##wardinfoautosweepempyreum",
+                configuration.WardInfoAutoSweepEmpyreum, v => configuration.WardInfoAutoSweepEmpyreum = v);
+            ImGui.Unindent(NestedIndent);
+
+            NestedLabel("Apartment sound");
+            ImGui.Indent(NestedIndent);
+            ConfigCheckbox(
+                "Play sound when an apartment is found##wardinfoapartmentsound",
+                configuration.WardInfoApartmentSound,
+                v => configuration.WardInfoApartmentSound = v,
+                "Plays a sound when \"Find apartment\" reaches a building with a vacant room.");
+
+            ImGui.BeginDisabled(!configuration.WardInfoApartmentSound);
+            DrawSoundPicker(
+                "wardinfoapartment", "Apartment found sound",
+                SoundEngine.Bundled(SoundPaths.ApartmentFound),
+                configuration.WardInfoApartmentSoundPath,
+                configuration.WardInfoApartmentSoundVolume,
+                p => { configuration.WardInfoApartmentSoundPath = p; configuration.Save(); },
+                v => configuration.WardInfoApartmentSoundVolume = v);
+            ImGui.EndDisabled();
+            ImGui.Unindent(NestedIndent);
+            ImGui.EndDisabled();
+            EndFeature();
+        }
+
+        // Locked while collecting, or the page showing its progress would vanish
+        if (BeginFeature("House bids##bidsenabled", configuration.BidsEnabled && configuration.CharactersDbEnabled,
                 v => configuration.BidsEnabled = v,
                 "Adds a House bids tab that keeps track of your housing lottery bids. " +
-                "Turning it off stops new bids from being tracked, the ones already listed are kept.");
-
-        ImGui.BeginDisabled(!configuration.BidsEnabled);
-        DrawBidSounds();
-        ImGui.EndDisabled();
-        ImGui.EndDisabled();
-
-        // ── Private house reminder ────────────────────────────────────────────
-        SubsectionLabel("Private house reminder", "So you don't lose a house to the demolition timer." + NeedsDatabase);
-
-        ImGui.BeginDisabled(!configuration.CharactersDbEnabled);
-        ConfigCheckbox(
-            "Enable private house reminder##housereminder",
-            configuration.HouseReminderEnabled,
-            v => configuration.HouseReminderEnabled = v,
-            $"Warns on game start when a private house nears the {HouseReminderHandler.DemolitionDays} day " +
-            "auto-demolition, with a button to go home. Also /hf house.");
-
-        ImGui.BeginDisabled(!configuration.HouseReminderEnabled);
-        ConfigInputInt("Days of warning##housereminderdays", configuration.HouseReminderDays, 1,
-            HouseReminderHandler.DemolitionDays - 1, v => configuration.HouseReminderDays = v, width: 90,
-            desc: "How many days before demolition a house shows up in the reminder");
-        ImGui.SameLine();
-        using (ButtonStyle())
+                "Turning it off stops new bids from being tracked, the ones already listed are kept." + NeedsDatabase,
+                configuration.CharactersDbEnabled && !lotteryRun.IsRunning))
         {
-            if (ImGui.Button("Show reminder##housereminderopen"))
-                houseReminderHandler.Show();
+            ImGui.BeginDisabled(!configuration.CharactersDbEnabled);
+            ImGui.BeginDisabled(!configuration.BidsEnabled);
+            DrawBidSounds();
+            ImGui.EndDisabled();
+            ImGui.EndDisabled();
+            EndFeature();
         }
-        ImGui.EndDisabled();
-        ImGui.EndDisabled();
 
-        // ── House doorbell ────────────────────────────────────────────────────
+        if (BeginFeature("Private house reminder##housereminder", configuration.HouseReminderEnabled && configuration.CharactersDbEnabled,
+                v => configuration.HouseReminderEnabled = v,
+                $"Warns on game start when a private house nears the {HouseReminderHandler.DemolitionDays} day " +
+                "auto-demolition, with a button to go home. Also /hf house." + NeedsDatabase,
+                configuration.CharactersDbEnabled))
+        {
+            ImGui.BeginDisabled(!configuration.CharactersDbEnabled);
+            ImGui.BeginDisabled(!configuration.HouseReminderEnabled);
+            ConfigInputInt("Days of warning##housereminderdays", configuration.HouseReminderDays, 1,
+                HouseReminderHandler.DemolitionDays - 1, v => configuration.HouseReminderDays = v, width: 90,
+                desc: "How many days before demolition a house shows up in the reminder");
+            ImGui.SameLine();
+            using (ButtonStyle())
+            {
+                if (ImGui.Button("Show reminder##housereminderopen"))
+                    houseReminderHandler.Show();
+            }
+            ImGui.EndDisabled();
+            ImGui.EndDisabled();
+            EndFeature();
+        }
 
-        SubsectionLabel("House doorbell",
-            "Alerts when players enter or leave a house, or are already present when you arrive.");
+        if (BeginFeatureGroup("House doorbell", "Alerts when players enter or leave a house, or are already present when you arrive.",
+                configuration.DoorbellEnterChat || configuration.DoorbellEnterSound,
+                configuration.DoorbellAlreadyHereChat || configuration.DoorbellAlreadyHereSound,
+                configuration.DoorbellLeaveChat || configuration.DoorbellLeaveSound))
+        {
+            DrawDoorbellBlock(
+                "doorbellenter", "Someone entered", SoundEngine.Bundled(SoundPaths.DoorbellEnter), () => onTestDoorbell?.Invoke(0),
+                configuration.DoorbellEnterChat,    v => configuration.DoorbellEnterChat = v,
+                configuration.DoorbellEnterText,    v => configuration.DoorbellEnterText = v, Configuration.DefaultDoorbellEnterText,
+                configuration.DoorbellEnterSound,   v => configuration.DoorbellEnterSound = v,
+                configuration.DoorbellEnterSoundPath,   p => { configuration.DoorbellEnterSoundPath   = p; configuration.Save(); },
+                configuration.DoorbellEnterSoundVolume, v => configuration.DoorbellEnterSoundVolume = v,
+                firstSet: true);
 
-        DrawDoorbellBlock(
-            "doorbellenter", "Someone entered", SoundEngine.Bundled(SoundPaths.DoorbellEnter), () => onTestDoorbell?.Invoke(0),
-            configuration.DoorbellEnterChat,    v => configuration.DoorbellEnterChat = v,
-            configuration.DoorbellEnterText,    v => configuration.DoorbellEnterText = v, Configuration.DefaultDoorbellEnterText,
-            configuration.DoorbellEnterSound,   v => configuration.DoorbellEnterSound = v,
-            configuration.DoorbellEnterSoundPath,   p => { configuration.DoorbellEnterSoundPath   = p; configuration.Save(); },
-            configuration.DoorbellEnterSoundVolume, v => configuration.DoorbellEnterSoundVolume = v,
-            firstSet: true);
+            DrawDoorbellBlock(
+                "doorbellalready", "Already inside when you arrive", SoundEngine.Bundled(SoundPaths.DoorbellEnter), () => onTestDoorbell?.Invoke(1),
+                configuration.DoorbellAlreadyHereChat,    v => configuration.DoorbellAlreadyHereChat = v,
+                configuration.DoorbellAlreadyHereText,    v => configuration.DoorbellAlreadyHereText = v, Configuration.DefaultDoorbellAlreadyHereText,
+                configuration.DoorbellAlreadyHereSound,   v => configuration.DoorbellAlreadyHereSound = v,
+                configuration.DoorbellAlreadyHereSoundPath,   p => { configuration.DoorbellAlreadyHereSoundPath   = p; configuration.Save(); },
+                configuration.DoorbellAlreadyHereSoundVolume, v => configuration.DoorbellAlreadyHereSoundVolume = v);
 
-        DrawDoorbellBlock(
-            "doorbellalready", "Already inside when you arrive", SoundEngine.Bundled(SoundPaths.DoorbellEnter), () => onTestDoorbell?.Invoke(1),
-            configuration.DoorbellAlreadyHereChat,    v => configuration.DoorbellAlreadyHereChat = v,
-            configuration.DoorbellAlreadyHereText,    v => configuration.DoorbellAlreadyHereText = v, Configuration.DefaultDoorbellAlreadyHereText,
-            configuration.DoorbellAlreadyHereSound,   v => configuration.DoorbellAlreadyHereSound = v,
-            configuration.DoorbellAlreadyHereSoundPath,   p => { configuration.DoorbellAlreadyHereSoundPath   = p; configuration.Save(); },
-            configuration.DoorbellAlreadyHereSoundVolume, v => configuration.DoorbellAlreadyHereSoundVolume = v);
-
-        DrawDoorbellBlock(
-            "doorbellleave", "Someone left", SoundEngine.Bundled(SoundPaths.DoorbellLeave), () => onTestDoorbell?.Invoke(2),
-            configuration.DoorbellLeaveChat,    v => configuration.DoorbellLeaveChat = v,
-            configuration.DoorbellLeaveText,    v => configuration.DoorbellLeaveText = v, Configuration.DefaultDoorbellLeaveText,
-            configuration.DoorbellLeaveSound,   v => configuration.DoorbellLeaveSound = v,
-            configuration.DoorbellLeaveSoundPath,   p => { configuration.DoorbellLeaveSoundPath   = p; configuration.Save(); },
-            configuration.DoorbellLeaveSoundVolume, v => configuration.DoorbellLeaveSoundVolume = v);
+            DrawDoorbellBlock(
+                "doorbellleave", "Someone left", SoundEngine.Bundled(SoundPaths.DoorbellLeave), () => onTestDoorbell?.Invoke(2),
+                configuration.DoorbellLeaveChat,    v => configuration.DoorbellLeaveChat = v,
+                configuration.DoorbellLeaveText,    v => configuration.DoorbellLeaveText = v, Configuration.DefaultDoorbellLeaveText,
+                configuration.DoorbellLeaveSound,   v => configuration.DoorbellLeaveSound = v,
+                configuration.DoorbellLeaveSoundPath,   p => { configuration.DoorbellLeaveSoundPath   = p; configuration.Save(); },
+                configuration.DoorbellLeaveSoundVolume, v => configuration.DoorbellLeaveSoundVolume = v);
+            EndFeature();
+        }
 
         EndSection(10);
     }
@@ -237,7 +225,7 @@ public partial class ConfigWindow
         if (firstSet) SectionRow();
         else RowGap(6);
 
-        Ui.DimmedTextWrapped(label);
+        DimWrapped(label);
 
         ImGui.SameLine();
         using (ButtonStyle())

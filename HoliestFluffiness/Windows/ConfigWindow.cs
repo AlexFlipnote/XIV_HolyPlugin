@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.ImGuiFileDialog;
 using Dalamud.Interface.ManagedFontAtlas;
@@ -97,11 +98,11 @@ public partial class ConfigWindow : HfWindow, IDisposable
 
         SizeConstraints = new WindowSizeConstraints
         {
-            MinimumSize = new Vector2(480, 250),
+            MinimumSize = new Vector2(540, 300),
             MaximumSize = new Vector2(float.MaxValue, float.MaxValue),
         };
 
-        Size          = new Vector2(600, 420);
+        Size          = new Vector2(720, 540);
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
@@ -150,6 +151,8 @@ public partial class ConfigWindow : HfWindow, IDisposable
     private void JumpTo(ConfigSection section, string? key)
     {
         NavigateTo(section);
+        featureFilter = FeatureFilter.All;
+        if (key != null && featureOfSetting.TryGetValue((section, key), out var feature)) openFeatures.Add(feature);
         pendingJumpKey = key;
         pendingJumpFramesLeft = key != null ? 3 : 0;
         flashKey = key;
@@ -170,7 +173,7 @@ public partial class ConfigWindow : HfWindow, IDisposable
     {
         SizeConstraints = OptInSections.Contains(selectedSection) // the table pages
             ? new WindowSizeConstraints { MinimumSize = new Vector2(700, 380), MaximumSize = new Vector2(float.MaxValue, float.MaxValue) }
-            : new WindowSizeConstraints { MinimumSize = new Vector2(480, 250), MaximumSize = new Vector2(float.MaxValue, float.MaxValue) };
+            : new WindowSizeConstraints { MinimumSize = new Vector2(540, 300), MaximumSize = new Vector2(float.MaxValue, float.MaxValue) };
     }
 
     private protected override UiScope PushFrameStyle() => GlobalStyle().PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero);
@@ -183,10 +186,13 @@ public partial class ConfigWindow : HfWindow, IDisposable
 
     public override void Draw()
     {
-        if (!searchIndexWarmed)
+        if (!searchIndexWarmed || countsStale)
         {
+            var start = ImGui.GetCursorPos();
             WarmSearchIndex();
+            ImGui.SetCursorPos(start); // the hidden pass takes up the whole window, or the first frame is empty
             searchIndexWarmed = true;
+            countsStale       = false;
         }
 
         var avail = ImGui.GetContentRegionAvail();
@@ -202,6 +208,9 @@ public partial class ConfigWindow : HfWindow, IDisposable
     // Draws every section once into a hidden child so every Anchor call registers into SearchIndex
     // before the user opens a tab. Runs once per session.
     private static bool searchIndexWarmed;
+
+    // Things can be turned on from elsewhere, like the FPS limit in the server bar, so recount on every open
+    private bool countsStale = true;
 
     // The same without the config window being open. True when it had to be done.
     public bool WarmSearchIndexHidden()
@@ -224,6 +233,7 @@ public partial class ConfigWindow : HfWindow, IDisposable
     private void WarmSearchIndex()
     {
         var savedSection = currentDrawSection;
+        indexing = true;
 
         ImGui.SetCursorPos(Vector2.Zero);
         using (ImRaii.PushStyle(ImGuiStyleVar.Alpha, 0f))
@@ -234,7 +244,7 @@ public partial class ConfigWindow : HfWindow, IDisposable
 
             foreach (var section in new[]
                      {
-                         ConfigSection.Client, ConfigSection.Login, ConfigSection.Indicators,
+                         ConfigSection.Client, ConfigSection.Performance, ConfigSection.Indicators, ConfigSection.Combat, ConfigSection.Login,
                          ConfigSection.Social, ConfigSection.Housing, ConfigSection.Database,
                      })
             {
@@ -242,6 +252,8 @@ public partial class ConfigWindow : HfWindow, IDisposable
                 switch (section)
                 {
                     case ConfigSection.Client:     DrawClientSection();     break;
+                    case ConfigSection.Performance: DrawPerformanceSection(); break;
+                    case ConfigSection.Combat:     DrawCombatSection();     break;
                     case ConfigSection.Login:      DrawLoginSection();      break;
                     case ConfigSection.Indicators: DrawIndicatorsSection(); break;
                     case ConfigSection.Social:     DrawSocialSection();     break;
@@ -253,6 +265,7 @@ public partial class ConfigWindow : HfWindow, IDisposable
             ImGui.EndChild();
         }
 
+        indexing = false;
         currentDrawSection = savedSection;
     }
 
@@ -277,7 +290,11 @@ public partial class ConfigWindow : HfWindow, IDisposable
     }
 
     // Reopening on a persisted data-table section never calls NavigateTo, so refresh here
-    public override void OnOpen() => LoadSection(selectedSection);
+    public override void OnOpen()
+    {
+        countsStale = true;
+        LoadSection(selectedSection);
+    }
 
     // ── Sidebar ───────────────────────────────────────────────────────────────
 
@@ -291,12 +308,17 @@ public partial class ConfigWindow : HfWindow, IDisposable
             ImGui.Dummy(new Vector2(0, 4));
             DrawSearchBox();
 
-            SidebarItem("Client", ConfigSection.Client);
-            SidebarItem("Login", ConfigSection.Login);
-            SidebarItem("Indicators", ConfigSection.Indicators);
-            SidebarItem("Social", ConfigSection.Social);
-            SidebarItem("Housing", ConfigSection.Housing);
-            SidebarItem("Database", ConfigSection.Database);
+            using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(8, 2));
+            ImGui.Dummy(new Vector2(0, 2));
+
+            SidebarItem(ConfigSection.Client,      FontAwesomeIcon.Desktop);
+            SidebarItem(ConfigSection.Performance, FontAwesomeIcon.TachometerAlt);
+            SidebarItem(ConfigSection.Indicators,  FontAwesomeIcon.WindowMaximize);
+            SidebarItem(ConfigSection.Combat,      FontAwesomeIcon.Crosshairs);
+            SidebarItem(ConfigSection.Login,       FontAwesomeIcon.SignInAlt);
+            SidebarItem(ConfigSection.Social,      FontAwesomeIcon.Users);
+            SidebarItem(ConfigSection.Housing,     FontAwesomeIcon.Home);
+            SidebarItem(ConfigSection.Database,    FontAwesomeIcon.Database);
 
             // Opt-in pages get their own group between the lines, gone when nothing is turned on
             if (OptInSections.Any(section => !IsSectionHidden(section)))
@@ -304,13 +326,13 @@ public partial class ConfigWindow : HfWindow, IDisposable
                 ImGui.Dummy(new Vector2(0, 4));
                 SidebarSeparator();
                 foreach (var section in OptInSections)
-                    if (!IsSectionHidden(section) && SidebarItem(SearchIndex.DisplayName(section), section))
+                    if (!IsSectionHidden(section) && SidebarItem(section, OptInIcon(section)))
                         LoadSection(section);
             }
 
             ImGui.Dummy(new Vector2(0, 4));
             SidebarSeparator();
-            SidebarItem("About", ConfigSection.About);
+            SidebarItem(ConfigSection.About, FontAwesomeIcon.InfoCircle);
 
             ImGui.EndChild();
         }
@@ -354,7 +376,14 @@ public partial class ConfigWindow : HfWindow, IDisposable
         }
     }
 
-    private bool SidebarItem(string label, ConfigSection index)
+    private static FontAwesomeIcon OptInIcon(ConfigSection section) => section switch
+    {
+        ConfigSection.Characters => FontAwesomeIcon.AddressCard,
+        ConfigSection.Bids       => FontAwesomeIcon.Gavel,
+        _                        => FontAwesomeIcon.Terminal,
+    };
+
+    private bool SidebarItem(ConfigSection index, FontAwesomeIcon icon)
     {
         bool active = selectedSection == index;
 
@@ -367,16 +396,28 @@ public partial class ConfigWindow : HfWindow, IDisposable
                 styleCols[(int)ImGuiCol.HeaderHovered], styleCols[(int)ImGuiCol.HeaderActive], styleCols[(int)ImGuiCol.Text]);
         }
         else if (active)
-            (button, hovered, pressed, text) = (Theme.ColGold, Theme.ColGold, Theme.ColGold, Theme.ColHighlight);
+            (button, hovered, pressed, text) = (Theme.ColGoldSub, Theme.ColGoldSub, Theme.ColGoldMid, Theme.ColGold);
         else
             (button, hovered, pressed, text) = (Vector4.Zero, Theme.ColGoldSub, Theme.ColGoldMid, Theme.ColWhite);
 
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 6f);
         bool clicked;
         using (ImRaii.PushColor(ImGuiCol.Button, button).Push(ImGuiCol.ButtonHovered, hovered)
-                     .Push(ImGuiCol.ButtonActive, pressed).Push(ImGuiCol.Text, text))
-        using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 5f).Push(ImGuiStyleVar.ButtonTextAlign, new Vector2(0f, 0.5f)))
-            clicked = ImGui.Button(label, new Vector2(ImGui.GetContentRegionAvail().X - 6f, 30));
+                     .Push(ImGuiCol.ButtonActive, pressed))
+        using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 5f))
+            clicked = ImGui.Button($"##nav{index}", new Vector2(ImGui.GetContentRegionAvail().X - 6f, 30));
+
+        var min   = ImGui.GetItemRectMin();
+        var max   = ImGui.GetItemRectMax();
+        var dl    = ImGui.GetWindowDrawList();
+        var textY = min.Y + (max.Y - min.Y - ImGui.GetTextLineHeight()) / 2f;
+        Widgets.Icon(dl, icon, new Vector2(min.X + 17f, (min.Y + max.Y) / 2f), text, 0.9f);
+        dl.AddText(new Vector2(min.X + 34f, textY), ImGui.GetColorU32(text), SearchIndex.DisplayName(index));
+        if (featuresOn.TryGetValue(index, out var on))
+        {
+            var count = on.ToString();
+            dl.AddText(new Vector2(max.X - 9f - ImGui.CalcTextSize(count).X, textY), ImGui.GetColorU32(Theme.ColWhiteDim), count);
+        }
         if (clicked)
         {
             selectedSection = index;
@@ -405,6 +446,8 @@ public partial class ConfigWindow : HfWindow, IDisposable
             switch (selectedSection)
             {
                 case ConfigSection.Client:     DrawClientSection();     break;
+                case ConfigSection.Performance: DrawPerformanceSection(); break;
+                case ConfigSection.Combat:     DrawCombatSection();     break;
                 case ConfigSection.Login:      DrawLoginSection();      break;
                 case ConfigSection.Indicators: DrawIndicatorsSection(); break;
                 case ConfigSection.Database:   DrawDatabaseSection();   break;

@@ -127,7 +127,7 @@ public partial class ConfigWindow
 
         Ui.GoldText("Chain bids");
         ImGui.PushTextWrapPos(ImGui.GetContentRegionAvail().X + ImGui.GetCursorPosX() - 8f);
-        Ui.DimmedTextWrapped("One /hw line per bid, run top to bottom, e.g. /hw Ragnarok 2 mist 5 30 bid:fc. " +
+        DimWrapped("One /hw line per bid, run top to bottom, e.g. /hw Ragnarok 2 mist 5 30 bid:fc. " +
             "Lines starting with # are skipped. Nothing here is saved.");
         ImGui.PopTextWrapPos();
         ImGui.Dummy(new Vector2(0, 2));

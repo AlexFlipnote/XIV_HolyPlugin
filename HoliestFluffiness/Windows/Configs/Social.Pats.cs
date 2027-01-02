@@ -10,9 +10,10 @@ public partial class ConfigWindow
 
     private void DrawPatSettings()
     {
-        SubsectionLabel("Pats and hugs",
-            "Counts the pats, dotes and hugs other players give you, per character. See the totals with /pats." +
-            (patHandler.IsAvailable ? "" : " Unavailable right now: the game function could not be hooked."));
+        if (!BeginFeatureGroup("Pats and hugs",
+                "Counts the pats, dotes and hugs other players give you, per character. See the totals with /pats." +
+                (patHandler.IsAvailable ? "" : " Unavailable right now: the game function could not be hooked."),
+                configuration.PatTrackPats, configuration.PatTrackDotes, configuration.PatTrackHugs)) return;
 
         ImGui.BeginDisabled(!patHandler.IsAvailable);
         ConfigCheckbox("Track pats##pattrackpats", configuration.PatTrackPats, v => configuration.PatTrackPats = v);
@@ -136,5 +137,6 @@ public partial class ConfigWindow
         ImGui.EndDisabled();
         ImGui.EndDisabled();
         ImGui.Unindent(NestedIndent);
+        EndFeature();
     }
 }

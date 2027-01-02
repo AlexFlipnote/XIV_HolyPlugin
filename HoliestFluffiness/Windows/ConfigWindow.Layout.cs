@@ -41,8 +41,11 @@ public partial class ConfigWindow
 
     // ── Section helpers ───────────────────────────────────────────────────────
 
-    private void BeginSection(string title, string? desc = null, Action? afterTitle = null, string? id = null)
+    private void BeginSection(string title, string? desc = null, Action? afterTitle = null, string? id = null, bool filter = false)
     {
+        rowsSeen = rowsShown = rowsOn = 0;
+        filterable = filter;
+
         // Only for a per-section scroll position. ##main already paints the faded ChildBg, so this stays
         // transparent or the two layers stack more opaque.
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
@@ -56,16 +59,23 @@ public partial class ConfigWindow
                 ImGui.TextUnformatted(title);
             if (afterTitle != null) { ImGui.SameLine(); afterTitle(); }
         }
+        if (filter) DrawFeatureFilter();
         if (desc != null)
         {
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-            Ui.DimmedTextWrapped(desc);
+            DimWrapped(desc);
         }
         ImGui.Dummy(new Vector2(0, 2));
     }
 
     private void EndSection(float bottomPadding = 0)
     {
+        if (rowsSeen > 0) featuresOn[currentDrawSection] = rowsOn;
+        if (rowsSeen > 0 && rowsShown == 0)
+        {
+            SectionRow();
+            Ui.DimmedText($"Nothing on this page is {(featureFilter == FeatureFilter.On ? "on" : "off")}.");
+        }
         if (bottomPadding > 0)
             ImGui.Dummy(new Vector2(0, bottomPadding));
         ImGui.EndChild();

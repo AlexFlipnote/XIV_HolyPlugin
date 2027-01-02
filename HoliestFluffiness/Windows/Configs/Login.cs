@@ -16,132 +16,129 @@ public partial class ConfigWindow
 
     private void DrawLoginSection()
     {
-        BeginSection("Login", "The title screen, the login queue, and what happens when you log in with a character.");
+        BeginSection("Login", "The title screen, the login queue, and what happens when you log in with a character.", filter: true);
 
-        ConfigCheckbox(
-            "Show on character select##charPicker",
-            configuration.CharacterPickerOnMainMenu,
-            v => configuration.CharacterPickerOnMainMenu = v,
-            "Shows a character picker popup when you enter the main menu");
+        Feature("Character picker##charPicker", configuration.CharacterPickerOnMainMenu,
+            v => configuration.CharacterPickerOnMainMenu = v, "Shows a character picker popup when you enter the main menu");
 
-        ConfigCheckbox(
-            "Skip logo on launch##skiplogo",
-            configuration.LoginSkipLogo,
-            v => configuration.LoginSkipLogo = v,
-            "Jumps straight to the title screen, skipping the intro movie");
+        if (BeginFeatureGroup("Title screen", "Less waiting around before you get to play.",
+                configuration.LoginSkipLogo, configuration.PreloadTerritory, configuration.TitleMovieDisabled))
+        {
+            ConfigCheckbox(
+                "Skip logo on launch##skiplogo",
+                configuration.LoginSkipLogo,
+                v => configuration.LoginSkipLogo = v,
+                "Jumps straight to the title screen, skipping the intro movie");
 
-        ConfigCheckbox(
-            "Preload territory on character select##preloadterritory",
-            configuration.PreloadTerritory,
-            v => configuration.PreloadTerritory = v,
-            "Starts loading the destination zone in the background while in the login queue");
+            ConfigCheckbox(
+                "Preload territory on character select##preloadterritory",
+                configuration.PreloadTerritory,
+                v => configuration.PreloadTerritory = v,
+                "Starts loading the destination zone in the background while in the login queue");
 
-        ConfigCheckbox(
-            "Disable idle movie##titlemovie",
-            configuration.TitleMovieDisabled,
-            v => configuration.TitleMovieDisabled = v,
-            "Prevents the intro video from playing on the title screen");
+            ConfigCheckbox(
+                "Disable idle movie##titlemovie",
+                configuration.TitleMovieDisabled,
+                v => configuration.TitleMovieDisabled = v,
+                "Prevents the intro video from playing on the title screen");
+            EndFeature();
+        }
 
-        ConfigCheckbox(
-            "Show congestion queue timer##queuetimer",
-            configuration.QueueTimerEnabled,
-            v => configuration.QueueTimerEnabled = v,
+        Feature("Congestion queue timer##queuetimer", configuration.QueueTimerEnabled, v => configuration.QueueTimerEnabled = v,
             "Adds a countdown to the \"server is currently congested\" dialog. The refresh rate is measured " +
             "while you wait, so it shows time since the queue started or last updated until it is known.");
 
-        // ── Login info ────────────────────────────────────────────────────────
-        SubsectionLabel(
-            "Login info",
-            "Information that will be shown when you login to a character.");
-
-        DrawInfoOrderList();
-
-        bool anyEnabled = configuration.ShowCharacterInfo
-            || configuration.InfoEnabled
-            || configuration.AdventurePlateEnabled
-            || configuration.ShowPrivateHouseLocation
-            || configuration.ShowFcHouseLocation;
-
-        ImGui.BeginDisabled(!anyEnabled);
-
-        SectionRow();
-        Ui.DimmedText("Show as:");
-        ImGui.SameLine();
-        var loginDisplayModes = new[] { "Echo text", "Popup", "Toast" };
-        ConfigCombo("##logininfodisplay", (int)configuration.LoginInfoDisplay, loginDisplayModes,
-            v => configuration.LoginInfoDisplay = (LoginInfoDisplay)v, width: 120, padding: false,
-            title: "Login info display mode", desc: "Echo text, popup, or toast");
-
-        SectionRow();
-        using (ButtonStyle())
+        if (BeginFeatureGroup("Login info", "Information that will be shown when you login to a character.",
+                configuration.ShowCharacterInfo, configuration.InfoEnabled, configuration.AdventurePlateEnabled,
+                configuration.ShowPrivateHouseLocation, configuration.ShowFcHouseLocation))
         {
-            if (ImGui.Button("Reset order##loginorder"))
+            DrawInfoOrderList();
+
+            bool anyEnabled = configuration.ShowCharacterInfo
+                || configuration.InfoEnabled
+                || configuration.AdventurePlateEnabled
+                || configuration.ShowPrivateHouseLocation
+                || configuration.ShowFcHouseLocation;
+
+            ImGui.BeginDisabled(!anyEnabled);
+
+            SectionRow();
+            Ui.DimmedText("Show as:");
+            ImGui.SameLine();
+            var loginDisplayModes = new[] { "Echo text", "Popup", "Toast" };
+            ConfigCombo("##logininfodisplay", (int)configuration.LoginInfoDisplay, loginDisplayModes,
+                v => configuration.LoginInfoDisplay = (LoginInfoDisplay)v, width: 120, padding: false,
+                title: "Login info display mode", desc: "Echo text, popup, or toast");
+
+            SectionRow();
+            using (ButtonStyle())
             {
-                configuration.LoginInfoOrder = [0, 1, 2, 3, 4];
-                configuration.Save();
+                if (ImGui.Button("Reset order##loginorder"))
+                {
+                    configuration.LoginInfoOrder = [0, 1, 2, 3, 4];
+                    configuration.Save();
+                }
             }
+
+            ImGui.SameLine();
+            using (ButtonStyle())
+            {
+                if (ImGui.Button("Test##loginall"))
+                {
+                    Async.CancelAndDispose(ref testAllCts);
+                    testAllCts = new CancellationTokenSource();
+                    var token = testAllCts.Token; // read now: a second click disposes the source before the task runs
+                    Task.Run(() => loginInfoHandler.RunAsync(token, instant: true));
+                }
+            }
+            ImGui.EndDisabled();
+            EndFeature();
         }
 
-        ImGui.SameLine();
-        using (ButtonStyle())
+        if (BeginFeature("No-kill##nokill", configuration.NoKillEnabled,
+                v =>
+                {
+                    configuration.NoKillEnabled = v;
+                    noKillHandler.SetEnabled(v);
+                },
+                "Intercepts lobby errors and converts them to a reconnect attempt instead of closing the game."))
         {
-            if (ImGui.Button("Test##loginall"))
-            {
-                Async.CancelAndDispose(ref testAllCts);
-                testAllCts = new CancellationTokenSource();
-                var token = testAllCts.Token; // read now: a second click disposes the source before the task runs
-                Task.Run(() => loginInfoHandler.RunAsync(token, instant: true));
-            }
-        }
-        ImGui.EndDisabled();
-
-        // ── No-kill ───────────────────────────────────────────────────────────
-        SubsectionLabel("No-kill",
-            "Intercepts lobby errors and converts them to a reconnect attempt instead of closing the game.");
-
-        ConfigCheckbox(
-            "Enable no-kill##nokill",
-            configuration.NoKillEnabled,
-            v =>
-            {
-                configuration.NoKillEnabled = v;
-                noKillHandler.SetEnabled(v);
-            });
-
-        ImGui.BeginDisabled(!configuration.NoKillEnabled);
-        ConfigCheckbox(
-            "Disable popup on lobby error##nokillpopup",
-            configuration.NoKillDisablePopup,
-            v => configuration.NoKillDisablePopup = v);
-        ImGui.EndDisabled();
-
-        // ── Fashion accessory ─────────────────────────────────────────────────
-        SubsectionLabel("Fashion accessory");
-
-        ConfigCheckbox("Equip accessory on login##accessoryenabled", configuration.AccessoryEnabled,
-            v => configuration.AccessoryEnabled = v);
-        var accessoryEnabled = configuration.AccessoryEnabled;
-
-        ImGui.BeginDisabled(!accessoryEnabled);
-
-        ImGui.SameLine();
-        using (ButtonStyle())
-        {
-            if (ImGui.Button("Test##accessory"))
-            {
-                Async.CancelAndDispose(ref accessoryCts);
-                accessoryCts = new CancellationTokenSource();
-                var token = accessoryCts.Token;
-                Task.Run(() => accessoryHandler.RunAsync(token));
-            }
+            ImGui.BeginDisabled(!configuration.NoKillEnabled);
+            ConfigCheckbox(
+                "Disable popup on lobby error##nokillpopup",
+                configuration.NoKillDisablePopup,
+                v => configuration.NoKillDisablePopup = v);
+            ImGui.EndDisabled();
+            EndFeature();
         }
 
-        ConfigInputText("Accessory name##accessoryname", configuration.AccessoryName,
-            v => configuration.AccessoryName = v, width: 200);
+        if (BeginFeature("Fashion accessory##accessoryenabled", configuration.AccessoryEnabled,
+                v => configuration.AccessoryEnabled = v, "Puts on a fashion accessory of your choice when you log in."))
+        {
+            var accessoryEnabled = configuration.AccessoryEnabled;
 
-        ImGui.EndDisabled();
+            ImGui.BeginDisabled(!accessoryEnabled);
 
-        DrawRestrictionsSubsection(accessoryEnabled);
+            SectionRow();
+            using (ButtonStyle())
+            {
+                if (ImGui.Button("Test##accessory"))
+                {
+                    Async.CancelAndDispose(ref accessoryCts);
+                    accessoryCts = new CancellationTokenSource();
+                    var token = accessoryCts.Token;
+                    Task.Run(() => accessoryHandler.RunAsync(token));
+                }
+            }
+
+            ConfigInputText("Accessory name##accessoryname", configuration.AccessoryName,
+                v => configuration.AccessoryName = v, width: 200);
+
+            ImGui.EndDisabled();
+
+            DrawRestrictionsSubsection(accessoryEnabled);
+            EndFeature();
+        }
 
         EndSection(10);
     }

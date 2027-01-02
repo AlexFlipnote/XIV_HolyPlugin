@@ -41,8 +41,10 @@ public partial class ConfigWindow
         public static string DisplayName(ConfigSection section) => section switch
         {
             ConfigSection.Client     => "Client",
+            ConfigSection.Performance => "Performance",
+            ConfigSection.Combat     => "Combat",
             ConfigSection.Login      => "Login",
-            ConfigSection.Indicators => "Indicators",
+            ConfigSection.Indicators => "HUD",
             ConfigSection.Social     => "Social",
             ConfigSection.Housing    => "Housing",
             ConfigSection.Database   => "Database",
@@ -58,11 +60,15 @@ public partial class ConfigWindow
         static SearchIndex()
         {
             Seed(ConfigSection.Client, "Settings that change client/application behaviour.",
-                "window title taskbar flash physics fps limit cap frame rate unfocused background ping server bar anti-afk mouse media music spotify song aliases notes");
+                "window title taskbar flash anti-afk mouse media music spotify song aliases notes");
+            Seed(ConfigSection.Performance, "Frame rate, rendering and ping.",
+                "physics fps limit cap frame rate unfocused background ping server bar rendering gpu fade");
+            Seed(ConfigSection.Combat, "Party helpers, gear and food reminders, and hit feedback.",
+                "repair food check ready check raise cleanse combat hits pvp kill sound");
             Seed(ConfigSection.Login, "The title screen, the login queue, and what happens when you log in with a character.",
                 "welcome message fashion accessory glamour idle movie congestion queue no-kill lobby error");
-            Seed(ConfigSection.Indicators, "Settings for in-game indicators and HUD additions.",
-                "loot mp bar repair food check ready check combat hits");
+            Seed(ConfigSection.Indicators, "In-game indicators and changes to the game's own UI.",
+                "indicators loot mp bar cast bar hotbar location server bar");
             Seed(ConfigSection.Social, "Nearby players, targeting tracker, pats and hugs, commendation sounds, and nameplate tweaks.",
                 "minimap map dots friends nameplate commendation pat pet hug dote emote combo counter targeting server bar");
             Seed(ConfigSection.Housing, "Saved addresses, ward info, lottery bids, the demolition reminder and the house doorbell.",

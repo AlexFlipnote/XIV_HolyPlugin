@@ -11,14 +11,14 @@ public partial class ConfigWindow
     {
         BeginSection("About", "A custom plugin made mostly for our FC, but shared to others too.");
         SectionRow();
-        Ui.DimmedTextWrapped(
+        DimWrapped(
             "The plugin is named after our Free Company, when no existing plugin did exactly what we needed, " +
             "building our own felt like the natural next step, so we named it after home. " +
             "The gold-and-dark palette is pulled straight from our FC colours, because the plugin is part of the " +
             "experience and should look the part. As for why it exists: we have too many alts and other plugins " +
             "couldn't keep up with how we play, so we took matters into our own hands.");
         SectionRow();
-        Ui.DimmedTextWrapped(
+        DimWrapped(
             "A lot of what's bundled here resembles other standalone plugins you may already know. Rather than " +
             "installing a dozen small plugins that each do one simple job, we folded them into one, cutting down " +
             "on boilerplate, reducing RAM and CPU usage, and keeping the overall code quality higher for better " +
@@ -29,7 +29,7 @@ public partial class ConfigWindow
         SectionRow();
         Ui.ColoredText(lifestreamOn ? Theme.ColGreen : Theme.ColRed, "Lifestream");
         ImGui.SameLine();
-        Ui.DimmedTextWrapped(lifestreamOn ? "Enables switching to characters and travelling to housing plots directly from this plugin." : "Install Lifestream to enable character switching and housing plot travel.");
+        DimWrapped(lifestreamOn ? "Enables switching to characters and travelling to housing plots directly from this plugin." : "Install Lifestream to enable character switching and housing plot travel.");
 
         SubsectionLabel("Developer");
         SectionRow();
@@ -69,7 +69,7 @@ public partial class ConfigWindow
         if (entries.Count == 0)
         {
             SectionRow();
-            Ui.DimmedTextWrapped("The changelog is bundled into release builds. Run 'make changelog' before building to include it in a local build.");
+            DimWrapped("The changelog is bundled into release builds. Run 'make changelog' before building to include it in a local build.");
             return;
         }
 
@@ -134,11 +134,11 @@ public partial class ConfigWindow
                     SectionRow();
                     ImGui.Bullet();
                     ImGui.SameLine();
-                    Ui.DimmedTextWrapped(text);
+                    DimWrapped(text);
                     break;
                 default:
                     SectionRow();
-                    Ui.DimmedTextWrapped(text);
+                    DimWrapped(text);
                     break;
             }
         }

@@ -167,7 +167,7 @@ public partial class ConfigWindow
             }
 
             ImGui.SetCursorScreenPos(new Vector2(textX, boxMin.Y + 10f));
-            Ui.DimmedTextWrapped(desc);
+            DimWrapped(desc);
         }
 
         ImGui.EndGroup();

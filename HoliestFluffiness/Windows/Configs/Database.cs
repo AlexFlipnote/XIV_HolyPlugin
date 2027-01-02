@@ -43,14 +43,10 @@ public partial class ConfigWindow
             Ui.DimmedText(csvExportMessage);
         }
 
-        ConfigCheckbox(
-            "Enable character database##dbenabled",
-            configuration.CharactersDbEnabled,
-            v => configuration.CharactersDbEnabled = v,
-            "This also enables the /hw command");
-
-        if (configuration.CharactersDbEnabled)
+        if (BeginFeature("Character database##dbenabled", configuration.CharactersDbEnabled, v => configuration.CharactersDbEnabled = v,
+                "Keeps gil, houses, items and more for each of your characters. This also enables the /hw command"))
         {
+            ImGui.BeginDisabled(!configuration.CharactersDbEnabled);
             ConfigCheckbox(
                 "Shorten numbers##dbshortennumbers",
                 configuration.CharactersDbShortenNumbers,
@@ -65,9 +61,13 @@ public partial class ConfigWindow
                 "the plugin briefly opens it once per login (if you're in an FC) and closes it again to " +
                 "grab the value.");
 
-            ConfigCheckbox(
-                "Allow copy character folder to other characters##chrfoldercopy",
-                configuration.CharacterFolderCopyEnabled,
+            ImGui.EndDisabled();
+            EndFeature();
+        }
+
+        if (configuration.CharactersDbEnabled)
+        {
+            Feature("Copy character folder##chrfoldercopy", configuration.CharacterFolderCopyEnabled,
                 v => configuration.CharacterFolderCopyEnabled = v,
                 "Adds an Import section to /hchr that copies keybinds, HUD layout, hotbars and other settings " +
                 "from the character you are on into another one. Their old files are backed up first.");
@@ -243,7 +243,7 @@ public partial class ConfigWindow
         SectionRow();
         Ui.GoldText("Updater");
         SectionRow();
-        Ui.DimmedTextWrapped("Logs into your characters one by one to refresh their info. " +
+        DimWrapped("Logs into your characters one by one to refresh their info. " +
             "Stale only picks characters not seen within the set amount of days, plus any that were " +
             "only spotted on the character select screen and never logged into.");
         ImGui.Dummy(new Vector2(0, 2));

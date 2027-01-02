@@ -48,6 +48,14 @@ internal static class Theme
     internal static Vector4 ColGreyHov => UseCustom ? new( 80/255f,  80/255f,  80/255f, 1f) : Style(ImGuiCol.ButtonHovered); // #505050
     internal static Vector4 ColGreyAct => UseCustom ? new(100/255f, 100/255f, 100/255f, 1f) : Style(ImGuiCol.ButtonActive);  // #646464
 
+    // Feature rows in the settings: the row itself, and the sunken part with its options
+    internal static Vector4 ColCard    => UseCustom ? new(56/255f, 56/255f, 56/255f, 1f) : Style(ImGuiCol.FrameBg);        // #383838
+    internal static Vector4 ColCardHov => UseCustom ? new(64/255f, 64/255f, 64/255f, 1f) : Style(ImGuiCol.FrameBgHovered); // #404040
+    internal static Vector4 ColWell    => UseCustom ? new(43/255f, 43/255f, 43/255f, 1f) : Style(ImGuiCol.FrameBg) with { W = Style(ImGuiCol.FrameBg).W * 0.4f }; // #2B2B2B
+
+    internal static Vector4 ColSwitchOn  => UseCustom ? ColGold : Style(ImGuiCol.CheckMark);
+    internal static Vector4 ColSwitchOff => UseCustom ? new(90/255f, 90/255f, 90/255f, 1f) : Style(ImGuiCol.Button); // #5A5A5A
+
     // Line charts
     internal static Vector4 ColPlot => UseCustom ? ColGold : Style(ImGuiCol.PlotLines);
 

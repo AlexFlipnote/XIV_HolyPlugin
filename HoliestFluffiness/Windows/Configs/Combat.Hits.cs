@@ -7,15 +7,19 @@ using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
-// Indicators page: combat hit feedback and the PvP kill announcer
+// Combat page: combat hit feedback and the PvP kill announcer
 public partial class ConfigWindow
 {
     private void DrawCombatHitSettings()
     {
-        // ── Combat hits ───────────────────────────────────────────────────────
-        SubsectionLabel("Combat Hits",
-            "Adds audio and visual feedback to combat events like critical hits and direct hits, built to be expanded over time. " +
-            "The default sounds are heavily inspired by TF2, a game near and dear to my heart.");
+        if (!BeginFeatureGroup("Combat hits",
+                "Adds audio and visual feedback to combat events like critical hits and direct hits, built to be expanded over time. " +
+                "The default sounds are heavily inspired by TF2, a game near and dear to my heart.",
+                configuration.CombatDcEnabled || configuration.CombatDcShowText,
+                configuration.CombatCEnabled || configuration.CombatCShowText,
+                configuration.CombatDEnabled || configuration.CombatDShowText,
+                configuration.CombatChoEnabled || configuration.CombatChoShowText,
+                configuration.CombatChtEnabled || configuration.CombatChtShowText)) return;
 
         DrawCombatBlock(
             "dc", "Direct Critical Hit", FlyTextKind.DamageCritDh, SoundEngine.Bundled(SoundPaths.CombatDirectCritical),
@@ -57,21 +61,16 @@ public partial class ConfigWindow
             configuration.CombatChtText,      v => configuration.CombatChtText      = v,
             configuration.CombatChtSound,     v => { configuration.CombatChtSound    = v; configuration.Save(); },
             configuration.CombatChtVol,       v => configuration.CombatChtVol       = v);
+        EndFeature();
     }
 
     private void DrawPvpKillSettings()
     {
-        // ── PvP multikill ─────────────────────────────────────────────────────
-        SubsectionLabel("PvP Kill Announcer",
-            "League-style callouts for your kills in PvP, with a sound and big text. Only killing blows count, and streaks reset when you die.");
-
-        ImGui.BeginDisabled(!pvpKillHandler.IsAvailable);
-        ConfigCheckbox(
-            "Enable kill announcer##pvpkill",
-            configuration.PvpKillEnabled,
-            v => configuration.PvpKillEnabled = v,
-            pvpKillHandler.IsAvailable ? "Only active inside PvP duties." : "Unavailable: the game function could not be hooked.");
-        ImGui.EndDisabled();
+        if (!BeginFeature("PvP kill announcer##pvpkill", configuration.PvpKillEnabled, v => configuration.PvpKillEnabled = v,
+                pvpKillHandler.IsAvailable
+                    ? "League-style callouts for your kills in PvP, with a sound and big text. Only killing blows count, and streaks reset when you die."
+                    : "Unavailable: the game function could not be hooked.",
+                pvpKillHandler.IsAvailable)) return;
 
         ImGui.BeginDisabled(!configuration.PvpKillEnabled);
         ConfigSliderInt("Streak window (s)##pvpkillwindow", configuration.PvpKillWindowSeconds, 3, 60,
@@ -116,6 +115,7 @@ public partial class ConfigWindow
         DrawPvpKillCallouts("Killing sprees", PvpKillHandler.Sprees);
         DrawPvpKillCallouts("Other", PvpKillHandler.Others);
         ImGui.EndDisabled();
+        EndFeature();
     }
 
     // One group of callouts: a header, then each callout as a toggle with its trigger underneath,
@@ -162,7 +162,7 @@ public partial class ConfigWindow
         if (firstSet) SectionRow();
         else RowGap(6);
 
-        Ui.DimmedTextWrapped(label);
+        DimWrapped(label);
 
         ImGui.SameLine();
         using (ButtonStyle())
