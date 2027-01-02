@@ -222,7 +222,7 @@ public sealed partial class Plugin : IDalamudPlugin
             mediaDtrHandler.SetClickAction(() => CommandManager.ProcessCommand(MediaCommand));
 
             // Tools
-            fateListWindow       = new FateListWindow(FateTable, TextureProvider);
+            fateListWindow       = new FateListWindow(configuration, FateTable, TextureProvider);
             aliasHandler         = Own(new AliasHandler(configuration, CommandManager, DataManager, Framework, ClientState, Condition, ChatGui));
             wotsitHandler        = Own(new WotsitHandler(configuration, PluginInterface, Framework, Log));
             var aliasEditWindow  = new AliasEditWindow(configuration, aliasHandler);

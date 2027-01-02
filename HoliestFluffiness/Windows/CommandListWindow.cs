@@ -11,6 +11,7 @@ namespace HoliestFluffiness.Windows;
 public sealed class CommandListWindow : HfThemedWindow
 {
     private readonly Func<IReadOnlyList<(string Name, CommandInfo Info)>> getCommands;
+    private readonly SearchBox search = new("commandsearch");
 
     public CommandListWindow(Func<IReadOnlyList<(string Name, CommandInfo Info)>> getCommands)
         : base("Commands##HFCommands")
@@ -23,6 +24,8 @@ public sealed class CommandListWindow : HfThemedWindow
 
     public override void Draw()
     {
+        search.Draw("Search commands...");
+
         using var padding = ImRaii.PushStyle(ImGuiStyleVar.CellPadding, UiConst.CellPadding);
         using var table   = ImRaii.Table("##commands", 2, ImGuiTableFlags.ScrollY | ConfigTable.Lines | ImGuiTableFlags.PadOuterX);
         if (!table) return;
@@ -35,6 +38,7 @@ public sealed class CommandListWindow : HfThemedWindow
         foreach (var (name, info) in getCommands())
         {
             if (!info.ShowInHelp) continue; // aliases, named in the main command's text
+            if (!search.Matches(name) && !search.Matches(info.HelpMessage)) continue;
 
             ImGui.TableNextRow();
             ImGui.TableSetColumnIndex(0);

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text.RegularExpressions;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Component.GUI;
@@ -140,16 +141,13 @@ public sealed class WardInfoWindow : HfWindow
         // Drawn outside the disabled block below; Cancel must stay clickable while busy.
         if (docked)
         {
-            ImGui.BeginDisabled(busy);
             DrawHeader(handler.LastLandIdent);
-            ImGui.EndDisabled();
-            ImGui.SameLine();
-            DrawDockedButtonsRightAligned();
+            DrawDockedButtons();
         }
         else
         {
             var autoSweepLabel = AutoSweepButtonLabel();
-            var autoSweepWidth = ImGui.CalcTextSize(autoSweepLabel.Split('#')[0]).X + ImGui.GetStyle().FramePadding.X * 2;
+            var autoSweepWidth = Widgets.ButtonWidth(autoSweepLabel);
 
             ImGui.BeginDisabled(busy);
             DrawDistrictDropdown(autoSweepWidth + ImGui.GetStyle().ItemSpacing.X);
@@ -244,12 +242,16 @@ public sealed class WardInfoWindow : HfWindow
         return handler.LastLandIdent;
     }
 
-    // No captured count; it shares its row with the Sweep button.
     private void DrawHeader(LandIdent? current)
     {
-        ImGui.AlignTextToFramePadding();
-        if (current == null) Ui.DimmedText("Not browsing a residential ward yet.");
-        else Ui.GoldText(DistrictLabel(current.WorldId, current.TerritoryTypeId));
+        if (current == null)
+        {
+            Ui.DimmedText("Not browsing a residential ward yet.");
+            return;
+        }
+        Ui.Title(DistrictName(current.TerritoryTypeId));
+        Ui.SameLineRight(WorldName(current.WorldId));
+        Ui.DimmedText(WorldName(current.WorldId));
     }
 
     // Standalone ward picker. `reserveWidth` leaves room for the Sweep-all button, which the caller draws
@@ -365,123 +367,53 @@ public sealed class WardInfoWindow : HfWindow
 
     private void DrawToolbar()
     {
-        DrawHideOwnedButton();
-        ImGui.SameLine();
-        DrawTenantFilterDropdown();
-        ImGui.SameLine();
-        DrawPlotSubsetDropdown();
-        ImGui.SameLine();
-        DrawSizeFilterDropdown();
-    }
-
-    private void DrawHideOwnedButton()
-    {
-        // Gold while it's hiding something
         using (hideOwned ? Styles.GoldButton() : Styles.GreyButton())
         {
-            if (ImGui.Button("Hide owned##wardinfohideowned"))
+            if (Widgets.Button(hideOwned ? FontAwesomeIcon.EyeSlash : FontAwesomeIcon.Eye, "Hide owned##wardinfohideowned"))
                 hideOwned = !hideOwned;
         }
+
+        Chip("S##wardinfosizesmall",  ref showSmall,  "Small plots", 10f);
+        Chip("M##wardinfosizemedium", ref showMedium, "Medium plots");
+        Chip("L##wardinfosizelarge",  ref showLarge,  "Large plots");
+
+        // Plots 1-30 are the main area, 31-60 the subdivision
+        Chip("Main##wardinfoplotmain",       ref showMainPlots,        "Plots 1 to 30", 10f);
+        Chip("Sub##wardinfoplotsubdivision", ref showSubdivisionPlots, "Plots 31 to 60, the subdivision");
+
+        // Set per ward, so these really filter wards
+        Chip("FC##wardinfotenantfc",            ref showFcOnly,       "Wards only Free Companies can buy in", 10f);
+        Chip("Private##wardinfotenantprivate",  ref showPrivateOnly,  "Wards only private buyers can buy in");
+        Chip("Any##wardinfotenantunrestricted", ref showUnrestricted, "Wards anyone can buy in");
     }
 
-    // Tenant is per-ward, so this effectively filters wards. Multi-select: each checkbox is independent.
-    private void DrawTenantFilterDropdown()
+    private static void Chip(string label, ref bool on, string tooltip, float gap = 3f)
     {
-        var preview = (showUnrestricted, showFcOnly, showPrivateOnly) switch
-        {
-            (true,  true,  true)  => "Any tenant",
-            (false, false, false) => "No tenants",
-            _ => string.Join("+", new[] { (showUnrestricted, "Any"), (showFcOnly, "FC"), (showPrivateOnly, "Private") }
-                .Where(t => t.Item1).Select(t => t.Item2)),
-        };
-
-        ImGui.SetNextItemWidth(100);
-        using var style = Styles.GoldCombo();
-        if (ImGui.BeginCombo("##wardinfotenantfilter", preview))
-        {
-            using var boxes = Styles.GoldCheckbox();
-            ImGui.Checkbox("Unrestricted##wardinfotenantunrestricted", ref showUnrestricted);
-            ImGui.Checkbox("FC##wardinfotenantfc",                     ref showFcOnly);
-            ImGui.Checkbox("Private##wardinfotenantprivate",           ref showPrivateOnly);
-            ImGui.EndCombo();
-        }
+        Widgets.FlowLine(ImGui.CalcTextSize(label[..label.IndexOf('#')]).X + 16f, gap);
+        Widgets.Chip(label, ref on, tooltip);
     }
 
-    // Plots 1-30 are the main area, 31-60 the subdivision. Every plot is one or the other, so no fail-open case.
-    private void DrawPlotSubsetDropdown()
+    // Two halves under the district name
+    private void DrawDockedButtons()
     {
-        var preview = (showMainPlots, showSubdivisionPlots) switch
-        {
-            (true,  true)  => "All plots",
-            (false, false) => "No plots",
-            (true,  false) => "Main",
-            (false, true)  => "Subdivision",
-        };
-
-        ImGui.SetNextItemWidth(100);
-        using var style = Styles.GoldCombo();
-        if (ImGui.BeginCombo("##wardinfoplotsubset", preview))
-        {
-            using var boxes = Styles.GoldCheckbox();
-            ImGui.Checkbox("Main##wardinfoplotmain",               ref showMainPlots);
-            ImGui.Checkbox("Subdivision##wardinfoplotsubdivision", ref showSubdivisionPlots);
-            ImGui.EndCombo();
-        }
-    }
-
-    // Checkboxes keep the popup open across clicks, unlike Selectable.
-    private void DrawSizeFilterDropdown()
-    {
-        var preview = (showSmall, showMedium, showLarge) switch
-        {
-            (true,  true,  true)  => "All sizes",
-            (false, false, false) => "No sizes",
-            _ => string.Join("+", new[] { (showSmall, "S"), (showMedium, "M"), (showLarge, "L") }
-                .Where(t => t.Item1).Select(t => t.Item2)),
-        };
-
-        ImGui.SetNextItemWidth(90);
-        using var style = Styles.GoldCombo();
-        if (ImGui.BeginCombo("##wardinfosizefilter", preview))
-        {
-            using var boxes = Styles.GoldCheckbox();
-            ImGui.Checkbox("Small##wardinfosizesmall",   ref showSmall);
-            ImGui.Checkbox("Medium##wardinfosizemedium", ref showMedium);
-            ImGui.Checkbox("Large##wardinfosizelarge",   ref showLarge);
-            ImGui.EndCombo();
-        }
-    }
-
-    // "Find apartment" and Sweep share the right edge of the docked header as one group.
-    private void DrawDockedButtonsRightAligned()
-    {
-        const string apartmentLabel = "Find apartment##wardinfoapartment";
-        var sweepLabel = handler.IsSweeping
-            ? $"Cancel ({handler.SweptCount}/{handler.SweepTotal})##wardinfosweep"
-            : "Sweep this ward list##wardinfosweep";
-
-        var style = ImGui.GetStyle();
-        var width = ButtonWidth(apartmentLabel) + style.ItemSpacing.X + ButtonWidth(sweepLabel);
-        var avail = ImGui.GetContentRegionAvail().X;
-        if (avail > width)
-            ImGui.SetCursorPosX(ImGui.GetCursorPosX() + avail - width);
-
-        DrawFindApartmentButton(apartmentLabel);
+        var width = (ImGui.GetContentRegionAvail().X - ImGui.GetStyle().ItemSpacing.X) / 2f;
+        using (ImRaii.Disabled(IsBusy))
+            DrawFindApartmentButton("Find apartment##wardinfoapartment", width);
         ImGui.SameLine();
-        DrawSweepButton(sweepLabel);
+        using (ImRaii.Disabled(IsBusy))
+            DrawSweepButton(handler.IsSweeping
+                ? $"Cancel ({handler.SweptCount}/{handler.SweepTotal})##wardinfosweep"
+                : "Sweep##wardinfosweep", width);
     }
-
-    private static float ButtonWidth(string label) =>
-        ImGui.CalcTextSize(label.Split('#')[0]).X + ImGui.GetStyle().FramePadding.X * 2;
 
     // Docked only, so it always targets the district the native menu shows. Progress shows in ApartmentSweepWindow.
-    private void DrawFindApartmentButton(string label)
+    private void DrawFindApartmentButton(string label, float width)
     {
         var current = handler.LastLandIdent;
         var lifestream = apartmentSweep.IsLifestreamAvailable;
 
         ImGui.BeginDisabled(handler.IsSweeping || !apartmentSweep.CanStart(current));
-        if (ImGui.Button(label) && current != null)
+        if (Widgets.Button(FontAwesomeIcon.Building, label, width) && current != null)
             apartmentSweep.Start(current);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
@@ -490,18 +422,21 @@ public sealed class WardInfoWindow : HfWindow
                 : "Requires Lifestream to be installed and loaded.");
     }
 
-    private void DrawSweepButton(string label)
+    private void DrawSweepButton(string label, float width)
     {
         if (handler.IsSweeping)
         {
-            if (ImGui.Button(label))
+            if (Widgets.Button(FontAwesomeIcon.Times, label, width))
                 handler.CancelSweep();
             return;
         }
 
         ImGui.BeginDisabled(!handler.CanSweep || apartmentSweep.IsRunning);
-        if (ImGui.Button(label))
-            handler.StartSweep();
+        using (Styles.PrimaryButton())
+        {
+            if (Widgets.Button(FontAwesomeIcon.Broom, label, width))
+                handler.StartSweep();
+        }
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered())
             Ui.Tooltip("Clicks through the wards currently shown in the open menu to fill in the table faster.\nOnly runs while you keep the menu open.");
@@ -515,21 +450,24 @@ public sealed class WardInfoWindow : HfWindow
     // Label comes from Draw(), which also needs it to size the district dropdown.
     private void DrawAutoSweepAllButtonRightAligned(string label)
     {
-        var width = ImGui.CalcTextSize(label.Split('#')[0]).X + ImGui.GetStyle().FramePadding.X * 2;
+        var width = Widgets.ButtonWidth(label);
         var avail = ImGui.GetContentRegionAvail().X;
         if (avail > width)
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + avail - width);
 
         if (handler.IsAutoSweeping)
         {
-            if (ImGui.Button(label))
+            if (Widgets.Button(FontAwesomeIcon.Times, label))
                 handler.CancelAutoSweepAll();
             return;
         }
 
         ImGui.BeginDisabled(!handler.CanAutoSweepAll || apartmentSweep.IsRunning);
-        if (ImGui.Button(label))
-            handler.StartAutoSweepAll();
+        using (Styles.PrimaryButton())
+        {
+            if (Widgets.Button(FontAwesomeIcon.Broom, label))
+                handler.StartAutoSweepAll();
+        }
         ImGui.EndDisabled();
         if (!handler.HasAutoSweepDistricts)
         {
@@ -575,22 +513,18 @@ public sealed class WardInfoWindow : HfWindow
     // Mirrors the native Owner/Price column: green if visitors allowed, red if not. Unowned plots tag the allowed tenant type.
     private static void DrawOwner(PlotRow r)
     {
-        string label;
-        Vector4 color;
+        // Gold so the ones you can actually buy stand out
         if (!r.Entry.IsOwned)
         {
-            label = $"{FormatPrice(r.Entry.HousePrice)} ({TenantTag(r.Tenant)})";
-            color = Theme.ColWhite;
-        }
-        else
-        {
-            var isFc = (r.Entry.InfoFlags & HousingFlags.OwnedByFC) != 0;
-            label = isFc ? $"«{r.Entry.EstateOwnerName}»" : r.Entry.EstateOwnerName;
-            var open = (r.Entry.InfoFlags & HousingFlags.VisitorsAllowed) != 0;
-            color = open ? Theme.ColGreen : Theme.ColRed;
+            Ui.GoldText(FormatPrice(r.Entry.HousePrice));
+            ImGui.SameLine();
+            Ui.DimmedText(TenantTag(r.Tenant));
+            return;
         }
 
-        Ui.ColoredText(color, label);
+        var isFc = (r.Entry.InfoFlags & HousingFlags.OwnedByFC) != 0;
+        var open = (r.Entry.InfoFlags & HousingFlags.VisitorsAllowed) != 0;
+        Ui.ColoredText(open ? Theme.ColGreen : Theme.ColRed, isFc ? $"«{r.Entry.EstateOwnerName}»" : r.Entry.EstateOwnerName);
     }
 
     private static string TenantTag(TenantType tenant) => tenant switch

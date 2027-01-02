@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 
 namespace HoliestFluffiness.Windows;
 
@@ -63,27 +64,31 @@ public class LoginInfoWindow : HfPopupWindow
         var tableFlags = ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.SizingFixedFit;
         if (ImGui.BeginTable("##charinfo", 2, tableFlags))
         {
-            ImGui.TableSetupColumn("##label", ImGuiTableColumnFlags.WidthFixed, 100f);
+            ImGui.TableSetupColumn("##label", ImGuiTableColumnFlags.WidthFixed, 124f);
             ImGui.TableSetupColumn("##value", ImGuiTableColumnFlags.WidthStretch);
 
             foreach (var slot in order)
             {
                 string? label = null;
                 string? value = null;
+                var icon = FontAwesomeIcon.User;
 
                 switch (slot)
                 {
-                    case 0 when characterDisplay    != null: label = "Character";     value = characterDisplay;    break;
-                    case 1 when plateDisplay        != null: label = "Search info";   value = plateDisplay;        break;
-                    case 2 when privateHouseDisplay != null: label = "Private House"; value = privateHouseDisplay; break;
-                    case 3 when fcDisplay           != null: label = "Free Company";  value = fcDisplay;           break;
-                    case 4 when fcHouseDisplay      != null: label = "FC House";      value = fcHouseDisplay;      break;
+                    case 0 when characterDisplay    != null: label = "Character"; icon = FontAwesomeIcon.User; value = characterDisplay;    break;
+                    case 1 when plateDisplay        != null: label = "Search info"; icon = FontAwesomeIcon.Comment; value = plateDisplay;        break;
+                    case 2 when privateHouseDisplay != null: label = "Private House"; icon = FontAwesomeIcon.Home; value = privateHouseDisplay; break;
+                    case 3 when fcDisplay           != null: label = "Free Company"; icon = FontAwesomeIcon.Users; value = fcDisplay;           break;
+                    case 4 when fcHouseDisplay      != null: label = "FC House"; icon = FontAwesomeIcon.Building; value = fcHouseDisplay;      break;
                 }
 
                 if (label == null) continue;
 
                 ImGui.TableNextRow();
                 ImGui.TableSetColumnIndex(0);
+                var pos = ImGui.GetCursorScreenPos();
+                Widgets.Icon(ImGui.GetWindowDrawList(), icon, pos + new Vector2(8f, ImGui.GetTextLineHeight() / 2f), Theme.ColGold, 0.8f);
+                ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 24f);
                 Ui.DimmedText(label);
                 ImGui.TableSetColumnIndex(1);
                 if (slot == 0) Ui.GoldText(value!);
