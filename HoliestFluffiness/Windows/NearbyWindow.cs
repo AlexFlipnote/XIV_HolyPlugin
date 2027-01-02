@@ -114,7 +114,7 @@ public sealed class NearbyWindow : HfThemedWindow
                          ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Hideable |
                          ImGuiTableFlags.Reorderable;
 
-        using var padding = ImRaii.PushStyle(ImGuiStyleVar.CellPadding, UiConst.CellPadding);
+        using var padding = ImRaii.PushStyle(ImGuiStyleVar.CellPadding, UiConst.CompactCellPadding);
         if (!ImGui.BeginTable("##nearby", 5, tableFlags, new Vector2(0, tableH)))
             return;
 
@@ -182,7 +182,7 @@ public sealed class NearbyWindow : HfThemedWindow
             // Selectable (not a hover-rect) spans every column, so it also blocks window-drag on the row
             bool clicked;
             using (ImRaii.PushColor(ImGuiCol.Header,        isPinned ? Theme.ColGoldMid : isCrossHovered ? Theme.ColGoldSub : Vector4.Zero).Push(ImGuiCol.HeaderHovered, isPinned ? Theme.ColGoldMid : Theme.ColGoldSub).Push(ImGuiCol.HeaderActive,  Theme.ColGoldMid).Push(ImGuiCol.Text,          col))
-            using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(8f, UiConst.CellPadding.Y * 2f))) // or the highlight is thinner than the row
+            using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(8f, UiConst.CompactCellPadding.Y * 2f))) // or the highlight is thinner than the row
             {
                 clicked = ImGui.Selectable(
                     $"{(isTargeter ? $"+ {p.Name}" : p.Name)}##row{p.GameObjectId}",
