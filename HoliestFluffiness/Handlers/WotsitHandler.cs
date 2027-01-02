@@ -13,6 +13,8 @@ public sealed record WotsitEntry(string Title, Action Run);
 // Puts our commands and settings in the Wotsit plugin's search, each behind its own toggle
 public sealed class WotsitHandler : IDisposable
 {
+    public const string PluginName = "Dalamud.FindAnything"; // what Wotsit is called internally
+
     private const uint IconId      = 90460; // closest thing to our logo, Wotsit only takes game icons
     private const int  SyncDelayMs = 1000;
 

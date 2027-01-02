@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
 
@@ -25,11 +26,12 @@ public partial class ConfigWindow
             "performance across the board.");
 
         SubsectionLabel("Optional 3rd party plugins");
-        bool lifestreamOn = LifestreamIpc.IsLoaded();
-        SectionRow();
-        Ui.ColoredText(lifestreamOn ? Theme.ColGreen : Theme.ColRed, "Lifestream");
-        ImGui.SameLine();
-        DimWrapped(lifestreamOn ? "Enables switching to characters and travelling to housing plots directly from this plugin." : "Install Lifestream to enable character switching and housing plot travel.");
+        DrawOptionalPlugin("Lifestream", LifestreamIpc.IsLoaded(),
+            "Enables switching to characters and travelling to housing plots directly from this plugin.",
+            "Install Lifestream to enable character switching and housing plot travel.");
+        DrawOptionalPlugin("Wotsit", InstalledPlugins.IsLoaded(pluginInterface, WotsitHandler.PluginName),
+            "Finds our commands and settings in its search, once you turn that on in Client.",
+            "Install Wotsit to find our commands and settings from its search.");
 
         SubsectionLabel("Developer");
         SectionRow();
@@ -59,6 +61,14 @@ public partial class ConfigWindow
             desc: "Fades the window backgrounds so you can see through them. Text and highlights stay solid.");
 
         EndSection(10);
+    }
+
+    private static void DrawOptionalPlugin(string name, bool loaded, string does, string missing)
+    {
+        SectionRow();
+        Ui.ColoredText(loaded ? Theme.ColGreen : Theme.ColRed, name);
+        ImGui.SameLine();
+        DimWrapped(loaded ? does : missing);
     }
 
     // Newest release starts open, the rest collapsed. The installed version is gold, so it is obvious
