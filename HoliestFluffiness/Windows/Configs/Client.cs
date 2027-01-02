@@ -131,7 +131,7 @@ public partial class ConfigWindow
             EndFeature();
         }
 
-        if (BeginFeatureGroup("Media controls", "Control what is playing on your PC, like Spotify or a browser.",
+        if (BeginFeatureGroup("Media controls", "Control what is playing on your PC, like Spotify, general music or a browser.",
                 configuration.MediaEnabled, configuration.MediaExpBarEnabled, configuration.MediaDtrEnabled))
         {
             ConfigCheckbox(
