@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Plugin.Services;
 
 namespace HoliestFluffiness.Windows;
@@ -46,7 +47,7 @@ public sealed class EstateQuickAddWindow : HfWindow
     private bool Enabled =>
         config.AddressesEnabled && config.AddressQuickAddEnabled;
 
-    private protected override UiScope PushFrameStyle() => Styles.WindowTheme().PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding);
+    private protected override UiScope PushFrameStyle() => Styles.WindowTheme();
 
     protected override unsafe void BeforeBegin()
     {
@@ -95,7 +96,7 @@ public sealed class EstateQuickAddWindow : HfWindow
             ImGui.SameLine();
             using (Styles.GoldButton())
             {
-                if (ImGui.Button("Edit##hfestatequickedit"))
+                if (Widgets.Button(FontAwesomeIcon.Pen, "Edit##hfestatequickedit"))
                     onEdit(saved.Id);
             }
             return;
@@ -103,7 +104,7 @@ public sealed class EstateQuickAddWindow : HfWindow
 
         using (Styles.PrimaryButton())
         {
-            if (ImGui.Button("Add to addresses##hfestatequickadd"))
+            if (Widgets.Button(FontAwesomeIcon.Plus, "Add to addresses##hfestatequickadd"))
                 onAdd(plot.District, plot.Ward, plot.Plot);
         }
     }

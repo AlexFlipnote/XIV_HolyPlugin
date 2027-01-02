@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 
 namespace HoliestFluffiness.Windows;
@@ -37,7 +38,7 @@ public partial class ConfigWindow
         ImGui.SameLine();
         using (ButtonStyle())
         {
-            if (ImGui.Button("GitHub##about"))
+            if (Widgets.Button(FontAwesomeIcon.ExternalLinkAlt, "GitHub##about"))
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/AlexFlipnote/XIV_HolyPlugin") { UseShellExecute = true });
         }
 

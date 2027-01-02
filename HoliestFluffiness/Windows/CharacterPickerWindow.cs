@@ -86,7 +86,6 @@ public class CharacterPickerWindow : HfPopupWindow
     }
 
     private protected override UiScope PushFrameStyle() => Styles.WindowTheme()
-        .PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding)
         .PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero)
         .PushStyle(ImGuiStyleVar.CellPadding,   UiConst.CellPadding);
 

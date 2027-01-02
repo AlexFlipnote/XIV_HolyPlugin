@@ -251,7 +251,7 @@ public sealed partial class NotesWindow : HfThemedWindow
         ImGui.SetCursorPosX(margin);
         using (Styles.PrimaryButton())
         {
-            if (ImGui.Button(newNoteLabel))
+            if (Widgets.Button(FontAwesomeIcon.Plus, newNoteLabel))
                 CreateNote();
         }
 

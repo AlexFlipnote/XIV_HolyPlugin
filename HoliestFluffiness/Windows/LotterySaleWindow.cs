@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Text;
 using System.Text.RegularExpressions;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Component.GUI;
@@ -68,7 +69,7 @@ public sealed class LotterySaleWindow : HfWindow
     // Parsing is expensive. A new placard parses at once; an open one rechecks 4x a second since price and size arrive late.
     private readonly AddonPoller poller = new(250);
 
-    private protected override UiScope PushFrameStyle() => Styles.WindowTheme().PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding);
+    private protected override UiScope PushFrameStyle() => Styles.WindowTheme();
 
     protected override unsafe void BeforeBegin()
     {
@@ -175,7 +176,7 @@ public sealed class LotterySaleWindow : HfWindow
 
         using (Styles.PrimaryButton())
         {
-            if (ImGui.Button("Copy sale##hflotterycopy", new Vector2(-1, 0)))
+            if (Widgets.Button(FontAwesomeIcon.Copy, "Copy sale##hflotterycopy", -1f))
             {
                 ImGui.SetClipboardText(CopyText(sale));
                 Toasts.Show("Lottery", "Sale copied to clipboard.");

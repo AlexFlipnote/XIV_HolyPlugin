@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 
 namespace HoliestFluffiness.Windows;
@@ -238,7 +239,7 @@ public partial class ConfigWindow
         {
             using (ButtonStyle())
             {
-                if (ImGui.Button(refreshId)) onRefresh();
+                if (Widgets.Button(FontAwesomeIcon.Sync, refreshId)) onRefresh();
             }
             if (trailing != null) { ImGui.SameLine(); trailing(); }
         });

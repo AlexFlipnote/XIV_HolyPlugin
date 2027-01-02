@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using HoliestFluffiness.Handlers;
 
@@ -102,7 +103,7 @@ public partial class ConfigWindow
         using (ButtonStyle())
         using (ImRaii.Disabled(bidCount == 0 || busy != null))
         {
-            if (ImGui.Button("Collect results##bidcollect")) lotteryRun.StartCollect();
+            if (Widgets.Button(FontAwesomeIcon.Gavel, "Collect results##bidcollect")) lotteryRun.StartCollect();
         }
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             Ui.Tooltip(busy ?? (bidCount == 0 ? "No bids to collect." : "Visit every bid's placard: take refunds, pause on a win."));
@@ -110,7 +111,7 @@ public partial class ConfigWindow
         ImGui.SameLine();
         using (ButtonStyle())
         {
-            if (ImGui.Button("Chain bids##bidchain"))
+            if (Widgets.Button(FontAwesomeIcon.Link, "Chain bids##bidchain"))
             {
                 chainEditing   = true;
                 chainParsedFor = null; // Text left from last time, bids may have changed since

@@ -48,8 +48,7 @@ public class LoginInfoWindow : HfPopupWindow
 
     private protected override UiScope PushFrameStyle() => Styles.WindowTheme()
         .PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(12, 10))
-        .PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding)
-        .PushStyle(ImGuiStyleVar.CellPadding,   UiConst.CellPadding);
+        .PushStyle(ImGuiStyleVar.CellPadding,   new Vector2(8, 4));
 
     public override void Draw()
     {

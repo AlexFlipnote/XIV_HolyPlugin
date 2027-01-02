@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Interface.Utility;
@@ -114,7 +115,7 @@ public sealed class NearbyWindow : HfThemedWindow
                          ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Hideable |
                          ImGuiTableFlags.Reorderable;
 
-        using var padding = ImRaii.PushStyle(ImGuiStyleVar.CellPadding, UiConst.CompactCellPadding);
+        using var padding = ImRaii.PushStyle(ImGuiStyleVar.CellPadding, UiConst.CellPadding);
         if (!ImGui.BeginTable("##nearby", 5, tableFlags, new Vector2(0, tableH)))
             return;
 
@@ -182,7 +183,7 @@ public sealed class NearbyWindow : HfThemedWindow
             // Selectable (not a hover-rect) spans every column, so it also blocks window-drag on the row
             bool clicked;
             using (ImRaii.PushColor(ImGuiCol.Header,        isPinned ? Theme.ColGoldMid : isCrossHovered ? Theme.ColGoldSub : Vector4.Zero).Push(ImGuiCol.HeaderHovered, isPinned ? Theme.ColGoldMid : Theme.ColGoldSub).Push(ImGuiCol.HeaderActive,  Theme.ColGoldMid).Push(ImGuiCol.Text,          col))
-            using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(8f, UiConst.CompactCellPadding.Y * 2f))) // or the highlight is thinner than the row
+            using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(8f, UiConst.CellPadding.Y * 2f))) // or the highlight is thinner than the row
             {
                 clicked = ImGui.Selectable(
                     $"{(isTargeter ? $"+ {p.Name}" : p.Name)}##row{p.GameObjectId}",
@@ -241,7 +242,7 @@ public sealed class NearbyWindow : HfThemedWindow
 
         if (!showHistory) historyOpen = false;
 
-        var historyBtnW = showHistory ? ImGui.CalcTextSize(historyLabel).X + ImGui.GetStyle().FramePadding.X * 2 : 0f;
+        var historyBtnW = showHistory ? Widgets.ButtonWidth(historyLabel) : 0f;
         var hasActive   = handler.CurrentTargeters.Count > 0;
 
         ImGui.SetCursorPosX(margin);
@@ -255,7 +256,7 @@ public sealed class NearbyWindow : HfThemedWindow
             using (historyOpen ? Styles.PrimaryButton() : hasActive ? Styles.GoldButton() : Styles.GreyButton())
             using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 4f))
             {
-                if (ImGui.Button(historyLabel))
+                if (Widgets.Button(FontAwesomeIcon.Crosshairs, historyLabel))
                     ToggleHistory();
             }
         }
@@ -305,11 +306,11 @@ public sealed class NearbyWindow : HfThemedWindow
 
         ImGui.EndChild();
 
-        var clearW = ImGui.CalcTextSize("Clear history").X + ImGui.GetStyle().FramePadding.X * 2 + 16;
+        var clearW = Widgets.ButtonWidth("Clear history");
         ImGui.SetCursorPosX((ImGui.GetContentRegionAvail().X - clearW) * 0.5f);
         using (Styles.GoldButton())
         {
-            if (ImGui.Button("Clear history##histclear", new Vector2(clearW, 0)))
+            if (Widgets.Button(FontAwesomeIcon.Trash, "Clear history##histclear"))
                 handler.ClearTargeterHistory();
         }
     }

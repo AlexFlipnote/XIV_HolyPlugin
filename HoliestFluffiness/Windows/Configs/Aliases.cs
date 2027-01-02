@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using HoliestFluffiness.Handlers;
 
@@ -54,8 +55,8 @@ public partial class ConfigWindow
             {
                 using (ButtonStyle())
                 {
-                    if (ImGui.SmallButton($"Edit##aliasedit{a.Name}")) aliasEditWindow.Show(a);
-                    ImGui.SameLine();
+                    if (Widgets.RowIcon($"aliasedit{a.Name}", FontAwesomeIcon.Pen, "Edit this alias")) aliasEditWindow.Show(a);
+                    ImGui.SameLine(0, 2);
                     if (Widgets.CtrlDeleteButton($"aliasdel{a.Name}", "this alias")) onDelete(a);
                 }
             }),
@@ -73,7 +74,7 @@ public partial class ConfigWindow
             using (Styles.GreenButton())
             using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 4f))
             {
-                if (ImGui.Button("Add alias##aliasadd")) aliasEditWindow.Show(null);
+                if (Widgets.Button(FontAwesomeIcon.Plus, "Add alias##aliasadd")) aliasEditWindow.Show(null);
             }
         });
 

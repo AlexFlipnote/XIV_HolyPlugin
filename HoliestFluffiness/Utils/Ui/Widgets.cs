@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -9,15 +10,143 @@ namespace HoliestFluffiness;
 // Small composite controls used by more than one window
 internal static class Widgets
 {
-    // A small "X" that only fires while Ctrl is held, so a stray click can't delete a row. Red while armed.
+    // A trash can that only fires while Ctrl is held, so a stray click can't delete a row. Red while armed.
     internal static bool CtrlDeleteButton(string id, string what)
     {
         var armed = ImGui.GetIO().KeyCtrl;
+        return RowIcon(id, FontAwesomeIcon.Trash, $"Hold Ctrl and click to delete {what}", armed ? Theme.ColRed : null) && armed;
+    }
+
+    // A bare icon no taller than a line of text, for the actions at the end of a row
+    internal static bool RowIcon(string id, FontAwesomeIcon icon, string tooltip, Vector4? colour = null)
+    {
         bool clicked;
-        using (ImRaii.PushColor(ImGuiCol.Text, armed ? Theme.ColRed : Theme.ColWhiteDim))
-            clicked = ImGui.SmallButton($"X##{id}");
-        Ui.TooltipOnHover($"Hold Ctrl and click to delete {what}");
-        return clicked && armed;
+        using (ImRaii.PushColor(ImGuiCol.Button, Vector4.Zero).Push(ImGuiCol.ButtonHovered, Theme.ColGreyHov).Push(ImGuiCol.ButtonActive, Theme.ColGreyAct))
+            clicked = ImGui.Button($"##{id}", new Vector2(24f, ImGui.GetTextLineHeight()));
+        var hovered = ImGui.IsItemHovered();
+        Icon(ImGui.GetWindowDrawList(), icon, (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2f,
+            colour ?? (hovered ? Theme.ColWhite : Theme.ColWhiteDim), 0.8f);
+        if (hovered) Ui.Tooltip(tooltip);
+        return clicked;
+    }
+
+    private const float ButtonIconWidth = 20f;
+
+    // An icon followed by the text, in whatever button style is pushed
+    internal static bool Button(FontAwesomeIcon icon, string label, float width = 0f)
+    {
+        var (text, id) = SplitLabel(label);
+        var clicked = ImGui.Button($"##{id}", new Vector2(width == 0f ? ButtonWidth(label) : width, 0));
+        var min     = ImGui.GetItemRectMin();
+        var max     = ImGui.GetItemRectMax();
+        var colour  = ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
+        var textW   = ImGui.CalcTextSize(text).X;
+        var x       = min.X + (max.X - min.X - textW - ButtonIconWidth) / 2f;
+        var dl      = ImGui.GetWindowDrawList();
+        Icon(dl, icon, new Vector2(x + 7f, (min.Y + max.Y) / 2f), colour, 0.8f);
+        dl.AddText(new Vector2(x + ButtonIconWidth, (min.Y + max.Y - ImGui.GetTextLineHeight()) / 2f), ImGui.GetColorU32(colour), text);
+        return clicked;
+    }
+
+    internal static float ButtonWidth(string label) =>
+        ImGui.CalcTextSize(SplitLabel(label).Text).X + ButtonIconWidth + ImGui.GetStyle().FramePadding.X * 2f;
+
+    private static (string Text, string Id) SplitLabel(string label)
+    {
+        var at = label.IndexOf("##", StringComparison.Ordinal);
+        return at < 0 ? (label, label) : (label[..at], label[(at + 2)..]);
+    }
+
+    // A small on/off button for filters: lit when it's letting things through, sunken when not
+    internal static void Chip(string label, ref bool on, string tooltip)
+    {
+        var (text, _) = SplitLabel(label);
+        using (ImRaii.PushColor(ImGuiCol.Button, on ? Theme.ColGreyHov : Theme.ColInput)
+                     .Push(ImGuiCol.ButtonHovered, Theme.ColGreyAct)
+                     .Push(ImGuiCol.Text, on ? Theme.ColWhite : Theme.ColWhiteDim))
+        {
+            if (ImGui.Button(label, new Vector2(ImGui.CalcTextSize(text).X + 16f, 0))) on = !on;
+        }
+        Ui.TooltipOnHover(tooltip);
+    }
+
+    // Stays on the line while the next item fits, or starts a new one
+    internal static void FlowLine(float nextWidth, float gap)
+    {
+        ImGui.SameLine(0, gap);
+        if (ImGui.GetContentRegionAvail().X < nextWidth) ImGui.NewLine();
+    }
+
+    private static readonly Dictionary<string, bool> foldouts = [];
+
+    // Remembers by itself whether it's open, until the plugin reloads
+    internal static bool Foldout(string id, string title, bool defaultOpen, string? note = null, Vector4? colour = null)
+    {
+        var open = foldouts.GetValueOrDefault(id, defaultOpen);
+        Foldout(id, title, ref open, note, colour);
+        foldouts[id] = open;
+        return open;
+    }
+
+    // Same look as a feature row in the settings. The click area is the last item, so a tooltip can follow.
+    internal static bool Foldout(string id, string title, ref bool open, string? note = null, Vector4? colour = null)
+    {
+        var height = ImGui.GetTextLineHeight() + 10f;
+        bool clicked;
+        using (ImRaii.PushColor(ImGuiCol.Button, Theme.Fade(Theme.ColCard)).Push(ImGuiCol.ButtonHovered, Theme.ColCardHov).Push(ImGuiCol.ButtonActive, Theme.ColCardHov))
+            clicked = ImGui.Button($"##{id}", new Vector2(MathF.Max(80f, ImGui.GetContentRegionAvail().X), height));
+        if (clicked) open = !open;
+
+        var min = ImGui.GetItemRectMin();
+        var dl  = ImGui.GetWindowDrawList();
+        Icon(dl, open ? FontAwesomeIcon.ChevronDown : FontAwesomeIcon.ChevronRight, min + new Vector2(14f, height / 2f), Theme.ColWhiteDim, 0.7f);
+        dl.AddText(min + new Vector2(28f, 5f), ImGui.GetColorU32(colour ?? Theme.ColWhite), title);
+        if (note != null)
+            dl.AddText(new Vector2(ImGui.GetItemRectMax().X - ImGui.CalcTextSize(note).X - 10f, min.Y + 5f), ImGui.GetColorU32(Theme.ColWhiteDim), note);
+        return open;
+    }
+
+    // Samples at or below zero leave a gap when gaps is on, markGaps paints them red
+    internal static void Graph(float[] data, float low, float high, Vector2 size, string unit, bool gaps = false, bool markGaps = false)
+    {
+        size = Vector2.Max(size, new Vector2(20f, 12f));
+        ImGui.Dummy(size);
+        var min     = ImGui.GetItemRectMin();
+        var max     = ImGui.GetItemRectMax();
+        var hovered = ImGui.IsItemHovered();
+        var dl      = ImGui.GetWindowDrawList();
+        dl.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Fade(Theme.ColInput)), UiConst.Rounding);
+        if (data.Length < 2 || high <= low) return;
+
+        var line  = ImGui.GetColorU32(Theme.ColPlot);
+        var fill  = ImGui.GetColorU32(Theme.ColPlot with { W = 0.15f });
+        var gap   = ImGui.GetColorU32(Theme.ColRed with { W = 0.6f });
+        var step  = (size.X - 8f) / (data.Length - 1);
+        var floor = max.Y - 3f;
+
+        Vector2 At(int i) => new(min.X + 4f + step * i, floor - Math.Clamp((data[i] - low) / (high - low), 0f, 1f) * (size.Y - 6f));
+        bool IsGap(int i) => gaps && data[i] <= 0f;
+
+        for (var i = 0; i < data.Length; i++)
+        {
+            var point = At(i);
+            if (IsGap(i))
+            {
+                if (markGaps) dl.AddLine(new Vector2(point.X, min.Y + 3f), new Vector2(point.X, floor), gap, 2f);
+                continue;
+            }
+            if (i == 0 || IsGap(i - 1)) continue;
+            var previous = At(i - 1);
+            dl.AddQuadFilled(previous, point, new Vector2(point.X, floor), new Vector2(previous.X, floor), fill);
+            dl.AddLine(previous, point, line, 1.5f);
+        }
+
+        if (!hovered) return;
+        var at   = Math.Clamp((int)MathF.Round((ImGui.GetMousePos().X - min.X - 4f) / step), 0, data.Length - 1);
+        var spot = At(at);
+        dl.AddLine(new Vector2(spot.X, min.Y + 3f), new Vector2(spot.X, floor), ImGui.GetColorU32(Theme.ColWhiteDim));
+        if (!IsGap(at)) dl.AddCircleFilled(spot, 3f, line);
+        Ui.Tooltip(!IsGap(at) ? $"{data[at]:0.#} {unit}".TrimEnd() : markGaps ? "Timed out" : "No data");
     }
 
     // A borderless panel glued to the right edge of the current window, same height, faded like the window
@@ -147,14 +276,14 @@ internal static class Widgets
 
     // The background of a list entry and its click area in one. What's drawn on it goes through the draw list,
     // so clicks always land on the card.
-    internal static bool Card(string id, float height, bool selected, out Vector2 min, out Vector2 max)
+    internal static bool Card(string id, float height, bool selected, out Vector2 min, out Vector2 max, float reserveRight = 0f)
     {
         bool clicked;
         using (ImRaii.PushColor(ImGuiCol.Button, Vector4.Zero).Push(ImGuiCol.ButtonHovered, Vector4.Zero).Push(ImGuiCol.ButtonActive, Vector4.Zero))
-            clicked = ImGui.Button(id, new Vector2(MathF.Max(80f, ImGui.GetContentRegionAvail().X - 8f), height));
+            clicked = ImGui.Button(id, new Vector2(MathF.Max(80f, ImGui.GetContentRegionAvail().X - 8f - reserveRight), height));
 
         min = ImGui.GetItemRectMin();
-        max = ImGui.GetItemRectMax();
+        max = ImGui.GetItemRectMax() + new Vector2(reserveRight, 0);
         var dl = ImGui.GetWindowDrawList();
         dl.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Fade(ImGui.IsItemHovered() ? Theme.ColCardHov : Theme.ColCard)), UiConst.Rounding);
         if (selected)

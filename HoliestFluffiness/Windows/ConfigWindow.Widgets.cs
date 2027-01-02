@@ -39,6 +39,7 @@ public partial class ConfigWindow
                 .Push(ImGuiCol.SliderGrab,        Theme.ColGoldSub,   custom)
                 .Push(ImGuiCol.SliderGrabActive,  Theme.ColGoldMid,   custom),
             ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding)
+                .Push(ImGuiStyleVar.FramePadding, new Vector2(8f, ImGui.GetStyle().FramePadding.Y))
                 .Push(ImGuiStyleVar.ItemSpacing, new Vector2(8, 6)));
     }
 

@@ -53,8 +53,7 @@ public sealed partial class ProcessMonitorWindow : HfWindow
         .Push(ImGuiCol.Tab,           Styles.Themed(Theme.ColPrimary, ImGuiCol.Tab))
         .Push(ImGuiCol.TabHovered,    Styles.Themed(Theme.ColGoldMid, ImGuiCol.TabHovered))
         .Push(ImGuiCol.TabActive,     Styles.Themed(Theme.ColGoldSub, ImGuiCol.TabActive))
-        .PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding)
-        .PushStyle(ImGuiStyleVar.CellPadding,   UiConst.CompactCellPadding);
+        .PushStyle(ImGuiStyleVar.CellPadding,   UiConst.CellPadding);
 
     public override void OnOpen()  => handler.Start();
     public override void OnClose()

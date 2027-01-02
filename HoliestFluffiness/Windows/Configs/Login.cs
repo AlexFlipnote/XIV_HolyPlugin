@@ -3,7 +3,7 @@ using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility.Raii;
+using Dalamud.Interface;
 
 namespace HoliestFluffiness.Windows;
 
@@ -275,14 +275,8 @@ public partial class ConfigWindow
         for (int i = 0; i < configuration.AccessoryWhitelist.Count; i++)
         {
             SectionRow();
-            using (ButtonStyle())
-            {
-                using (ImRaii.PushColor(ImGuiCol.Text, Theme.ColRed))
-                {
-                    if (ImGui.Button($"X##{i}", new Vector2(22, 0)))
-                        removeIdx = i;
-                }
-            }
+            if (Widgets.RowIcon($"accessoryremove{i}", FontAwesomeIcon.Times, "Remove from the list", Theme.ColRed))
+                removeIdx = i;
             ImGui.SameLine(0, 6);
             ImGui.TextUnformatted(configuration.AccessoryWhitelist[i]);
         }
@@ -297,7 +291,7 @@ public partial class ConfigWindow
         ImGui.BeginDisabled(player == null);
         using (ButtonStyle())
         {
-            if (ImGui.Button("+ Add current character"))
+            if (Widgets.Button(FontAwesomeIcon.UserPlus, "Add current character"))
             {
                 var key = Player.CharacterKey(player!);
                 if (!configuration.AccessoryWhitelist.Contains(key))

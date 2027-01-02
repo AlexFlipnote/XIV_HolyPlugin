@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
@@ -13,7 +14,7 @@ public sealed class CharacterFolderWindow : HfPopupWindow
 {
     private const float ContentWidth = 460f;
     private const float LabelWidth   = 80f;
-    private const float ButtonWidth  = 110f;
+    private const float ButtonWidth  = 126f;
     private const int   ListRows     = 6;
 
     private readonly Configuration configuration;
@@ -85,7 +86,7 @@ public sealed class CharacterFolderWindow : HfPopupWindow
 
         using (Styles.GoldButton())
         {
-            if (ImGui.Button("Open folder", new Vector2(ButtonWidth, 0)))
+            if (Widgets.Button(FontAwesomeIcon.FolderOpen, "Open folder", ButtonWidth))
                 handler.OpenInExplorer(c.Path);
         }
 
@@ -100,26 +101,20 @@ public sealed class CharacterFolderWindow : HfPopupWindow
     {
         ImGui.TableNextRow();
         ImGui.TableSetColumnIndex(0);
-        ImGui.AlignTextToFramePadding();
         Ui.DimmedText(label);
 
         ImGui.TableSetColumnIndex(1);
-        ImGui.AlignTextToFramePadding();
         var clipped = ImGui.CalcTextSize(value).X > ImGui.GetContentRegionAvail().X;
         ImGui.TextUnformatted(value);
         if (clipped && ImGui.IsItemHovered()) Ui.Tooltip(value);
 
         ImGui.TableSetColumnIndex(2);
         ImGui.PushID(label);
-        using (Styles.GreyButton())
+        if (Widgets.RowIcon("copy", FontAwesomeIcon.Copy, tooltip))
         {
-            if (ImGui.Button("Copy"))
-            {
-                ImGui.SetClipboardText(value);
-                Toasts.Show("Copied", value, Toasts.ShortSec);
-            }
+            ImGui.SetClipboardText(value);
+            Toasts.Show("Copied", value, Toasts.ShortSec);
         }
-        Ui.TooltipOnHover(tooltip);
         ImGui.PopID();
     }
 
@@ -147,7 +142,7 @@ public sealed class CharacterFolderWindow : HfPopupWindow
         ImGui.SameLine();
         using (Styles.GreyButton())
         {
-            if (ImGui.Button("Open backups", new Vector2(ButtonWidth, 0)))
+            if (Widgets.Button(FontAwesomeIcon.History, "Open backups", ButtonWidth))
             {
                 System.IO.Directory.CreateDirectory(handler.BackupRoot);
                 handler.OpenInExplorer(handler.BackupRoot);

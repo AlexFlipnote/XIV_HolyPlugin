@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using HoliestFluffiness.Handlers;
 
@@ -181,7 +182,7 @@ public partial class ConfigWindow
 
     private void DrawExportButton()
     {
-        if (ImGui.Button("Export CSV##dbexport"))
+        if (Widgets.Button(FontAwesomeIcon.FileExport, "Export CSV##dbexport"))
         {
             var tracked = LoginInfoHandler.TrackedItems.ToList();
             var sb = new StringBuilder();

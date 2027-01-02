@@ -92,7 +92,7 @@ public sealed class WardInfoWindow : HfWindow
         if (config.WardInfoWindowEnabled) standaloneOpen = true;
     }
 
-    private protected override UiScope PushFrameStyle() => Styles.WindowTheme().PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding);
+    private protected override UiScope PushFrameStyle() => Styles.WindowTheme();
 
     protected override unsafe void BeforeBegin()
     {

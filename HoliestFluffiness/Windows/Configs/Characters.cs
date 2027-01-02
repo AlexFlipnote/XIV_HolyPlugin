@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using HoliestFluffiness.Handlers;
 
@@ -135,13 +136,10 @@ public partial class ConfigWindow
             null,
             r =>
             {
-                using (ButtonStyle())
-                {
-                    if (ImGui.SmallButton($"~##{r.Rec.Key}")) onReset(r.Rec.Key);
-                    Ui.TooltipOnHover("Clear cached data for this character, it refills on next login");
-                    ImGui.SameLine(0, 2);
-                    if (Widgets.CtrlDeleteButton(r.Rec.Key, "this character from the database")) onDelete(r.Rec.Key);
-                }
+                if (Widgets.RowIcon($"reset{r.Rec.Key}", FontAwesomeIcon.Eraser, "Clear cached data for this character, it refills on next login"))
+                    onReset(r.Rec.Key);
+                ImGui.SameLine(0, 2);
+                if (Widgets.CtrlDeleteButton(r.Rec.Key, "this character from the database")) onDelete(r.Rec.Key);
             }));
 
         return columns;
