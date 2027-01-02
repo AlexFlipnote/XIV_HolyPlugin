@@ -152,7 +152,7 @@ public partial class ConfigWindow
         return clicked;
     }
 
-    // One thing that can happen in game: its name and a Test button, then a line for the text and one for the sound
+    // One thing that can happen in game: its name with a Test button right after it, then a line for the text and one for the sound
     private void DrawEventBlock(
         string id, string label, string searchTitle, string searchDesc, Action onTest,
         string textLabel, string textTooltip, int textLength, string? defaultText,
@@ -181,12 +181,9 @@ public partial class ConfigWindow
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(label);
         ImGui.SameLine();
-        var testLabel = $"Test##{id}test";
-        var spare     = featureRight - ImGui.GetCursorScreenPos().X - Widgets.ButtonWidth(testLabel);
-        if (spare > 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + spare);
         using (ButtonStyle())
         {
-            if (Widgets.Button(FontAwesomeIcon.Play, testLabel)) onTest();
+            if (Widgets.Button(FontAwesomeIcon.Play, $"Test##{id}test")) onTest();
         }
 
         EventToggle($"{textLabel}##{id}st", showText, setShowText);
