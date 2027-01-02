@@ -1,9 +1,11 @@
 using System;
+using System.Linq;
 using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
 
 namespace HoliestFluffiness.Windows;
 
@@ -63,7 +65,8 @@ public partial class ConfigWindow
             ImGui.BeginDisabled(!anyEnabled);
 
             SectionRow();
-            Ui.DimmedText("Show as:");
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted("Show as");
             ImGui.SameLine();
             var loginDisplayModes = new[] { "Echo text", "Popup", "Toast" };
             ConfigCombo("##logininfodisplay", (int)configuration.LoginInfoDisplay, loginDisplayModes,
@@ -72,6 +75,7 @@ public partial class ConfigWindow
 
             SectionRow();
             using (ButtonStyle())
+            using (ImRaii.Disabled(configuration.LoginInfoOrder.SequenceEqual([0, 1, 2, 3, 4])))
             {
                 if (Widgets.Button(FontAwesomeIcon.Undo, "Reset order##loginorder"))
                 {
@@ -145,51 +149,45 @@ public partial class ConfigWindow
 
     private bool loginOrderDirty;
 
-    // A framed list: grip and name on the left drag the row to a new position, checkbox on the right
+    // One strip per item: checkbox and name, drag it anywhere past the checkbox to move it
     private void DrawInfoOrderList()
     {
         var order = configuration.LoginInfoOrder;
-        const float boxW = 260f;
-        const float pad  = 6f;
+        const float pad = 6f;
+        const float gap = 2f;
         var frameH = ImGui.GetFrameHeight();
-        var rowH   = frameH + 4f;
-        var boxH   = order.Count * rowH + pad * 2;
+        var rowH   = frameH + 6f;
+        var step   = rowH + gap;
 
         SectionRow();
         var origin = ImGui.GetCursorScreenPos();
+        var width  = MathF.Min(360f, featureRight - origin.X);
         var dl     = ImGui.GetWindowDrawList();
-        // Faded like the window's own backgrounds so the theme opacity setting applies here too
-        var boxBg     = ImGui.GetColorU32(Theme.Fade(Theme.UseCustom ? Theme.ColHighlight : ImGui.GetStyle().Colors[(int)ImGuiCol.FrameBg]));
-        var boxBorder = Theme.UseCustom ? ImGui.GetColorU32(Theme.ColGold)      : ImGui.GetColorU32(ImGuiCol.Border);
-        dl.AddRectFilled(origin, origin + new Vector2(boxW, boxH), boxBg, 4f);
-        dl.AddRect(origin, origin + new Vector2(boxW, boxH), boxBorder, 4f);
 
         int moveFrom = -1, moveTo = -1;
 
         for (int i = 0; i < order.Count; i++)
         {
             int slot   = order[i];
-            var rowMin = origin + new Vector2(0, pad + i * rowH);
-            var checkX = origin.X + boxW - pad - frameH;
+            var rowMin = origin + new Vector2(0, i * step);
+            var rowMax = rowMin + new Vector2(width, rowH);
+            var textX  = rowMin.X + pad + frameH + 8f;
 
-            ImGui.SetCursorScreenPos(rowMin + new Vector2(pad, 0));
+            ImGui.SetCursorScreenPos(new Vector2(textX - 4f, rowMin.Y));
             ImGui.BeginGroup();
 
             // The id follows the slot, not the index, so the drag stays active as the row moves
-            ImGui.InvisibleButton($"##logininfodrag{slot}", new Vector2(checkX - rowMin.X - pad * 2, rowH));
+            ImGui.InvisibleButton($"##logininfodrag{slot}", new Vector2(rowMax.X - textX + 4f, rowH));
             var hovered = ImGui.IsItemHovered();
             var active  = ImGui.IsItemActive();
 
-            if (hovered || active)
-            {
-                ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeNs);
-                dl.AddRectFilled(rowMin + new Vector2(2, 0), rowMin + new Vector2(boxW - 2, rowH),
-                    ImGui.GetColorU32(active ? Theme.ColGoldSub : Theme.ColGrey with { W = 0.5f }), 3f);
-            }
+            if (hovered || active) ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeNs);
+            dl.AddRectFilled(rowMin, rowMax, ImGui.GetColorU32(Theme.Fade(hovered || active ? Theme.ColCardHov : Theme.ColCard)), UiConst.Rounding);
+            if (active) dl.AddRectFilled(rowMin, rowMax, ImGui.GetColorU32(Theme.ColGoldSub), UiConst.Rounding);
 
             if (active)
             {
-                var target = (int)MathF.Floor((ImGui.GetIO().MousePos.Y - origin.Y - pad) / rowH);
+                var target = (int)MathF.Floor((ImGui.GetIO().MousePos.Y - origin.Y) / step);
                 target = Math.Clamp(target, 0, order.Count - 1);
                 if (target != i) { moveFrom = i; moveTo = target; }
             }
@@ -199,12 +197,9 @@ public partial class ConfigWindow
                 configuration.Save();
             }
 
-            // Grip: two columns of three dots
-            var gripColor = ImGui.GetColorU32(hovered || active ? Theme.ColWhite : Theme.ColWhiteDim);
-            var midY      = rowMin.Y + rowH / 2;
-            for (int gx = 0; gx < 2; gx++)
-                for (int gy = -1; gy <= 1; gy++)
-                    dl.AddCircleFilled(new Vector2(rowMin.X + pad + 4 + gx * 5, midY + gy * 5), 1.6f, gripColor);
+            var midY = rowMin.Y + rowH / 2f;
+            Widgets.Icon(dl, FontAwesomeIcon.GripVertical, new Vector2(rowMax.X - 14f, midY),
+                hovered || active ? Theme.ColWhite : Theme.ColWhiteDim, 0.75f);
 
             bool enabled = slot switch
             {
@@ -216,10 +211,10 @@ public partial class ConfigWindow
                 _ => false,
             };
             var label = InfoItemLabels[slot];
-            dl.AddText(new Vector2(rowMin.X + pad + 18, midY - ImGui.GetTextLineHeight() / 2),
+            dl.AddText(new Vector2(textX, midY - ImGui.GetTextLineHeight() / 2f),
                 ImGui.GetColorU32(enabled ? Theme.ColWhite : Theme.ColWhiteDim), label);
 
-            ImGui.SetCursorScreenPos(new Vector2(checkX, rowMin.Y + (rowH - frameH) / 2));
+            ImGui.SetCursorScreenPos(new Vector2(rowMin.X + pad, rowMin.Y + (rowH - frameH) / 2f));
             using (CheckboxStyle())
             {
                 bool newEnabled = enabled;
@@ -250,9 +245,9 @@ public partial class ConfigWindow
             loginOrderDirty = true;
         }
 
-        // Claim the box's full area in the layout
+        // Claim the list's full area in the layout
         ImGui.SetCursorScreenPos(origin);
-        ImGui.Dummy(new Vector2(boxW, boxH));
+        ImGui.Dummy(new Vector2(width, order.Count * step - gap));
         ImGui.Dummy(new Vector2(0, 4));
     }
 
