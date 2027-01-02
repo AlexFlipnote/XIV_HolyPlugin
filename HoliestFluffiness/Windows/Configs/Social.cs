@@ -162,7 +162,8 @@ public partial class ConfigWindow
         ImGui.Unindent(NestedIndent);
 
         // ── Targeting you ─────────────────────────────────────────────────────
-        SubsectionLabel("Targeting you");
+        NestedLabel("Targeting you");
+        ImGui.Indent(NestedIndent);
         ConfigCheckbox(
             "Track who's targeting you##nearbytargeters",
             configuration.NearbyShowTargeters,
@@ -208,6 +209,8 @@ public partial class ConfigWindow
             v => configuration.NearbyTargeterSoundVolume = v);
         ImGui.EndDisabled();
         ImGui.EndDisabled();
+        ImGui.Unindent(NestedIndent);
+
         // ── House doorbell ────────────────────────────────────────────────────
 
         SubsectionLabel("House doorbell",

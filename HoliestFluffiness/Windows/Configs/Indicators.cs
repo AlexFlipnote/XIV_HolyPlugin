@@ -361,15 +361,29 @@ public partial class ConfigWindow
             "Hides each highlight unless your current job can raise or cleanse.");
         ImGui.EndDisabled();
 
-        RowGap(2);
-        Ui.DimmedTextWrapped("Colours");
+        ImGui.Dummy(new Vector2(0, 4));
+        ConfigCheckbox(
+            "Enable debug##raisecleansedebug",
+            raiseCleanseOverlay.DebugEnabled,
+            v => raiseCleanseOverlay.DebugEnabled = v);
+        ImGui.SameLine(0, 12);
+        ImGui.BeginDisabled(!raiseCleanseOverlay.DebugEnabled);
+        ConfigCombo("##raisecleansedebugstate", (int)raiseCleanseOverlay.DebugState, RaiseCleanseOverlay.StateNames,
+            v => raiseCleanseOverlay.DebugState = (RaiseCleanseState)v, width: 140, padding: false,
+            title: "Raise and cleanse: debug preview");
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        Ui.DimmedText("Previews on the top party list row, not saved");
+
+        NestedLabel("Colours");
+        ImGui.Indent(NestedIndent);
         SectionRow();
         ConfigColorEdit4("Already raised##raisecolraised", configuration.RaiseColRaised, v => configuration.RaiseColRaised = v);
-        ImGui.SameLine(0, 20);
+        SectionRow();
         ConfigColorEdit4("Being raised##raisecolraising", configuration.RaiseColRaising, v => configuration.RaiseColRaising = v);
-        ImGui.SameLine(0, 20);
+        SectionRow();
         ConfigColorEdit4("Redundant cast##raisecolredundant", configuration.RaiseColRedundant, v => configuration.RaiseColRedundant = v);
-        ImGui.SameLine(0, 20);
+        SectionRow();
         ConfigColorEdit4("Needs cleanse##raisecolcleanse", configuration.RaiseColCleanse, v => configuration.RaiseColCleanse = v);
 
         RowGap();
@@ -384,20 +398,7 @@ public partial class ConfigWindow
                 configuration.Save();
             }
         }
-
-        ImGui.Dummy(new Vector2(0, 4));
-        ConfigCheckbox(
-            "Enable debug##raisecleansedebug",
-            raiseCleanseOverlay.DebugEnabled,
-            v => raiseCleanseOverlay.DebugEnabled = v);
-        ImGui.SameLine(0, 12);
-        ImGui.BeginDisabled(!raiseCleanseOverlay.DebugEnabled);
-        ConfigCombo("##raisecleansedebugstate", (int)raiseCleanseOverlay.DebugState, RaiseCleanseOverlay.StateNames,
-            v => raiseCleanseOverlay.DebugState = (RaiseCleanseState)v, width: 140, padding: false,
-            title: "Raise and cleanse: debug preview");
-        ImGui.EndDisabled();
-        ImGui.SameLine();
-        Ui.DimmedText("Previews on the top party list row, not saved");
+        ImGui.Unindent(NestedIndent);
 
         DrawCombatHitSettings();
         DrawPvpKillSettings();
