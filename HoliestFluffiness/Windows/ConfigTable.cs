@@ -22,8 +22,8 @@ public readonly record struct TableColumn<T>(
 // menu, persisted via its table-settings ini keyed on tableId.
 internal static class ConfigTable
 {
-    // Thin lines between rows, column dividers only in the header until one is grabbed
-    internal const ImGuiTableFlags Lines = ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.NoBordersInBody;
+    // The lines are window coloured, so they read as gaps between the rows. Right-click a header to hide or reset columns.
+    internal const ImGuiTableFlags Lines = ImGuiTableFlags.Hideable | ImGuiTableFlags.Reorderable | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.NoBordersInBody;
 
     internal const ImGuiTableFlags DefaultFlags = ImGuiTableFlags.Sortable
         | ImGuiTableFlags.Resizable
@@ -133,9 +133,11 @@ internal static class ConfigTable
         return leftmostIdx;
     }
 
-    // Lights up the row under the mouse. Right after TableNextRow is fine for one line rows, taller ones need it after the last cell.
-    internal static void HoverRow()
+    // Makes the row a strip of its own and lights it up under the mouse. Right after TableNextRow is fine for one
+    // line rows, taller ones need it after the last cell.
+    internal static void PaintRow()
     {
+        ImGui.TableSetBgColor(ImGuiTableBgTarget.RowBg0, ImGui.GetColorU32(Theme.Fade(Theme.ColCard)));
         if (!ImGui.IsWindowHovered()) return;
         var table  = ImGuiP.GetCurrentTable();
         var mouse  = ImGui.GetMousePos();
@@ -223,7 +225,7 @@ internal static class ConfigTable
                     ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
                 columns[i].DrawCell(row);
             }
-            HoverRow();
+            PaintRow();
         }
 
         ImGui.EndTable();

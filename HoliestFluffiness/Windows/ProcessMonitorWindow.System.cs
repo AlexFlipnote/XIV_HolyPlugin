@@ -36,7 +36,7 @@ public sealed partial class ProcessMonitorWindow
         foreach (var mod in mods.OrderBy(m => KindRank(m.Category)).ThenByDescending(m => m.CpuPct).ThenBy(m => m.Label))
         {
             ImGui.TableNextRow();
-            ConfigTable.HoverRow();
+            ConfigTable.PaintRow();
             ImGui.TableSetColumnIndex(0);
             if (KindRank(mod.Category) < 4) Ui.GoldText(mod.Label); else ImGui.TextUnformatted(mod.Label);
             if (ImGui.IsItemHovered())
@@ -127,7 +127,7 @@ public sealed partial class ProcessMonitorWindow
                                    .ThenByDescending(c => double.IsNaN(c.InPerSec) ? 0 : c.InPerSec))
         {
             ImGui.TableNextRow();
-            ConfigTable.HoverRow();
+            ConfigTable.PaintRow();
             ImGui.TableSetColumnIndex(0);
             ImGui.TextUnformatted(c.Remote);
             ImGui.TableSetColumnIndex(1);

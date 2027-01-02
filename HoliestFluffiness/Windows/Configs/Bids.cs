@@ -205,6 +205,7 @@ public partial class ConfigWindow
         foreach (var line in chainLines)
         {
             ImGui.TableNextRow();
+            ConfigTable.PaintRow();
             ImGui.TableNextColumn();
             Ui.DimmedText(line.Number.ToString());
 

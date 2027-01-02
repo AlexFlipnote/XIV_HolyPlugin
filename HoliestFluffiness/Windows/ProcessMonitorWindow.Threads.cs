@@ -65,7 +65,7 @@ public sealed partial class ProcessMonitorWindow
         foreach (var t in threadBuf)
         {
             ImGui.TableNextRow();
-            ConfigTable.HoverRow();
+            ConfigTable.PaintRow();
             ImGui.TableSetColumnIndex(TCTid);
             Ui.DimmedText(t.Tid.ToString());
 
@@ -157,7 +157,7 @@ public sealed partial class ProcessMonitorWindow
             {
                 var sp = spikes[i];
                 ImGui.TableNextRow();
-                ConfigTable.HoverRow();
+                ConfigTable.PaintRow();
                 ImGui.TableSetColumnIndex(0);
                 ImGui.Selectable($"{sp.Time:HH:mm:ss}##spike{i}", false, ImGuiSelectableFlags.SpanAllColumns);
                 var hovered = ImGui.IsItemHovered();

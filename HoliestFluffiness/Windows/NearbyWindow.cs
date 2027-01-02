@@ -112,8 +112,8 @@ public sealed class NearbyWindow : HfThemedWindow
         }
 
         var tableFlags = ImGuiTableFlags.ScrollY | ConfigTable.Lines |
-                         ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Hideable |
-                         ImGuiTableFlags.Reorderable;
+                         ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Sortable |
+                         ImGuiTableFlags.SortTristate; // third click goes back to the normal order
 
         using var padding = ImRaii.PushStyle(ImGuiStyleVar.CellPadding, UiConst.CellPadding);
         if (!ImGui.BeginTable("##nearby", 5, tableFlags, new Vector2(0, tableH)))
@@ -140,10 +140,12 @@ public sealed class NearbyWindow : HfThemedWindow
             }
         }
 
+        var specs = ImGui.TableGetSortSpecs();
+
         // The handler swaps these list references on update, so reference equality detects changes
         if (!ReferenceEquals(cachedNearbySource, handler.NearbyPlayers) ||
             !ReferenceEquals(cachedTargetersSource, handler.CurrentTargeters) ||
-            cachedSearchVersion != search.Version)
+            cachedSearchVersion != search.Version || specs.SpecsDirty)
         {
             cachedNearbySource    = handler.NearbyPlayers;
             cachedTargetersSource = handler.CurrentTargeters;
@@ -155,6 +157,20 @@ public sealed class NearbyWindow : HfThemedWindow
                 : handler.NearbyPlayers.Where(p =>
                     search.Matches(p.Name) || search.Matches(p.HomeWorld) ||
                     search.Matches(p.CompanyTag) || search.Matches(p.JobAbbr));
+
+            if (specs.SpecsCount > 0)
+            {
+                Func<NearbyPlayer, IComparable> key = specs.Specs.ColumnIndex switch
+                {
+                    1 => p => p.JobAbbr,
+                    2 => p => p.Level,
+                    3 => p => p.HomeWorld,
+                    4 => p => p.CompanyTag,
+                    _ => p => p.Name,
+                };
+                source = specs.Specs.SortDirection == ImGuiSortDirection.Descending ? source.OrderByDescending(key) : source.OrderBy(key);
+            }
+            specs.SpecsDirty = false;
 
             // Targeters float to top; stable, so sort order is preserved within each group
             cachedSorted = source.OrderByDescending(p => cachedTargeterIds.Contains(p.GameObjectId)).ToList();
@@ -227,6 +243,7 @@ public sealed class NearbyWindow : HfThemedWindow
             }
             else
                 Ui.DimmedText(p.CompanyTag);
+            ConfigTable.PaintRow();
         }
 
         ImGui.EndTable();

@@ -124,7 +124,7 @@ public sealed partial class ProcessMonitorWindow
         foreach (var p in pluginBuf)
         {
             ImGui.TableNextRow();
-            ConfigTable.HoverRow();
+            ConfigTable.PaintRow();
             var hovered = false;
 
             if (ImGui.TableSetColumnIndex(PCName))

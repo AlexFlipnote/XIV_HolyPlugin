@@ -12,6 +12,9 @@ namespace HoliestFluffiness.Windows;
 // /ht: saved housing plots to teleport to, with the add/edit form attached on the right
 public sealed class AddressWindow : HfThemedWindow
 {
+    private const ImGuiTableFlags TableFlags = ImGuiTableFlags.Sortable | ImGuiTableFlags.Hideable | ImGuiTableFlags.Reorderable |
+        ImGuiTableFlags.ScrollY | ConfigTable.Lines | ImGuiTableFlags.SizingStretchProp;
+
     private static readonly string[] Districts = [.. HousingDistricts.TerritoryIds.Keys];
 
     private readonly CharacterDb characterDb;
@@ -83,7 +86,7 @@ public sealed class AddressWindow : HfThemedWindow
         if (loadedVersion != characterDb.AddressesVersion)
         {
             loadedVersion = characterDb.AddressesVersion;
-            addresses     = [.. characterDb.GetAllAddresses().OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase)];
+            addresses     = characterDb.GetAllAddresses();
         }
 
         DrawList();
@@ -115,47 +118,40 @@ public sealed class AddressWindow : HfThemedWindow
         }
 
         int? pendingDelete = null;
-        var shown = 0;
-        ImGui.BeginChild("##addresslist", new Vector2(0, listH));
-        foreach (var a in addresses)
-        {
-            if (!search.Matches(a.Name) && !search.Matches(a.Label)) continue;
-            shown++;
-            DrawCard(a, lifestreamOn, ref pendingDelete);
-        }
-        if (shown == 0) Ui.EmptyState("##addressesnomatch", "Nothing matches your search.", ImGui.GetContentRegionAvail().Y);
-        ImGui.EndChild();
+        ConfigTable.DrawDataTable("##addresses", BuildColumns(lifestreamOn, id => pendingDelete = id), ref addresses, a => a.Id,
+            a => search.Matches(a.Name) || search.Matches(a.Label), TableFlags, listH);
 
         if (pendingDelete is not { } deleteId) return;
         if (editingId == deleteId) formOpen = false;
         characterDb.DeleteAddress(deleteId);
     }
 
-    private void DrawCard(AddressRecord a, bool lifestreamOn, ref int? pendingDelete)
-    {
-        const float actionsW = 64f;
-        var lineH = ImGui.GetTextLineHeight();
-
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-        var clicked = Widgets.Card($"##addrgo{a.Id}", lineH * 2f + 12f, formOpen && editingId == a.Id, out var min, out var max, actionsW);
-        if (lifestreamOn) Ui.TooltipOnHover($"Teleport to {a.Label}");
-        if (clicked && lifestreamOn) onTravel(a);
-        var next = ImGui.GetCursorScreenPos();
-
-        var dl   = ImGui.GetWindowDrawList();
-        var midY = (min.Y + max.Y) / 2f;
-        var room = max.X - actionsW - min.X - 40f;
-        Widgets.Icon(dl, FontAwesomeIcon.Home, new Vector2(min.X + 18f, midY), lifestreamOn ? Theme.ColGold : Theme.ColWhiteDim, 0.9f);
-        dl.AddText(new Vector2(min.X + 36f, min.Y + 5f), ImGui.GetColorU32(Theme.ColWhite), Widgets.Ellipsize(a.Name, room));
-        dl.AddText(new Vector2(min.X + 36f, min.Y + 6f + lineH), ImGui.GetColorU32(Theme.ColWhiteDim),
-            Widgets.Ellipsize($"{a.District}, ward {a.Ward}, plot {a.Plot}", room));
-
-        ImGui.SetCursorScreenPos(new Vector2(max.X - actionsW + 6f, midY - lineH / 2f));
-        if (Widgets.RowIcon($"addredit{a.Id}", FontAwesomeIcon.Pen, "Edit this address")) OpenForm(a);
-        ImGui.SameLine(0, 2);
-        if (Widgets.CtrlDeleteButton($"addrdel{a.Id}", "this address")) pendingDelete = a.Id;
-        ImGui.SetCursorScreenPos(next);
-    }
+    private List<TableColumn<AddressRecord>> BuildColumns(bool lifestreamOn, Action<int> onDelete) =>
+    [
+        new("Name", 0, ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.DefaultSort | ImGuiTableColumnFlags.PreferSortAscending | ImGuiTableColumnFlags.NoHide, 2.5f,
+            a => a.Name,
+            a =>
+            {
+                if (!lifestreamOn) { ImGui.TextUnformatted(a.Name); return; }
+                bool clicked;
+                using (ImRaii.PushColor(ImGuiCol.HeaderHovered, Theme.ColGoldSub).Push(ImGuiCol.HeaderActive, Theme.ColGoldMid).Push(ImGuiCol.Text, Theme.ColGold))
+                    clicked = ImGui.Selectable($"{a.Name}##addrgo{a.Id}");
+                Ui.TooltipOnHover($"Teleport to {a.Label}");
+                if (clicked) onTravel(a);
+            }),
+        new("District", 1, ImGuiTableColumnFlags.WidthStretch, 2f, a => a.District, a => Ui.DimmedText(a.District)),
+        new("Ward", 2, ImGuiTableColumnFlags.WidthStretch, 0.8f, a => a.Ward, a => Ui.DimmedText(a.Ward.ToString())),
+        new("Plot", 3, ImGuiTableColumnFlags.WidthStretch, 0.8f, a => a.Plot, a => Ui.DimmedText(a.Plot.ToString())),
+        new("Actions", 4,
+            ImGuiTableColumnFlags.NoSort | ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoHide | ImGuiTableColumnFlags.NoHeaderLabel, 0,
+            null,
+            a =>
+            {
+                if (Widgets.RowIcon($"addredit{a.Id}", FontAwesomeIcon.Pen, "Edit this address")) OpenForm(a);
+                ImGui.SameLine(0, 2);
+                if (Widgets.CtrlDeleteButton($"addrdel{a.Id}", "this address")) onDelete(a.Id);
+            }),
+    ];
 
     private void DrawFooter()
     {

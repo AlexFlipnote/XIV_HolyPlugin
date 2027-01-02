@@ -167,7 +167,7 @@ public sealed partial class ProcessMonitorWindow
         foreach (var s in shown)
         {
             ImGui.TableNextRow();
-            ConfigTable.HoverRow();
+            ConfigTable.PaintRow();
 
             ImGui.TableSetColumnIndex(SCName);
             var nameCol = !s.IsLoaded ? Theme.ColWhiteDim : s.IsSelf ? Theme.ColGold : Theme.ColWhite;
@@ -311,7 +311,7 @@ public sealed partial class ProcessMonitorWindow
         foreach (var r in shown)
         {
             ImGui.TableNextRow();
-            ConfigTable.HoverRow();
+            ConfigTable.PaintRow();
             ImGui.TableSetColumnIndex(0);
             if (r.InstalledAnywhere) ImGui.TextUnformatted(r.Name); else Ui.DimmedText(r.Name);
             if (ImGui.IsItemHovered() && r.Name != r.InternalName) Ui.Tooltip(r.InternalName);
@@ -368,7 +368,7 @@ public sealed partial class ProcessMonitorWindow
         foreach (var (url, enabled) in shown)
         {
             ImGui.TableNextRow();
-            ConfigTable.HoverRow();
+            ConfigTable.PaintRow();
             ImGui.TableSetColumnIndex(0);
             Ui.DimmedText(RepoLine(url));
             if (ImGui.IsItemHovered()) RepoTooltip(url);

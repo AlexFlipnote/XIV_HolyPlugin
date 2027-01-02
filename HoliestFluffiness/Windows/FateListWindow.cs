@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Game.ClientState.Fates;
 using Dalamud.Plugin.Services;
@@ -13,30 +12,31 @@ namespace HoliestFluffiness.Windows;
 // Inspired by VanillaPlus' Fate List Window (MidoriKami).
 public sealed class FateListWindow : HfThemedWindow
 {
-    private enum SortBy { Time, Progress, Level, Name }
-
-    private static readonly string[] SortNames = Enum.GetNames<SortBy>();
-
-    private readonly Configuration    config;
-    private readonly IFateTable       fateTable;
-    private readonly ITextureProvider textureProvider;
+    private readonly IFateTable            fateTable;
+    private readonly ITextureProvider      textureProvider;
+    private readonly TableColumn<IFate>[]  columns;
 
     // Remaining-time colour thresholds (seconds): yellow at 05:00, red at 02:30.
     private const long  YellowSeconds = 300;
     private const long  RedSeconds    = 150;
     private const float IconSize      = 20f;
 
-    // FATE handles wrap native pointers, so they are re-fetched each frame rather than cached
-    private readonly List<IFate> fatesBuf = [];
-    private readonly Comparison<IFate> fateComparer;
-
-    public FateListWindow(Configuration config, IFateTable fateTable, ITextureProvider textureProvider)
+    public FateListWindow(IFateTable fateTable, ITextureProvider textureProvider)
         : base("Active FATEs##HFFates")
     {
-        this.config          = config;
         this.fateTable       = fateTable;
         this.textureProvider = textureProvider;
-        fateComparer         = CompareFates;
+
+        columns =
+        [
+            new("Name", 0, ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.NoHide, 3f, f => f.Name.TextValue, WithProgress(DrawName)),
+            new("Level", 1, ImGuiTableColumnFlags.WidthStretch, 0.7f, f => f.Level, WithProgress(f => Ui.DimmedText(LevelLabel(f)))),
+            new("Progress", 2, ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.PreferSortDescending, 0.9f, f => f.Progress,
+                WithProgress(f => Ui.DimmedText($"{f.Progress}%"))),
+            // Pending ones have no time yet, so they go last
+            new("Time", 3, ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.DefaultSort, 0.8f,
+                f => IsPending(f) ? long.MaxValue : f.TimeRemaining, WithProgress(DrawTime)),
+        ];
 
         Size          = new Vector2(440, 380);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -44,85 +44,58 @@ public sealed class FateListWindow : HfThemedWindow
 
     public override void Draw()
     {
-        fatesBuf.Clear();
+        // FATE handles wrap native pointers, so they are re-fetched each frame rather than cached
+        List<IFate> fates = [];
         foreach (var f in fateTable)
             if (f is { State: FateState.Running or FateState.Preparing })
-                fatesBuf.Add(f);
+                fates.Add(f);
 
-        if (fatesBuf.Count == 0)
+        if (fates.Count == 0)
         {
             Ui.EmptyState("##fatesempty", "No active FATEs in this area.", ImGui.GetContentRegionAvail().Y);
             return;
         }
 
-        DrawSort();
-
-        ImGui.BeginChild("##fatelist", Vector2.Zero);
-        fatesBuf.Sort(fateComparer);
-        using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(8f, 2f)))
-        {
-            foreach (var fate in fatesBuf)
-                DrawRow(fate);
-        }
-        ImGui.EndChild();
+        ConfigTable.DrawDataTable("##fatelist", columns, ref fates, f => f.FateId);
     }
 
-    private void DrawSort()
+    // Progress along the bottom of the row, red when it's nearly over. Every cell draws the whole line and its own
+    // clipping cuts it to size, so it survives hidden and reordered columns.
+    private static Action<IFate> WithProgress(Action<IFate> drawCell) => fate =>
     {
-        ImGui.Dummy(new Vector2(0, 2));
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-        var sort = Widgets.Segmented("fatesort", SortNames, config.FateListSort);
-        if (sort != config.FateListSort)
+        if (fate.Progress > 0)
         {
-            config.FateListSort        = sort;
-            config.FateListSortFlipped = false;
-            config.Save();
+            var row    = ImGuiP.GetCurrentTable().InnerClipRect;
+            var bottom = ImGui.GetCursorScreenPos().Y + ImGui.GetTextLineHeight() + UiConst.CellPadding.Y;
+            var right  = row.Min.X + (row.Max.X - row.Min.X) * Math.Min(1f, fate.Progress / 100f);
+            ImGui.GetWindowDrawList().AddRectFilled(new Vector2(row.Min.X, bottom - 2f), new Vector2(right, bottom),
+                ImGui.GetColorU32(fate.Progress >= 90 ? Theme.ColRed : Theme.ColGold));
         }
+        drawCell(fate);
+    };
 
-        ImGui.SameLine();
-        if (Widgets.IconButton("##fatesortflip", config.FateListSortFlipped ? FontAwesomeIcon.SortAmountUp : FontAwesomeIcon.SortAmountDown,
-                new Vector2(30f, 0)))
-        {
-            config.FateListSortFlipped = !config.FateListSortFlipped;
-            config.Save();
-        }
-        Ui.TooltipOnHover("Flip the order");
-    }
-
-    // One thin line each, with everything at a fixed spot so they line up like columns
-    private void DrawRow(IFate fate)
+    private void DrawName(IFate fate)
     {
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-        if (Widgets.Card($"##fate{fate.FateId}", ImGui.GetTextLineHeight() + 10f, false, out var min, out var max))
-            GameActions.FlagOnMap(fate.Position);
-        if (ImGui.IsItemHovered())
-            Ui.Tooltip(fate.HasBonus ? "Bonus EXP. Click to flag on the map." : "Click to flag on the map.");
+        var pos = ImGui.GetCursorScreenPos();
+        using (ImRaii.PushColor(ImGuiCol.HeaderHovered, Theme.ColGoldSub).Push(ImGuiCol.HeaderActive, Theme.ColGoldMid))
+        {
+            if (ImGui.Selectable($"##fate{fate.FateId}", false, ImGuiSelectableFlags.SpanAllColumns))
+                GameActions.FlagOnMap(fate.Position);
+        }
+        Ui.TooltipOnHover(fate.HasBonus ? "Bonus EXP. Click to flag on the map." : "Click to flag on the map.");
 
-        var dl      = ImGui.GetWindowDrawList();
-        var textY   = min.Y + 4f;
-        var iconPos = new Vector2(min.X + 6f, (min.Y + max.Y - IconSize) / 2f - 1f);
-        dl.AddImage(textureProvider.GetFromGameIcon(fate.MapIconId).GetWrapOrEmpty().Handle, iconPos, iconPos + new Vector2(IconSize, IconSize));
-
-        var (time, timeColour) = TimeLeft(fate);
-        var percent  = $"{fate.Progress}%";
-        var dim      = ImGui.GetColorU32(Theme.ColWhiteDim);
-        var levelX   = iconPos.X + IconSize + 8f;
-        var nameX    = levelX + ImGui.CalcTextSize("100-100").X + 8f;
-        var right    = max.X - 10f;
-        var percentR = right - ImGui.CalcTextSize("Pending").X - 14f;
-        var nameEnd  = percentR - ImGui.CalcTextSize("100%").X - 10f;
+        var iconPos = new Vector2(pos.X, pos.Y + (ImGui.GetTextLineHeight() - IconSize) / 2f - 1f);
+        ImGui.GetWindowDrawList().AddImage(textureProvider.GetFromGameIcon(fate.MapIconId).GetWrapOrEmpty().Handle, iconPos, iconPos + new Vector2(IconSize, IconSize));
 
         // Gold name = bonus EXP
-        dl.AddText(new Vector2(levelX, textY), dim, LevelLabel(fate));
-        dl.AddText(new Vector2(nameX, textY), ImGui.GetColorU32(fate.HasBonus ? Theme.ColGold : Theme.ColWhite),
-            Widgets.Ellipsize(fate.Name.TextValue, nameEnd - nameX));
-        dl.AddText(new Vector2(percentR - ImGui.CalcTextSize(percent).X, textY), dim, percent);
-        dl.AddText(new Vector2(right - ImGui.CalcTextSize(time).X, textY), ImGui.GetColorU32(timeColour), time);
+        ImGui.SetCursorScreenPos(new Vector2(pos.X + IconSize + 6f, pos.Y));
+        Ui.ColoredText(fate.HasBonus ? Theme.ColGold : Theme.ColWhite, fate.Name.TextValue);
+    }
 
-        // Progress along the bottom edge, red when it's nearly over
-        if (fate.Progress == 0) return;
-        var end = new Vector2(min.X + (max.X - min.X) * Math.Min(1f, fate.Progress / 100f), max.Y);
-        dl.AddRectFilled(new Vector2(min.X, max.Y - 2f), end, ImGui.GetColorU32(fate.Progress >= 90 ? Theme.ColRed : Theme.ColGold), 1f);
+    private static void DrawTime(IFate fate)
+    {
+        var (text, colour) = TimeLeft(fate);
+        Ui.ColoredText(colour, text);
     }
 
     private static bool IsPending(IFate fate) => fate.State == FateState.Preparing || fate.TimeRemaining <= 0;
@@ -135,20 +108,6 @@ public sealed class FateListWindow : HfThemedWindow
                    : fate.TimeRemaining <= YellowSeconds ? Theme.ColWarning
                    : Theme.ColWhite;
         return (TimeSpan.FromSeconds(fate.TimeRemaining).ToString(@"mm\:ss"), colour);
-    }
-
-    // Each one starts the way you'd want it: ending soonest, furthest along, lowest level, A to Z
-    private int CompareFates(IFate a, IFate b)
-    {
-        var cmp = (SortBy)config.FateListSort switch
-        {
-            SortBy.Progress => b.Progress.CompareTo(a.Progress),
-            SortBy.Level    => a.Level.CompareTo(b.Level),
-            SortBy.Name     => string.Compare(a.Name.TextValue, b.Name.TextValue, StringComparison.OrdinalIgnoreCase),
-            _               => (IsPending(a), a.TimeRemaining).CompareTo((IsPending(b), b.TimeRemaining)),
-        };
-        if (config.FateListSortFlipped) cmp = -cmp;
-        return cmp != 0 ? cmp : a.FateId.CompareTo(b.FateId); // or equal ones swap places every frame
     }
 
     private static string LevelLabel(IFate fate)

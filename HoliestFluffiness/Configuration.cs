@@ -247,10 +247,6 @@ public class Configuration : IPluginConfiguration
     public string DoorbellLeaveText       { get; set; } = DefaultDoorbellLeaveText;
     public string DoorbellAlreadyHereText { get; set; } = DefaultDoorbellAlreadyHereText;
 
-    // /fates: which sort is picked, and whether it runs the other way
-    public int  FateListSort        { get; set; } = 0;
-    public bool FateListSortFlipped { get; set; } = false;
-
     // /hdebug view options
     public bool  HdebugHideIdlePlugins { get; set; } = false;
     public bool  HdebugHideSelf        { get; set; } = false;
