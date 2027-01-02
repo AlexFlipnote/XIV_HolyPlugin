@@ -24,17 +24,17 @@
             "fluffiness",
             "cute"
         ],
-        "AssemblyVersion": "1.1.24",
+        "AssemblyVersion": "1.1.25",
         "DalamudApiLevel": 15,
         "IconUrl": "https://raw.githubusercontent.com/AlexFlipnote/XIV_HolyPlugin/master/HoliestFluffiness/Images/icon.png",
         "ImageUrls": [],
         "IsHide": false,
         "IsTestingExclusive": false,
-        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.24/latest.zip",
-        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.24/latest.zip",
-        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.24/latest.zip",
-        "Changelog": "Social:\n- Dotes and hugs now have their own combo names, like SMITTEN and CUDDLES, instead of borrowing the pat ones. A mixed combo follows the latest one.\n- Test combo goes through pats, dotes and hugs, one for each press.",
-        "DownloadCount": 814,
-        "LastUpdate": 1798847333
+        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.25/latest.zip",
+        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.25/latest.zip",
+        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.25/latest.zip",
+        "Changelog": "Settings:\n- New Housing page with addresses, ward info, house bids, the private house reminder and the house doorbell. They used to be spread over Indicators, Social and Database.\n- Long sections are now split into smaller groups, like nearby players, pats and hugs, FPS and the PvP kill announcer.\n- Everything you already had set stays the way it was, some of it just moved.\n\nSocial:\n- Friends, FC members, everyone else and the highlight now each have their own dot size on the map (#20). They start at the size you already had.\n- All the nearby colours are in one place, and \"Set to default\" resets the map colours and dot sizes too.",
+        "DownloadCount": 816,
+        "LastUpdate": 1798853626
     }
 ]
