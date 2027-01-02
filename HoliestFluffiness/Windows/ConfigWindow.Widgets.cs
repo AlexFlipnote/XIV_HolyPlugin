@@ -74,42 +74,39 @@ public partial class ConfigWindow
             ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 1f));
     }
 
-    private void DrawSoundPicker(string id, string title, string defaultPath, string configPath, float volume, Action<string> setPath, Action<float> setVolume, bool showTest = true)
+    private void DrawSoundPicker(string id, string title, string defaultPath, string configPath, float volume, Action<string> setPath, Action<float> setVolume)
     {
-        ImGui.BeginGroup();
-
-        // Row 1: [Reset to default] [Browse...] [Default sound / Current: filename]
         SectionRow();
-        using (ButtonStyle())
+        ImGui.BeginGroup();
+        DrawSoundRow(id, defaultPath, configPath, volume, setPath, setVolume, showTest: true);
+        ImGui.EndGroup();
+        Anchor(id, title, "Sound file and volume settings");
+    }
+
+    // File, volume, test and reset on one line. The file is a button, click it to pick another.
+    private void DrawSoundRow(string id, string defaultPath, string configPath, float volume, Action<string> setPath, Action<float> setVolume, bool showTest)
+    {
+        var isDefault = string.IsNullOrEmpty(configPath);
+        var spacing   = ImGui.GetStyle().ItemSpacing.X;
+        var total     = SoundRowWidth(showTest ? 2 : 1);
+        var fileW     = MathF.Floor((total - spacing) * 0.62f);
+
+        var name = !isDefault ? Path.GetFileName(configPath) : string.IsNullOrEmpty(defaultPath) ? "No sound set" : "Default sound";
+        using (InputStyle().Push(ImGuiCol.Button, Theme.ColInput, Theme.UseCustom).Push(ImGuiCol.ButtonHovered, Theme.ColInputHov, Theme.UseCustom)
+                   .PushStyle(ImGuiStyleVar.ButtonTextAlign, new Vector2(0f, 0.5f)))
         {
-            if (Widgets.Button(FontAwesomeIcon.Undo, $"Reset to default##{id}reset")) setPath("");
-        }
-        ImGui.SameLine();
-        using (ButtonStyle())
-        {
-            if (Widgets.Button(FontAwesomeIcon.FolderOpen, $"Browse...##{id}browse"))
+            if (ImGui.Button($"{Widgets.Ellipsize(name, fileW - 36f)}##{id}browse", new Vector2(fileW, 0)))
                 fileDialogManager.OpenFileDialog(
                     "Select sound file",
                     SoundEngine.FileFilter,
                     (ok, p) => { if (ok) setPath(p); });
         }
-        ImGui.SameLine();
-        Ui.DimmedText(string.IsNullOrEmpty(configPath)
-            ? (string.IsNullOrEmpty(defaultPath) ? "No sound set" : "Default sound")
-            : $"Current: {Path.GetFileName(configPath)}");
+        Widgets.Icon(ImGui.GetWindowDrawList(), FontAwesomeIcon.FolderOpen,
+            new Vector2(ImGui.GetItemRectMax().X - 15f, (ImGui.GetItemRectMin().Y + ImGui.GetItemRectMax().Y) / 2f), Theme.ColWhiteDim, 0.75f);
+        Ui.TooltipOnHover(isDefault ? "Click to pick your own sound" : $"{configPath}\nClick to pick another one");
 
-        // Row 2: [Test sound] [slider]
-        RowGap(1);
-        if (showTest)
-        {
-            using (ButtonStyle())
-            {
-                if (Widgets.Button(FontAwesomeIcon.Play, $"Test sound##{id}test"))
-                    HoliestFluffiness.SoundEngine.Play(string.IsNullOrEmpty(configPath) ? defaultPath : configPath, volume);
-            }
-            ImGui.SameLine();
-        }
-        ImGui.SetNextItemWidth(200);
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(total - spacing - fileW);
         var vol = volume * 100f;
         using (InputStyle())
         {
@@ -119,9 +116,115 @@ public partial class ConfigWindow
                 setVolume(Math.Clamp(vol, 0f, 300f) / 100f);
             if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
         }
+        Ui.TooltipOnHover("Volume. Ctrl+click to type it, up to 300% for quiet files.");
+
+        if (showTest)
+        {
+            ImGui.SameLine();
+            using (ButtonStyle())
+            {
+                if (Widgets.IconButton($"##{id}test", FontAwesomeIcon.Play, new Vector2(SmallButtonWidth, ImGui.GetFrameHeight())))
+                    HoliestFluffiness.SoundEngine.Play(isDefault ? defaultPath : configPath, volume);
+            }
+            Ui.TooltipOnHover("Play it");
+        }
+        if (ResetButton($"{id}reset", "Back to the default sound", isDefault)) setPath("");
+    }
+
+    private const float SmallButtonWidth = 28f;
+
+    // What's left of the line after that many small buttons, capped so it doesn't stretch across a wide window
+    private static float SoundRowWidth(int buttons)
+    {
+        var right = featureRight > 0f ? featureRight : ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X - 10f;
+        return Math.Clamp(right - ImGui.GetCursorScreenPos().X - buttons * (SmallButtonWidth + ImGui.GetStyle().ItemSpacing.X), 120f, 360f);
+    }
+
+    // On the same line as what it resets, greyed out when there's nothing to undo
+    private static bool ResetButton(string id, string tooltip, bool isDefault)
+    {
+        bool clicked;
+        ImGui.SameLine();
+        using (Styles.GreyButton())
+        using (ImRaii.Disabled(isDefault))
+            clicked = Widgets.IconButton($"##{id}", FontAwesomeIcon.Undo, new Vector2(SmallButtonWidth, ImGui.GetFrameHeight()));
+        Ui.TooltipOnHover(tooltip);
+        return clicked;
+    }
+
+    // One thing that can happen in game: its name and a Test button, then a line for the text and one for the sound
+    private void DrawEventBlock(
+        string id, string label, string searchTitle, string searchDesc, Action onTest,
+        string textLabel, string textTooltip, int textLength, string? defaultText,
+        bool showText,     Action<bool>   setShowText,
+        string text,       Action<string> setText,
+        bool sound,        Action<bool>   setSound,
+        string defaultSoundPath,
+        string soundPath,  Action<string> setSoundPath,
+        float volume,      Action<float>  setVolume,
+        bool firstSet)
+    {
+        const float controlsX = 84f; // past the longest checkbox, so both lines start at the same spot
+
+        if (!firstSet)
+        {
+            ImGui.Dummy(new Vector2(0, 4));
+            var line = ImGui.GetCursorScreenPos() + new Vector2(8f, 0);
+            ImGui.GetWindowDrawList().AddLine(line, line with { X = featureRight }, ImGui.GetColorU32(Theme.ColLine));
+            ImGui.Dummy(new Vector2(0, 2));
+        }
+
+        SectionRow();
+        ImGui.BeginGroup();
+        var left = ImGui.GetCursorPosX();
+
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted(label);
+        ImGui.SameLine();
+        var testLabel = $"Test##{id}test";
+        var spare     = featureRight - ImGui.GetCursorScreenPos().X - Widgets.ButtonWidth(testLabel);
+        if (spare > 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + spare);
+        using (ButtonStyle())
+        {
+            if (Widgets.Button(FontAwesomeIcon.Play, testLabel)) onTest();
+        }
+
+        EventToggle($"{textLabel}##{id}st", showText, setShowText);
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(left + controlsX);
+        using (ImRaii.Disabled(!showText))
+        {
+            ImGui.SetNextItemWidth(SoundRowWidth(1));
+            var t = text;
+            using (InputStyle())
+            {
+                if (ImGui.InputText($"##{id}txt", ref t, textLength)) setText(t);
+                if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
+            }
+            Ui.TooltipOnHover(textTooltip);
+            if (defaultText != null && ResetButton($"{id}txtrst", "Back to the default text", text == defaultText))
+            {
+                setText(defaultText);
+                configuration.Save();
+            }
+        }
+
+        EventToggle($"Sound##{id}en", sound, setSound);
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(left + controlsX);
+        using (ImRaii.Disabled(!sound))
+            DrawSoundRow(id, defaultSoundPath, soundPath, volume, setSoundPath, setVolume, showTest: false);
 
         ImGui.EndGroup();
-        Anchor(id, title, "Sound file and volume settings");
+        Anchor(id, searchTitle, searchDesc);
+    }
+
+    private void EventToggle(string label, bool on, Action<bool> set)
+    {
+        using var style = CheckboxStyle();
+        if (!ImGui.Checkbox(label, ref on)) return;
+        set(on);
+        configuration.Save();
     }
 
     // `trailing` draws extra controls on the same line, right after the checkbox title

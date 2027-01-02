@@ -211,7 +211,6 @@ public partial class ConfigWindow
             ConfigCheckbox(label, current, setter);
     }
 
-    // One doorbell event: Test button, optional chat line ("<player>" token) and optional sound. Mirrors DrawCombatBlock.
     private void DrawDoorbellBlock(
         string id, string label, string defaultSoundPath, Action onTest,
         bool chat,        Action<bool>   setChat,
@@ -219,61 +218,10 @@ public partial class ConfigWindow
         bool sound,       Action<bool>   setSound,
         string soundPath, Action<string> setSoundPath,
         float volume,     Action<float>  setVolume,
-        bool firstSet = false)
-    {
-        ImGui.BeginGroup();
-
-        if (firstSet) SectionRow();
-        else RowGap(6);
-
-        DimWrapped(label);
-
-        ImGui.SameLine();
-        using (ButtonStyle())
-        {
-            if (Widgets.Button(FontAwesomeIcon.Play, $"Test##{id}test")) onTest();
-        }
-
-        // Row 1: [x] Print in chat  [message]  [Reset]  <player> = name
-        using (CheckboxStyle())
-        {
-            var c = chat;
-            SectionRow();
-            if (ImGui.Checkbox($"Print in chat##{id}chat", ref c)) { setChat(c); configuration.Save(); }
-        }
-        ImGui.SameLine(0, 8);
-        ImGui.BeginDisabled(!chat);
-        ImGui.SetNextItemWidth(220);
-        var t = text;
-        using (InputStyle())
-        {
-            if (ImGui.InputText($"##{id}txt", ref t, 128)) setText(t);
-            if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
-        }
-        ImGui.SameLine();
-        using (ButtonStyle())
-        {
-            if (Widgets.Button(FontAwesomeIcon.Undo, $"Reset##{id}txtrst")) { setText(defaultText); configuration.Save(); }
-        }
-        ImGui.SameLine();
-        Ui.DimmedText("<player> = name");
-        ImGui.EndDisabled();
-
-        // Row 2: [x] Play a sound
-        SectionRow();
-        using (CheckboxStyle())
-        {
-            var s = sound;
-            if (ImGui.Checkbox($"Play a sound##{id}en", ref s)) { setSound(s); configuration.Save(); }
-        }
-
-        // Sound file + volume (dimmed when disabled). No per-picker test; the Test button above covers it.
-        ImGui.BeginDisabled(!sound);
-        ImGui.Dummy(new Vector2(0, 2));
-        DrawSoundPicker(id, $"Doorbell: {label}", defaultSoundPath, soundPath, volume, setSoundPath, setVolume, showTest: false);
-        ImGui.EndDisabled();
-
-        ImGui.EndGroup();
-        Anchor(id, $"Doorbell: {label}", "Doorbell chat text and sound settings");
-    }
+        bool firstSet = false) =>
+        DrawEventBlock(
+            id, label, $"Doorbell: {label}", "Doorbell chat text and sound settings", onTest,
+            "Chat", "Printed in chat. <player> turns into their name.", 128, defaultText,
+            chat, setChat, text, setText,
+            sound, setSound, defaultSoundPath, soundPath, setSoundPath, volume, setVolume, firstSet);
 }
