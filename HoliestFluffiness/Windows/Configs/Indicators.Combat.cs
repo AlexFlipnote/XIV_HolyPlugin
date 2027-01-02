@@ -74,23 +74,26 @@ public partial class ConfigWindow
         ImGui.EndDisabled();
 
         ImGui.BeginDisabled(!configuration.PvpKillEnabled);
-        ConfigCheckbox(
-            "Play sound##pvpkillsound",
-            configuration.PvpKillSound,
-            v => configuration.PvpKillSound = v);
-
-        ConfigCheckbox(
-            "Show text##pvpkilltext",
-            configuration.PvpKillShowText,
-            v => configuration.PvpKillShowText = v);
-
         ConfigSliderInt("Streak window (s)##pvpkillwindow", configuration.PvpKillWindowSeconds, 3, 60,
             v => configuration.PvpKillWindowSeconds = v,
             hint: "(default 10)", desc: "How long after a kill the next one still adds to the streak. After a quadra kill, a penta gets at least 30s, like in League.");
 
+        NestedLabel("Sound");
+        ImGui.Indent(NestedIndent);
+        ConfigCheckbox(
+            "Play sound##pvpkillsound",
+            configuration.PvpKillSound,
+            v => configuration.PvpKillSound = v);
         ConfigSliderFloat("Volume##pvpkillvol", configuration.PvpKillVolume * 100f, 0f, 100f,
             v => configuration.PvpKillVolume = v / 100f, format: "%.0f%%");
+        ImGui.Unindent(NestedIndent);
 
+        NestedLabel("Text");
+        ImGui.Indent(NestedIndent);
+        ConfigCheckbox(
+            "Show text##pvpkilltext",
+            configuration.PvpKillShowText,
+            v => configuration.PvpKillShowText = v);
         ConfigSliderFloat("Text size##pvpkillscale", configuration.PvpKillTextScale, 0.5f, 2f,
             v => configuration.PvpKillTextScale = v, format: "%.2fx");
 
@@ -107,6 +110,7 @@ public partial class ConfigWindow
                 configuration.Save();
             }
         }
+        ImGui.Unindent(NestedIndent);
 
         DrawPvpKillCallouts("Multikills", PvpKillHandler.Multikills);
         DrawPvpKillCallouts("Killing sprees", PvpKillHandler.Sprees);
@@ -118,8 +122,8 @@ public partial class ConfigWindow
     // and a full-size Test button to the right, centred on the two lines
     private void DrawPvpKillCallouts(string header, PvpKillHandler.Callout[] callouts)
     {
-        RowGap(6);
-        Ui.DimmedText(header);
+        NestedLabel(header);
+        ImGui.Indent(NestedIndent);
 
         foreach (var c in callouts)
         {
@@ -141,6 +145,7 @@ public partial class ConfigWindow
                 if (ImGui.Button($"Test##pvpkilltest{c.Id}")) pvpKillHandler.Test(c);
             }
         }
+        ImGui.Unindent(NestedIndent);
     }
 
     private void DrawCombatBlock(

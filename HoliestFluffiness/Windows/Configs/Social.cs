@@ -253,12 +253,10 @@ public partial class ConfigWindow
             v => configuration.CommendationEnabled = v,
             "Plays a sound when you receive commendations after a duty, based on how many you received.");
 
-        ImGui.Dummy(new Vector2(0, 8));
         ImGui.BeginDisabled(!configuration.CommendationEnabled);
 
-        SectionRow();
-        Ui.DimmedText("1/3 commends:");
-        ImGui.Dummy(new Vector2(0, 2));
+        NestedLabel("1/3 commends");
+        ImGui.Indent(NestedIndent);
         DrawSoundPicker(
             "commendot", "Commendation sound: 1/3",
             SoundEngine.Bundled(SoundPaths.CommendOneThird),
@@ -266,10 +264,10 @@ public partial class ConfigWindow
             configuration.CommendationOneThirdVolume,
             p => { configuration.CommendationOneThirdPath   = p; configuration.Save(); },
             v => configuration.CommendationOneThirdVolume = v);
+        ImGui.Unindent(NestedIndent);
 
-        RowGap(8);
-        Ui.DimmedText("2/3 commends:");
-        ImGui.Dummy(new Vector2(0, 2));
+        NestedLabel("2/3 commends");
+        ImGui.Indent(NestedIndent);
         DrawSoundPicker(
             "commendtt", "Commendation sound: 2/3",
             SoundEngine.Bundled(SoundPaths.CommendTwoThirds),
@@ -277,10 +275,10 @@ public partial class ConfigWindow
             configuration.CommendationTwoThirdsVolume,
             p => { configuration.CommendationTwoThirdsPath   = p; configuration.Save(); },
             v => configuration.CommendationTwoThirdsVolume = v);
+        ImGui.Unindent(NestedIndent);
 
-        RowGap(8);
-        Ui.DimmedText("3/3 commends:");
-        ImGui.Dummy(new Vector2(0, 2));
+        NestedLabel("3/3 commends");
+        ImGui.Indent(NestedIndent);
         DrawSoundPicker(
             "commendth", "Commendation sound: 3/3",
             SoundEngine.Bundled(SoundPaths.CommendThreeThirds),
@@ -288,10 +286,10 @@ public partial class ConfigWindow
             configuration.CommendationThreeThirdsVolume,
             p => { configuration.CommendationThreeThirdsPath   = p; configuration.Save(); },
             v => configuration.CommendationThreeThirdsVolume = v);
+        ImGui.Unindent(NestedIndent);
 
-        RowGap(8);
-        Ui.DimmedText("All 7 (full party):");
-        ImGui.Dummy(new Vector2(0, 2));
+        NestedLabel("All 7 (full party)");
+        ImGui.Indent(NestedIndent);
         DrawSoundPicker(
             "commendas", "Commendation sound: all 7 (full party)",
             SoundEngine.Bundled(SoundPaths.CommendAllSeven),
@@ -299,6 +297,7 @@ public partial class ConfigWindow
             configuration.CommendationAllSevenVolume,
             p => { configuration.CommendationAllSevenPath   = p; configuration.Save(); },
             v => configuration.CommendationAllSevenVolume = v);
+        ImGui.Unindent(NestedIndent);
 
         ImGui.EndDisabled();
 

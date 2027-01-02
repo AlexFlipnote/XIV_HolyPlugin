@@ -1,5 +1,4 @@
 using System;
-using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using HoliestFluffiness.Handlers;
 
@@ -190,9 +189,9 @@ public partial class ConfigWindow
         if (configuration.MediaEnabled && mediaHandler is { IsAvailable: false })
             Ui.DimmedTextWrapped("Windows media sessions are not available here (for example under Wine).");
 
-        ImGui.Dummy(new Vector2(0, 4));
-
         ImGui.BeginDisabled(!configuration.MediaEnabled);
+        NestedLabel("Experience bar");
+        ImGui.Indent(NestedIndent);
         ConfigCheckbox(
             "Show song on the experience bar##mediaexpbar",
             configuration.MediaExpBarEnabled,
@@ -215,7 +214,10 @@ public partial class ConfigWindow
         ImGui.SameLine(column);
         Ui.DimmedText("Bottom left, the game's own line");
         ImGui.EndDisabled();
+        ImGui.Unindent(NestedIndent);
 
+        NestedLabel("Song in server bar");
+        ImGui.Indent(NestedIndent);
         ConfigCheckbox(
             "Show current song in server bar##mediadtr",
             configuration.MediaDtrEnabled,
@@ -235,10 +237,13 @@ public partial class ConfigWindow
         else
             Ui.DimmedText(tagsHelper);
         ImGui.EndDisabled();
+        ImGui.Unindent(NestedIndent);
         ImGui.EndDisabled();
 
         SubsectionLabel("FPS");
 
+        NestedLabel("Server bar");
+        ImGui.Indent(NestedIndent);
         ConfigCheckbox(
             "Show FPS in server bar##serverinfofps",
             configuration.ServerInfoFpsEnabled,
@@ -252,7 +257,10 @@ public partial class ConfigWindow
             v => configuration.ServerInfoFpsLive = v,
             "Updates four times a second instead of once.");
         ImGui.EndDisabled();
+        ImGui.Unindent(NestedIndent);
 
+        NestedLabel("Limits");
+        ImGui.Indent(NestedIndent);
         ConfigCheckbox(
             "Limit FPS##fpslimit",
             configuration.FpsLimitEnabled,
@@ -288,7 +296,10 @@ public partial class ConfigWindow
             v => configuration.FpsLimitAfkTarget = Math.Clamp(v, FpsLimiterHandler.MinBackgroundFps, FpsLimiterHandler.MaxBackgroundFps),
             hint: "(default 15)");
         ImGui.EndDisabled();
+        ImGui.Unindent(NestedIndent);
 
+        NestedLabel("Physics");
+        ImGui.Indent(NestedIndent);
         ConfigCheckbox(
             "High FPS physics fix##physicsenable",
             physicsHandler.IsEnabled,
@@ -300,6 +311,7 @@ public partial class ConfigWindow
             v => { configuration.PhysicsTargetFps = Math.Clamp(v, 1, 240); physicsHandler.Recalculate(); },
             hint: "(default 60)");
         ImGui.EndDisabled();
+        ImGui.Unindent(NestedIndent);
 
         SubsectionLabel("Anti-AFK");
         ConfigCheckbox(

@@ -102,8 +102,9 @@ public partial class ConfigWindow
             v => configuration.WardInfoOpenPlacard = v,
             "When you click an unowned plot in the /wardinfo window, walks to its placard once Lifestream " +
             "arrives and opens the preview (does not bid for you).");
-        RowGap();
-        Ui.DimmedText("Auto districts to check:");
+
+        NestedLabel("Auto districts to check");
+        ImGui.Indent(NestedIndent);
         DrawWardInfoAutoSweepCheckbox("Mist##wardinfoautosweepmist",
             configuration.WardInfoAutoSweepMist, v => configuration.WardInfoAutoSweepMist = v);
         DrawWardInfoAutoSweepCheckbox("The Lavender Beds##wardinfoautosweeplavenderbeds",
@@ -114,8 +115,10 @@ public partial class ConfigWindow
             configuration.WardInfoAutoSweepShirogane, v => configuration.WardInfoAutoSweepShirogane = v);
         DrawWardInfoAutoSweepCheckbox("Empyreum##wardinfoautosweepempyreum",
             configuration.WardInfoAutoSweepEmpyreum, v => configuration.WardInfoAutoSweepEmpyreum = v);
+        ImGui.Unindent(NestedIndent);
 
-        ImGui.Dummy(new Vector2(0, 2));
+        NestedLabel("Apartment sound");
+        ImGui.Indent(NestedIndent);
         ConfigCheckbox(
             "Play sound when an apartment is found##wardinfoapartmentsound",
             configuration.WardInfoApartmentSound,
@@ -131,6 +134,7 @@ public partial class ConfigWindow
             p => { configuration.WardInfoApartmentSoundPath = p; configuration.Save(); },
             v => configuration.WardInfoApartmentSoundVolume = v);
         ImGui.EndDisabled();
+        ImGui.Unindent(NestedIndent);
         ImGui.EndDisabled();
 
         // ── Fade ──────────────────────────────────────────────────────────────
@@ -249,8 +253,8 @@ public partial class ConfigWindow
             configuration.FoodCheckThreshold, 1, 60,
             v => configuration.FoodCheckThreshold = v, width: 150, hint: "(default 15)");
 
-        ImGui.Dummy(new Vector2(0, 4));
-
+        NestedLabel("How to warn you");
+        ImGui.Indent(NestedIndent);
         ConfigCheckbox(
             "Echo to chat##foodcheckecho",
             configuration.FoodCheckEcho,
@@ -279,9 +283,11 @@ public partial class ConfigWindow
             p => { configuration.FoodCheckSoundPath   = p; configuration.Save(); },
             v => configuration.FoodCheckSoundVolume = v);
         ImGui.EndDisabled();
+        ImGui.Unindent(NestedIndent);
 
-        RowGap();
-        Ui.DimmedText("Duty scope (combine freely, at least one must be ticked):");
+        NestedLabel("Duty scope",
+            "Where it checks by itself. Combine freely, at least one must be ticked.");
+        ImGui.Indent(NestedIndent);
         ConfigCheckbox(
             "High-end duty##foodscopehighend",
             configuration.FoodCheckScopeHighEnd,
@@ -305,6 +311,7 @@ public partial class ConfigWindow
             configuration.FoodCheckScopeAny,
             v => configuration.FoodCheckScopeAny = v,
             "You're crazy if you pick this...");
+        ImGui.Unindent(NestedIndent);
 
         // ── Ready check ───────────────────────────────────────────────────────
         SubsectionLabel("Ready Check Helper");
