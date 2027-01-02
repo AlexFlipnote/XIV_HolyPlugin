@@ -139,8 +139,12 @@ public sealed class NearbyMapOverlay(Configuration config, NearbyHandler handler
 
     private void DrawDot(ImDrawListPtr dl, Vector2 pos, IPlayerCharacter player, MapDotKind kind, bool highlight, Vector2? mouse)
     {
-        float size = config.NearbyMinimapDotSize;
-        if (mouse is { } m && Vector2.Distance(m, pos) is var distance && distance <= Math.Max(size, MinHoverRadius))
+        float ownSize = SizeOf(kind);
+        float size    = highlight ? config.NearbyMapSizeHighlight ?? config.NearbyMinimapDotSize : ownSize;
+
+        // Counts its own size too, or a smaller highlight shrinks away from the mouse and flickers
+        var hoverRadius = Math.Max(Math.Max(size, ownSize), MinHoverRadius);
+        if (mouse is { } m && Vector2.Distance(m, pos) is var distance && distance <= hoverRadius)
             hovered.Add((player, kind, distance));
 
         dl.AddCircleFilled(pos, size, ImGui.ColorConvertFloat4ToU32(highlight ? config.NearbyMapColHighlight : ColourOf(kind)));
@@ -189,6 +193,13 @@ public sealed class NearbyMapOverlay(Configuration config, NearbyHandler handler
         MapDotKind.Fc     => config.NearbyColLocalFc,
         _                 => config.NearbyMinimapColOther,
     };
+
+    private int SizeOf(MapDotKind kind) => kind switch
+    {
+        MapDotKind.Friend => config.NearbyMapSizeFriend,
+        MapDotKind.Fc     => config.NearbyMapSizeFc,
+        _                 => config.NearbyMapSizeOther,
+    } ?? config.NearbyMinimapDotSize;
 
     // False while the minimap is hidden, or if a patch moved its nodes around
     private static unsafe bool TryGetMinimap(out Minimap view)

@@ -209,6 +209,29 @@ public partial class ConfigWindow
         Anchor(ExtractKey(label), title ?? ExtractTitle(label), desc);
     }
 
+    // One row of [colour] Name [size slider], with the sliders lined up when several are stacked
+    private void ConfigColorSize(string label, Vector4 colour, Action<Vector4> setColour,
+        int size, int min, int max, Action<int> setSize, bool sizeEnabled = true, float width = 200, string? desc = null, string? title = null)
+    {
+        SectionRow();
+        ImGui.BeginGroup();
+        if (ImGui.ColorEdit4(label, ref colour, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.AlphaBar))
+            setColour(colour);
+        if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
+
+        ImGui.SameLine(ImGui.GetFrameHeight() + ImGui.GetFontSize() * 8f);
+        ImGui.SetNextItemWidth(width);
+        using (ImRaii.Disabled(!sizeEnabled))
+        using (InputStyle())
+        {
+            if (ImGui.SliderInt($"##{ExtractKey(label) ?? label}size", ref size, min, max, "Size: %d", ImGuiSliderFlags.AlwaysClamp))
+                setSize(size);
+            if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
+        }
+        ImGui.EndGroup();
+        Anchor(ExtractKey(label), title ?? ExtractTitle(label), desc);
+    }
+
     private void ConfigInputText(string label, string current, Action<string> setter,
         int maxLength = 128, float width = 220, string? hint = null, Action? onChange = null, string? desc = null)
     {

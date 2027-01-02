@@ -20,6 +20,9 @@ public class Configuration : IPluginConfiguration
     public static readonly Vector4 DefaultNearbyColParty   = new(100/255f, 180/255f, 255/255f, 1f);
     public static readonly Vector4 DefaultNearbyColFriend  = new(1f, 127/255f, 0f, 1f);
     public static readonly Vector4 DefaultNearbyColLocalFc = new(220/255f, 200/255f, 80/255f, 1f);
+    public static readonly Vector4 DefaultNearbyColOther     = Theme.ColBlue;
+    public static readonly Vector4 DefaultNearbyColHighlight = new(1f, 80/255f, 200/255f, 1f);
+    public const int DefaultNearbyDotSize = 5;
     // RezPls defaults
     public static readonly Vector4 DefaultRaiseColRaised    = new(0f, 1f, 210/255f, 1f);
     public static readonly Vector4 DefaultRaiseColRaising   = new(0f, 1f, 0f, 1f);
@@ -204,9 +207,13 @@ public class Configuration : IPluginConfiguration
     public bool    NearbyMinimapOthers       { get; set; } = false;
     public bool    NearbyBigMapEnabled       { get; set; } = false; // the same dots on the big map too
     public bool    NearbyMinimapHideInCombat { get; set; } = false;
-    public int     NearbyMinimapDotSize      { get; set; } = 5;
-    public Vector4 NearbyMinimapColOther     { get; set; } = Theme.ColBlue;
-    public Vector4 NearbyMapColHighlight     { get; set; } = new(1f, 80/255f, 200/255f, 1f); // hovered or locked
+    public int     NearbyMinimapDotSize      { get; set; } = DefaultNearbyDotSize; // from before every group had its own, still used for the unset ones
+    public int?    NearbyMapSizeFriend       { get; set; }
+    public int?    NearbyMapSizeFc           { get; set; }
+    public int?    NearbyMapSizeOther        { get; set; }
+    public int?    NearbyMapSizeHighlight    { get; set; }
+    public Vector4 NearbyMinimapColOther     { get; set; } = DefaultNearbyColOther;
+    public Vector4 NearbyMapColHighlight     { get; set; } = DefaultNearbyColHighlight; // hovered or locked
     internal bool  NearbyMinimapAny => NearbyMinimapFriends || NearbyMinimapFc || NearbyMinimapOthers;
 
     public bool   CommendationEnabled           { get; set; } = false;

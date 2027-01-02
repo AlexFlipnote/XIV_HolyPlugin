@@ -97,32 +97,11 @@ public partial class ConfigWindow
             title: "Nearby: debug self display mode");
         ImGui.EndDisabled();
 
-        // ── Colours ───────────────────────────────────────────────────────────
-        RowGap(2);
-        Ui.DimmedTextWrapped("Colours of names inside if the character is...");
-        SectionRow();
-        ConfigColorEdit4("Party##nearbycolparty", configuration.NearbyColParty, v => configuration.NearbyColParty = v);
-        ImGui.SameLine(0, 20);
-        ConfigColorEdit4("Friend##nearbycolorfriend", configuration.NearbyColFriend, v => configuration.NearbyColFriend = v);
-        ImGui.SameLine(0, 20);
-        ConfigColorEdit4("Same FC##nearbycolorfc", configuration.NearbyColLocalFc, v => configuration.NearbyColLocalFc = v);
-
-        RowGap();
-        using (ButtonStyle())
-        {
-            if (ImGui.Button("Set to default##nearbycoldefault"))
-            {
-                configuration.NearbyColParty   = Configuration.DefaultNearbyColParty;
-                configuration.NearbyColFriend  = Configuration.DefaultNearbyColFriend;
-                configuration.NearbyColLocalFc = Configuration.DefaultNearbyColLocalFc;
-                configuration.Save();
-            }
-        }
-
         // ── Minimap ───────────────────────────────────────────────────────────
-        SubsectionLabel("Players on the map",
-            "Dots on the minimap for the people around you, in the colours above. Hover one to see who it is and focus them, click to lock that, same as in the nearby list. Hovering someone in the list highlights them on the map. Only reaches as far as the game loads players. " +
+        NestedLabel("Players on the map",
+            "Dots on the minimap for the people around you. Hover one to see who it is and focus them, click to lock that, same as in the nearby list. Hovering someone in the list highlights them on the map. Only reaches as far as the game loads players. " +
             "Your party is left out since the game shows them already, and it's always off in PvP.");
+        ImGui.Indent(NestedIndent);
 
         ConfigCheckbox("Show friends##nearbymapfriends", configuration.NearbyMinimapFriends,
             v => configuration.NearbyMinimapFriends = v);
@@ -138,16 +117,49 @@ public partial class ConfigWindow
             "The same dots on the full map, while it shows the area you are in.");
         ConfigCheckbox("Hide dots while in combat##nearbymapcombat", configuration.NearbyMinimapHideInCombat,
             v => configuration.NearbyMinimapHideInCombat = v);
-        SectionRow();
-        ConfigColorEdit4("Everyone else##nearbymapcolother", configuration.NearbyMinimapColOther,
-            v => configuration.NearbyMinimapColOther = v, title: "Map dot colour for everyone else");
-        ImGui.SameLine(0, 20);
-        ConfigColorEdit4("Highlight##nearbymapcolhighlight", configuration.NearbyMapColHighlight,
-            v => configuration.NearbyMapColHighlight = v, title: "Map dot colour while hovered or locked");
-        ImGui.SameLine(0, 20);
-        ConfigSliderInt("Dot size##nearbymapsize", configuration.NearbyMinimapDotSize, 2, 12,
-            v => configuration.NearbyMinimapDotSize = v, width: 200, padding: false);
         ImGui.EndDisabled();
+        ImGui.Unindent(NestedIndent);
+
+        // ── Colours ───────────────────────────────────────────────────────────
+        NestedLabel("Colours",
+            "Friend and FC colours are used for both names in the nearby list and dots on the map. Everyone else and highlight are only for the map, and so are the sizes.");
+        ImGui.Indent(NestedIndent);
+
+        SectionRow();
+        ConfigColorEdit4("Party##nearbycolparty", configuration.NearbyColParty, v => configuration.NearbyColParty = v,
+            desc: "Names in the nearby list only, the game already shows your party on the map.", title: "Nearby colour: party");
+        ConfigColorSize("Friend##nearbycolorfriend", configuration.NearbyColFriend, v => configuration.NearbyColFriend = v,
+            configuration.NearbyMapSizeFriend ?? configuration.NearbyMinimapDotSize, 2, 12,
+            v => configuration.NearbyMapSizeFriend = v, configuration.NearbyMinimapFriends, title: "Nearby colour and dot size: friends");
+        ConfigColorSize("Same FC##nearbycolorfc", configuration.NearbyColLocalFc, v => configuration.NearbyColLocalFc = v,
+            configuration.NearbyMapSizeFc ?? configuration.NearbyMinimapDotSize, 2, 12,
+            v => configuration.NearbyMapSizeFc = v, configuration.NearbyMinimapFc, title: "Nearby colour and dot size: FC members");
+        ConfigColorSize("Everyone else##nearbymapcolother", configuration.NearbyMinimapColOther, v => configuration.NearbyMinimapColOther = v,
+            configuration.NearbyMapSizeOther ?? configuration.NearbyMinimapDotSize, 2, 12,
+            v => configuration.NearbyMapSizeOther = v, configuration.NearbyMinimapOthers, title: "Map dot colour and size: everyone else");
+        ConfigColorSize("Highlight##nearbymapcolhighlight", configuration.NearbyMapColHighlight, v => configuration.NearbyMapColHighlight = v,
+            configuration.NearbyMapSizeHighlight ?? configuration.NearbyMinimapDotSize, 2, 12,
+            v => configuration.NearbyMapSizeHighlight = v, configuration.NearbyMinimapAny, title: "Map dot colour and size: hovered or locked");
+
+        RowGap();
+        using (ButtonStyle())
+        {
+            if (ImGui.Button("Set to default##nearbycoldefault"))
+            {
+                configuration.NearbyColParty         = Configuration.DefaultNearbyColParty;
+                configuration.NearbyColFriend        = Configuration.DefaultNearbyColFriend;
+                configuration.NearbyColLocalFc       = Configuration.DefaultNearbyColLocalFc;
+                configuration.NearbyMinimapColOther  = Configuration.DefaultNearbyColOther;
+                configuration.NearbyMapColHighlight  = Configuration.DefaultNearbyColHighlight;
+                configuration.NearbyMinimapDotSize   = Configuration.DefaultNearbyDotSize;
+                configuration.NearbyMapSizeFriend    = null;
+                configuration.NearbyMapSizeFc        = null;
+                configuration.NearbyMapSizeOther     = null;
+                configuration.NearbyMapSizeHighlight = null;
+                configuration.Save();
+            }
+        }
+        ImGui.Unindent(NestedIndent);
 
         // ── Targeting you ─────────────────────────────────────────────────────
         SubsectionLabel("Targeting you");
@@ -172,12 +184,9 @@ public partial class ConfigWindow
             "Draws a coloured dot over anyone currently targeting you, so you can spot them in the world.");
 
         ImGui.BeginDisabled(!configuration.NearbyMarkTargeting);
-        SectionRow();
-        ConfigColorEdit4("##nearbymarkcol", configuration.NearbyMarkTargetingColour, v => configuration.NearbyMarkTargetingColour = v,
-            title: "Targeting mark colour");
-        ImGui.SameLine();
-        ConfigSliderInt("Mark size##nearbymarksize", configuration.NearbyMarkTargetingSize, 1, 20,
-            v => configuration.NearbyMarkTargetingSize = v, width: 200, padding: false);
+        ConfigColorSize("Mark##nearbymarkcol", configuration.NearbyMarkTargetingColour, v => configuration.NearbyMarkTargetingColour = v,
+            configuration.NearbyMarkTargetingSize, 1, 20,
+            v => configuration.NearbyMarkTargetingSize = v, title: "Targeting mark colour and size");
         ImGui.EndDisabled();
 
         // ── Sound ─────────────────────────────────────────────────────────────
