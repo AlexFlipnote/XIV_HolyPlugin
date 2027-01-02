@@ -7,7 +7,6 @@ namespace HoliestFluffiness.Windows;
 
 public class NoKillWindow : HfPopupWindow
 {
-
     private int interceptCount;
     private string? autoLoginName;
     private string? autoLoginWorld;
@@ -31,8 +30,7 @@ public class NoKillWindow : HfPopupWindow
 
     public override void Draw()
     {
-        Ui.GoldText("A lobby error was intercepted.");
-
+        Ui.Title("Lobby error intercepted");
         Ui.DimmedText("The error was converted to a connection lost.");
         Ui.DimmedText("Auto-dismiss + reconnect will be attempted.");
 
@@ -54,7 +52,7 @@ public class NoKillWindow : HfPopupWindow
 
         ImGui.Dummy(new Vector2(0, 4));
 
-        if (Widgets.CenteredButton("OK", Styles.GoldButton()))
+        if (Widgets.CenteredButton("OK", Styles.PrimaryButton()))
             IsOpen = false;
     }
 }

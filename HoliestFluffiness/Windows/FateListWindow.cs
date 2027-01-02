@@ -50,10 +50,7 @@ public sealed class FateListWindow : HfThemedWindow
 
         if (fatesBuf.Count == 0)
         {
-            ImGui.Dummy(new Vector2(0, 12));
-            const string msg = "No active FATEs in this area.";
-            ImGui.SetCursorPosX((ImGui.GetWindowSize().X - ImGui.CalcTextSize(msg).X) * 0.5f);
-            Ui.DimmedText(msg);
+            Ui.EmptyState("##fatesempty", "No active FATEs in this area.", ImGui.GetContentRegionAvail().Y);
             return;
         }
 
@@ -64,7 +61,8 @@ public sealed class FateListWindow : HfThemedWindow
     {
         var tableFlags = ImGuiTableFlags.ScrollY | ConfigTable.Lines |
                          ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Sortable |
-                         ImGuiTableFlags.Reorderable | ImGuiTableFlags.Hideable;
+                         ImGuiTableFlags.Reorderable | ImGuiTableFlags.Hideable |
+                         ImGuiTableFlags.PadOuterX;
 
         if (!ImGui.BeginTable("##fates", 5, tableFlags))
             return;

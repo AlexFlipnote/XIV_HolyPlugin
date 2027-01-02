@@ -50,8 +50,7 @@ public sealed class CharacterFolderWindow : HfPopupWindow
         var world = configuration.CharactersDbEnabled
             ? characterDb.GetAllCached().FirstOrDefault(r => r.Key == current.Key)?.WorldSlot ?? current.World
             : current.World;
-        Ui.GoldText($"{current.Name} @ {world}");
-        ImGui.Dummy(new Vector2(0, 2));
+        Ui.Title($"{current.Name} @ {world}");
         DrawInfo(current);
 
         if (!configuration.CharactersDbEnabled || !configuration.CharacterFolderCopyEnabled) return;
@@ -84,7 +83,7 @@ public sealed class CharacterFolderWindow : HfPopupWindow
             return;
         }
 
-        using (Styles.BlueButton())
+        using (Styles.GoldButton())
         {
             if (ImGui.Button("Open folder", new Vector2(ButtonWidth, 0)))
                 handler.OpenInExplorer(c.Path);
@@ -208,11 +207,7 @@ public sealed class CharacterFolderWindow : HfPopupWindow
         var allW  = ImGui.CalcTextSize("All").X  + style.FramePadding.X * 2;
         var noneW = ImGui.CalcTextSize("None").X + style.FramePadding.X * 2;
 
-        ImGui.SetNextItemWidth(ContentWidth - allW - noneW - style.ItemSpacing.X * 2);
-        using (Styles.SearchInput())
-        {
-            ImGui.InputTextWithHint("##hfchrsearch", "Search name or world...", ref search, 64);
-        }
+        Widgets.SearchField("##hfchrsearch", "Search name or world...", ref search, ContentWidth - allW - noneW - style.ItemSpacing.X * 2);
 
         using (Styles.GreyButton())
         {
@@ -255,7 +250,7 @@ public sealed class CharacterFolderWindow : HfPopupWindow
         var label  = handler.Busy ? "Importing..." : targets.Count > 1 ? $"Import ({targets.Count})" : "Import";
 
         ImGui.BeginDisabled(!ready);
-        using (Styles.GoldButton())
+        using (Styles.PrimaryButton())
         {
             if (ImGui.Button($"{label}##hfchrimport", new Vector2(ButtonWidth, 0)))
                 handler.Import([.. targets.Select(t => t.Folder!)], chosen);

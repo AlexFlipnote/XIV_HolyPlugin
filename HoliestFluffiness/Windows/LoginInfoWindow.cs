@@ -56,12 +56,12 @@ public class LoginInfoWindow : HfPopupWindow
         if (changingCharacter)
         {
             ImGui.Dummy(new Vector2(0, 4));
-            Ui.GoldText(changingToText);
+            Ui.Title(changingToText);
             ImGui.Dummy(new Vector2(0, 4));
             return;
         }
 
-        var tableFlags = ImGuiTableFlags.BordersOuter | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.SizingFixedFit;
+        var tableFlags = ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.SizingFixedFit;
         if (ImGui.BeginTable("##charinfo", 2, tableFlags))
         {
             ImGui.TableSetupColumn("##label", ImGuiTableColumnFlags.WidthFixed, 100f);
@@ -85,15 +85,16 @@ public class LoginInfoWindow : HfPopupWindow
 
                 ImGui.TableNextRow();
                 ImGui.TableSetColumnIndex(0);
-                Ui.GoldText(label);
+                Ui.DimmedText(label);
                 ImGui.TableSetColumnIndex(1);
-                ImGui.TextUnformatted(value!);
+                if (slot == 0) Ui.GoldText(value!);
+                else ImGui.TextUnformatted(value!);
             }
 
             ImGui.EndTable();
         }
 
-        ImGui.Dummy(new Vector2(0, 2));
+        ImGui.Dummy(new Vector2(0, 4));
 
         bool showChange = canChangeCharacter?.Invoke() ?? true;
 
@@ -102,7 +103,7 @@ public class LoginInfoWindow : HfPopupWindow
         const float gap         = 8f;
         Ui.CenterCursorForWidth(showChange ? okWidth + changeWidth + gap : okWidth);
 
-        using (Styles.GoldButton())
+        using (Styles.PrimaryButton())
         {
             if (ImGui.Button("OK", new Vector2(okWidth, 0)))
                 IsOpen = false;

@@ -44,6 +44,7 @@ public sealed class CommandListWindow : HfThemedWindow
             ImGui.PushTextWrapPos(0f);
             ImGui.TextUnformatted(info.HelpMessage);
             ImGui.PopTextWrapPos();
+            ConfigTable.HoverRow();
         }
     }
 }

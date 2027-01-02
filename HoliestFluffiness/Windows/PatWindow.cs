@@ -46,6 +46,7 @@ public sealed class PatWindow : HfThemedWindow
             Ui.GoldText(char.ToUpperInvariant(word[0]) + word[1..]);
             Cell(1, $"{handler.Total(kind):N0}");
             Cell(2, $"{handler.TotalGiven(kind):N0}");
+            ConfigTable.HoverRow();
         }
     }
 

@@ -9,8 +9,9 @@ namespace HoliestFluffiness.Windows;
 // and heads home. Rows drop off live as each house is entered; once none are left it says so.
 public sealed class HouseReminderWindow : HfPopupWindow
 {
-    private const float ContentWidth = 420f;
+    private const float ContentWidth = 460f;
     private const float ButtonWidth  = 90f;
+    private const float StatusWidth  = 150f;
     private const int   MaxRowsShown = 8;
 
     private readonly HouseReminderHandler handler;
@@ -45,8 +46,7 @@ public sealed class HouseReminderWindow : HfPopupWindow
 
     private void DrawAllSafe()
     {
-        Ui.GreenText("Everyone is safe!");
-        ImGui.Dummy(new Vector2(0, 4));
+        Ui.Title("Everyone is safe!", Theme.ColGreen);
         Ui.DimmedText("Every private house has been visited recently.");
         Ui.DimmedText("Nothing is at risk of being demolished.");
         ImGui.Dummy(new Vector2(ContentWidth, 4));
@@ -57,8 +57,7 @@ public sealed class HouseReminderWindow : HfPopupWindow
 
     private void DrawRisks(System.Collections.Generic.IReadOnlyList<HouseRisk> risks)
     {
-        Ui.GoldText(risks.Count == 1 ? "1 house needs a visit" : $"{risks.Count} houses need a visit");
-        ImGui.Dummy(new Vector2(0, 2));
+        Ui.Title(risks.Count == 1 ? "1 house needs a visit" : $"{risks.Count} houses need a visit");
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ContentWidth);
         Ui.DimmedTextWrapped($"A private house is demolished after {HouseReminderHandler.DemolitionDays} days " +
             "without its owner going inside. Entering the house resets the timer.");
@@ -67,22 +66,13 @@ public sealed class HouseReminderWindow : HfPopupWindow
 
         var busy       = busyReason();
         var currentKey = currentCharacterKey();
-        var rowH       = ImGui.GetTextLineHeightWithSpacing() * 2 + ImGui.GetStyle().CellPadding.Y * 2;
+        var rowH       = ImGui.GetTextLineHeight() * 2 + 16f;
         var scroll     = risks.Count > MaxRowsShown;
-        if (scroll) ImGui.BeginChild("##hfhouserisks", new Vector2(ContentWidth, rowH * MaxRowsShown), false);
+        if (scroll) ImGui.BeginChild("##hfhouserisks", new Vector2(ContentWidth, (rowH + ImGui.GetStyle().ItemSpacing.Y) * MaxRowsShown), false);
 
-        if (ImGui.BeginTable("##hfhouserisktable", 3, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.PadOuterX,
-                new Vector2(scroll ? ContentWidth - ImGui.GetStyle().ScrollbarSize : ContentWidth, 0)))
-        {
-            ImGui.TableSetupColumn("##who",    ImGuiTableColumnFlags.WidthStretch);
-            ImGui.TableSetupColumn("##status", ImGuiTableColumnFlags.WidthFixed);
-            ImGui.TableSetupColumn("##go",     ImGuiTableColumnFlags.WidthFixed, ButtonWidth);
-
-            foreach (var r in risks)
-                DrawRow(r, currentKey, busy);
-
-            ImGui.EndTable();
-        }
+        var width = scroll ? ContentWidth - ImGui.GetStyle().ScrollbarSize : ContentWidth;
+        foreach (var r in risks)
+            DrawRow(r, currentKey, busy, new Vector2(width, rowH));
 
         if (scroll) ImGui.EndChild();
 
@@ -92,26 +82,33 @@ public sealed class HouseReminderWindow : HfPopupWindow
         Ui.TooltipOnHover("Close the reminder. It comes back on the next game start, or from the Housing settings.");
     }
 
-    private void DrawRow(HouseRisk r, string? currentKey, string? busy)
+    private void DrawRow(HouseRisk r, string? currentKey, string? busy, Vector2 size)
     {
         var rec       = r.Character;
         var isCurrent = rec.Key == currentKey;
+        var min       = ImGui.GetCursorScreenPos();
+        var lineH     = ImGui.GetTextLineHeight();
+        var dl        = ImGui.GetWindowDrawList();
+        dl.AddRectFilled(min, min + size, ImGui.GetColorU32(Theme.Fade(Theme.ColCard)), UiConst.Rounding);
 
-        ImGui.TableNextRow();
-        ImGui.TableSetColumnIndex(0);
-        ImGui.TextUnformatted(isCurrent ? $"{rec.Name} @ {rec.World} (you)" : $"{rec.Name} @ {rec.World}");
-        Ui.DimmedText(r.House);
+        var (status, colour, seen) = Status(r);
+        var statusX = min.X + size.X - ButtonWidth - StatusWidth - 10f;
+        var room    = statusX - min.X - 20f;
+        var name    = isCurrent ? $"{rec.Name} @ {rec.World} (you)" : $"{rec.Name} @ {rec.World}";
+        var dim     = ImGui.GetColorU32(Theme.ColWhiteDim);
+        dl.AddText(new Vector2(min.X + 10f, min.Y + 7f), ImGui.GetColorU32(Theme.ColWhite), Widgets.Ellipsize(name, room));
+        dl.AddText(new Vector2(min.X + 10f, min.Y + 9f + lineH), dim, Widgets.Ellipsize(r.House, room));
+        dl.AddText(new Vector2(statusX, min.Y + 7f), ImGui.GetColorU32(colour), status);
+        dl.AddText(new Vector2(statusX, min.Y + 9f + lineH), dim, seen);
 
-        ImGui.TableSetColumnIndex(1);
-        DrawStatus(r);
-
-        ImGui.TableSetColumnIndex(2);
+        ImGui.Dummy(size);
+        var next = ImGui.GetCursorScreenPos();
+        ImGui.SetCursorScreenPos(new Vector2(min.X + size.X - ButtonWidth - 10f, min.Y + (size.Y - ImGui.GetFrameHeight()) / 2f));
         ImGui.PushID(rec.Key);
         ImGui.BeginDisabled(busy != null);
-        using (Styles.BlueButton())
+        using (Styles.PrimaryButton())
         {
-            var label = isCurrent ? "Go home" : "Log in";
-            if (ImGui.Button(label, new Vector2(ButtonWidth, ImGui.GetTextLineHeightWithSpacing() * 2)))
+            if (ImGui.Button(isCurrent ? "Go home" : "Log in", new Vector2(ButtonWidth, 0)))
                 goHome(rec);
         }
         ImGui.EndDisabled();
@@ -120,30 +117,18 @@ public sealed class HouseReminderWindow : HfPopupWindow
                 ? "Teleport to your private house. Go inside to reset the timer."
                 : $"Log in to {rec.Name} and teleport to their private house. Go inside to reset the timer."));
         ImGui.PopID();
+        ImGui.SetCursorScreenPos(next);
     }
 
-    private static void DrawStatus(HouseRisk r)
+    private static (string Text, Vector4 Colour, string Seen) Status(HouseRisk r)
     {
-        if (r.LastVisitUtc is not { } last)
-        {
-            Ui.DimmedText("Not tracked yet");
-            Ui.DimmedText("visit once to start");
-            return;
-        }
+        if (r.LastVisitUtc is not { } last) return ("Not tracked yet", Theme.ColWhiteDim, "visit once to start");
 
         var daysAgo = TextFormat.DaysSince(last);
         var seen    = daysAgo == 0 ? "visited today" : $"visited {TextFormat.Plural(daysAgo, "day")} ago";
-        if (r.DaysLeft <= 0)
-        {
-            Ui.RedText("Overdue, may be gone");
-        }
-        else
-        {
-            var left = (int)Math.Ceiling(r.DaysLeft);
-            var text = $"Demolished in {TextFormat.Plural(left, "day")}";
-            if (left <= 2) Ui.RedText(text);
-            else Ui.GoldText(text);
-        }
-        Ui.DimmedText(seen);
+        if (r.DaysLeft <= 0) return ("Overdue, may be gone", Theme.ColRed, seen);
+
+        var left = (int)Math.Ceiling(r.DaysLeft);
+        return ($"Demolished in {TextFormat.Plural(left, "day")}", left <= 2 ? Theme.ColRed : Theme.ColWarning, seen);
     }
 }

@@ -125,7 +125,7 @@ public partial class ConfigWindow
         var btnSize = new Vector2(UiConst.DialogButtonWidth, 0);
         ImGui.Indent(8f);
 
-        Ui.GoldText("Chain bids");
+        Ui.Title("Chain bids");
         ImGui.PushTextWrapPos(ImGui.GetContentRegionAvail().X + ImGui.GetCursorPosX() - 8f);
         DimWrapped("One /hw line per bid, run top to bottom, e.g. /hw Ragnarok 2 mist 5 30 bid:fc. " +
             "Lines starting with # are skipped. Nothing here is saved.");

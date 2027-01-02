@@ -123,13 +123,9 @@ public class CharacterPickerWindow : HfPopupWindow
                 | ImGuiTableFlags.ScrollY | ConfigTable.Lines | ImGuiTableFlags.SizingStretchProp,
             heightOverride: tableH);
 
-        const float margin = 30f;
+        const float margin = 8f;
         ImGui.SetCursorPosX(margin);
-        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - margin);
-        using (Styles.SearchInput())
-        {
-            ImGui.InputTextWithHint("##pickersearch", "Search...", ref search, 128);
-        }
+        Widgets.SearchField("##pickersearch", "Search...", ref search, ImGui.GetContentRegionAvail().X - margin, 128);
 
         if (picked != null)
         {

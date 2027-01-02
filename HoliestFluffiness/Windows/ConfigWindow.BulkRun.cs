@@ -27,7 +27,7 @@ public partial class ConfigWindow
     private static void DrawBulkRunSummary(BulkRun run, BulkRunSummary summary)
     {
         ImGui.Dummy(new Vector2(0, 12));
-        CenteredText(summary.Title, Theme.ColGold);
+        CenteredTitle(summary.Title);
         CenteredText(summary.Line, null);
 
         foreach (var list in summary.Lists)
@@ -71,7 +71,7 @@ public partial class ConfigWindow
         var spacing = ImGui.GetStyle().ItemSpacing.X;
 
         ImGui.Dummy(new Vector2(0, 12));
-        CenteredText(run.Title, Theme.ColGold);
+        CenteredTitle(run.Title);
         if (run.CurrentLabel is { } label)
             CenteredText($"{(run.IsPaused && !run.PausedOnError ? "Next: " : "")}{label}", null);
 
@@ -133,6 +133,12 @@ public partial class ConfigWindow
         {
             if (ImGui.Button("Stop##bulkrun", btnSize)) run.Stop();
         }
+    }
+
+    private static void CenteredTitle(string text)
+    {
+        using (Ui.TitleFont?.Push()) Ui.CenterCursorForWidth(ImGui.CalcTextSize(text).X);
+        Ui.Title(text);
     }
 
     private static void CenteredText(string text, Vector4? color)
