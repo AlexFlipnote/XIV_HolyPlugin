@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Game.ClientState.Fates;
 using Dalamud.Plugin.Services;
 
@@ -23,7 +24,7 @@ public sealed class FateListWindow : HfThemedWindow
     // Remaining-time colour thresholds (seconds): yellow at 05:00, red at 02:30.
     private const long  YellowSeconds = 300;
     private const long  RedSeconds    = 150;
-    private const float IconSize      = 28f;
+    private const float IconSize      = 20f;
 
     // FATE handles wrap native pointers, so they are re-fetched each frame rather than cached
     private readonly List<IFate> fatesBuf = [];
@@ -58,8 +59,11 @@ public sealed class FateListWindow : HfThemedWindow
 
         ImGui.BeginChild("##fatelist", Vector2.Zero);
         fatesBuf.Sort(fateComparer);
-        foreach (var fate in fatesBuf)
-            DrawCard(fate);
+        using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(8f, 2f)))
+        {
+            foreach (var fate in fatesBuf)
+                DrawRow(fate);
+        }
         ImGui.EndChild();
     }
 
@@ -85,39 +89,40 @@ public sealed class FateListWindow : HfThemedWindow
         Ui.TooltipOnHover("Flip the order");
     }
 
-    private void DrawCard(IFate fate)
+    // One thin line each, with everything at a fixed spot so they line up like columns
+    private void DrawRow(IFate fate)
     {
-        var lineH = ImGui.GetTextLineHeight();
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-        if (Widgets.Card($"##fate{fate.FateId}", lineH * 2f + 16f, false, out var min, out var max))
+        if (Widgets.Card($"##fate{fate.FateId}", ImGui.GetTextLineHeight() + 10f, false, out var min, out var max))
             GameActions.FlagOnMap(fate.Position);
-        Ui.TooltipOnHover("Click to flag on the map.");
+        if (ImGui.IsItemHovered())
+            Ui.Tooltip(fate.HasBonus ? "Bonus EXP. Click to flag on the map." : "Click to flag on the map.");
 
         var dl      = ImGui.GetWindowDrawList();
-        var iconPos = new Vector2(min.X + 9f, min.Y + (max.Y - min.Y - IconSize) / 2f - 1f);
+        var textY   = min.Y + 4f;
+        var iconPos = new Vector2(min.X + 6f, (min.Y + max.Y - IconSize) / 2f - 1f);
         dl.AddImage(textureProvider.GetFromGameIcon(fate.MapIconId).GetWrapOrEmpty().Handle, iconPos, iconPos + new Vector2(IconSize, IconSize));
 
         var (time, timeColour) = TimeLeft(fate);
-        var percent = $"{fate.Progress}%";
-        var textX   = iconPos.X + IconSize + 9f;
-        var right   = max.X - 10f;
-        var dim     = ImGui.GetColorU32(Theme.ColWhiteDim);
-        var timeX   = right - ImGui.CalcTextSize(time).X;
+        var percent  = $"{fate.Progress}%";
+        var dim      = ImGui.GetColorU32(Theme.ColWhiteDim);
+        var levelX   = iconPos.X + IconSize + 8f;
+        var nameX    = levelX + ImGui.CalcTextSize("100-100").X + 8f;
+        var right    = max.X - 10f;
+        var percentR = right - ImGui.CalcTextSize("Pending").X - 14f;
+        var nameEnd  = percentR - ImGui.CalcTextSize("100%").X - 10f;
 
         // Gold name = bonus EXP
-        dl.AddText(new Vector2(textX, min.Y + 5f), ImGui.GetColorU32(fate.HasBonus ? Theme.ColGold : Theme.ColWhite),
-            Widgets.Ellipsize(fate.Name.TextValue, timeX - textX - 10f));
-        dl.AddText(new Vector2(timeX, min.Y + 5f), ImGui.GetColorU32(timeColour), time);
-        dl.AddText(new Vector2(textX, min.Y + 6f + lineH), dim, fate.HasBonus ? $"Level {LevelLabel(fate)}, bonus EXP" : $"Level {LevelLabel(fate)}");
-        dl.AddText(new Vector2(right - ImGui.CalcTextSize(percent).X, min.Y + 6f + lineH), dim, percent);
+        dl.AddText(new Vector2(levelX, textY), dim, LevelLabel(fate));
+        dl.AddText(new Vector2(nameX, textY), ImGui.GetColorU32(fate.HasBonus ? Theme.ColGold : Theme.ColWhite),
+            Widgets.Ellipsize(fate.Name.TextValue, nameEnd - nameX));
+        dl.AddText(new Vector2(percentR - ImGui.CalcTextSize(percent).X, textY), dim, percent);
+        dl.AddText(new Vector2(right - ImGui.CalcTextSize(time).X, textY), ImGui.GetColorU32(timeColour), time);
 
         // Progress along the bottom edge, red when it's nearly over
-        var fill = fate.Progress >= 90 ? Theme.ColRed : Theme.ColGold;
-        var barY = max.Y - 3f;
-        dl.AddRectFilled(new Vector2(min.X, barY), max, ImGui.GetColorU32(fill with { W = 0.15f }), 2f, ImDrawFlags.RoundCornersBottom);
-        if (fate.Progress > 0)
-            dl.AddRectFilled(new Vector2(min.X, barY), new Vector2(min.X + (max.X - min.X) * Math.Min(1f, fate.Progress / 100f), max.Y),
-                ImGui.GetColorU32(fill), 2f, ImDrawFlags.RoundCornersBottom);
+        if (fate.Progress == 0) return;
+        var end = new Vector2(min.X + (max.X - min.X) * Math.Min(1f, fate.Progress / 100f), max.Y);
+        dl.AddRectFilled(new Vector2(min.X, max.Y - 2f), end, ImGui.GetColorU32(fate.Progress >= 90 ? Theme.ColRed : Theme.ColGold), 1f);
     }
 
     private static bool IsPending(IFate fate) => fate.State == FateState.Preparing || fate.TimeRemaining <= 0;
