@@ -68,7 +68,7 @@ public partial class ConfigWindow
                 "Dots on the minimap for the people around you. Hover one to see who it is and focus them, click to lock that, same as in the nearby list. Hovering someone in the list highlights them on the map. Only reaches as far as the game loads players. " +
                 "Your party is left out since the game shows them already, and it's always off in PvP.",
                 configuration.NearbyMinimapFriends, configuration.NearbyMinimapFc, configuration.NearbyMinimapOthers,
-                configuration.NearbyBigMapEnabled, configuration.NearbyMinimapHideInCombat))
+                configuration.NearbyMinimapTargeting, configuration.NearbyBigMapEnabled, configuration.NearbyMinimapHideInCombat))
         {
             ConfigCheckbox("Show friends##nearbymapfriends", configuration.NearbyMinimapFriends,
                 v => configuration.NearbyMinimapFriends = v);
@@ -77,6 +77,9 @@ public partial class ConfigWindow
             ConfigCheckbox("Show everyone else##nearbymapothers", configuration.NearbyMinimapOthers,
                 v => configuration.NearbyMinimapOthers = v,
                 "The AFK and low-level filters from Nearby players count here too.");
+            ConfigCheckbox("Show people targeting me##nearbymaptargeting", configuration.NearbyMinimapTargeting,
+                v => configuration.NearbyMinimapTargeting = v,
+                "Gives anyone targeting you their own colour, even if they're a friend or FC member. Works without the other groups ticked.");
 
             ImGui.BeginDisabled(!configuration.NearbyMinimapAny);
             ConfigCheckbox("Also show on the big map##nearbybigmap", configuration.NearbyBigMapEnabled,
@@ -87,7 +90,7 @@ public partial class ConfigWindow
             ImGui.EndDisabled();
 
             NestedLabel("Colours",
-                "Friend and FC colours are used for both names in the nearby list and dots on the map. Everyone else and highlight are only for the map, and so are the sizes.");
+                "Friend and FC colours are used for both names in the nearby list and dots on the map. Everyone else, targeting me and highlight are only for the map, and so are the sizes.");
             ImGui.Indent(NestedIndent);
 
             SectionRow();
@@ -102,6 +105,9 @@ public partial class ConfigWindow
             ConfigColorSize("Everyone else##nearbymapcolother", configuration.NearbyMinimapColOther, v => configuration.NearbyMinimapColOther = v,
                 configuration.NearbyMapSizeOther ?? configuration.NearbyMinimapDotSize, 2, 12,
                 v => configuration.NearbyMapSizeOther = v, configuration.NearbyMinimapOthers, title: "Map dot colour and size: everyone else");
+            ConfigColorSize("Targeting me##nearbymapcoltargeting", configuration.NearbyMapColTargeting, v => configuration.NearbyMapColTargeting = v,
+                configuration.NearbyMapSizeTargeting ?? configuration.NearbyMinimapDotSize, 2, 12,
+                v => configuration.NearbyMapSizeTargeting = v, configuration.NearbyMinimapTargeting, title: "Map dot colour and size: targeting me");
             ConfigColorSize("Highlight##nearbymapcolhighlight", configuration.NearbyMapColHighlight, v => configuration.NearbyMapColHighlight = v,
                 configuration.NearbyMapSizeHighlight ?? configuration.NearbyMinimapDotSize, 2, 12,
                 v => configuration.NearbyMapSizeHighlight = v, configuration.NearbyMinimapAny, title: "Map dot colour and size: hovered or locked");
@@ -115,11 +121,13 @@ public partial class ConfigWindow
                     configuration.NearbyColFriend        = Configuration.DefaultNearbyColFriend;
                     configuration.NearbyColLocalFc       = Configuration.DefaultNearbyColLocalFc;
                     configuration.NearbyMinimapColOther  = Configuration.DefaultNearbyColOther;
+                    configuration.NearbyMapColTargeting  = Configuration.DefaultNearbyColTargeting;
                     configuration.NearbyMapColHighlight  = Configuration.DefaultNearbyColHighlight;
                     configuration.NearbyMinimapDotSize   = Configuration.DefaultNearbyDotSize;
                     configuration.NearbyMapSizeFriend    = null;
                     configuration.NearbyMapSizeFc        = null;
                     configuration.NearbyMapSizeOther     = null;
+                    configuration.NearbyMapSizeTargeting = null;
                     configuration.NearbyMapSizeHighlight = null;
                     configuration.Save();
                 }

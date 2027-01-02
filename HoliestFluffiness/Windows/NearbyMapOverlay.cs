@@ -189,16 +189,18 @@ public sealed class NearbyMapOverlay(Configuration config, NearbyHandler handler
 
     private Vector4 ColourOf(MapDotKind kind) => kind switch
     {
-        MapDotKind.Friend => config.NearbyColFriend,
-        MapDotKind.Fc     => config.NearbyColLocalFc,
-        _                 => config.NearbyMinimapColOther,
+        MapDotKind.Targeting => config.NearbyMapColTargeting,
+        MapDotKind.Friend    => config.NearbyColFriend,
+        MapDotKind.Fc        => config.NearbyColLocalFc,
+        _                    => config.NearbyMinimapColOther,
     };
 
     private int SizeOf(MapDotKind kind) => kind switch
     {
-        MapDotKind.Friend => config.NearbyMapSizeFriend,
-        MapDotKind.Fc     => config.NearbyMapSizeFc,
-        _                 => config.NearbyMapSizeOther,
+        MapDotKind.Targeting => config.NearbyMapSizeTargeting,
+        MapDotKind.Friend    => config.NearbyMapSizeFriend,
+        MapDotKind.Fc        => config.NearbyMapSizeFc,
+        _                    => config.NearbyMapSizeOther,
     } ?? config.NearbyMinimapDotSize;
 
     // False while the minimap is hidden, or if a patch moved its nodes around

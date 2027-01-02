@@ -19,8 +19,8 @@ public sealed record NearbyPlayer(
     ulong  GameObjectId
 );
 
-// In drawing order, so friends end up on top
-public enum MapDotKind { Other, Fc, Friend }
+// In drawing order, so whoever is targeting you ends up on top
+public enum MapDotKind { Other, Fc, Friend, Targeting }
 
 public readonly record struct MapDot(int ObjectIndex, ulong GameObjectId, MapDotKind Kind);
 
@@ -126,19 +126,21 @@ public sealed class NearbyHandler : IDisposable
             var chara = (Character*)pc.Address;
             if (chara->IsPartyMember || chara->IsAllianceMember) continue; // the game already shows them
 
-            AddMapDot(pc, chara->IsFriend, hasFc && localFcTag.SequenceEqual(chara->FreeCompanyTag));
+            AddMapDot(pc, chara->IsFriend, hasFc && localFcTag.SequenceEqual(chara->FreeCompanyTag),
+                pc.TargetObjectId == local.GameObjectId);
         }
 
         if (config.NearbyDebugSelf)
-            AddMapDot(local, config.NearbyDebugSelfAs == 1, config.NearbyDebugSelfAs == 2);
+            AddMapDot(local, config.NearbyDebugSelfAs == 1, config.NearbyDebugSelfAs == 2, config.NearbyDebugSelfAs == 4);
 
         MapDots.Sort((a, b) => a.Kind.CompareTo(b.Kind));
     }
 
     // A friend in the same FC still shows when only one of the two is ticked
-    private void AddMapDot(IPlayerCharacter pc, bool isFriend, bool isFc)
+    private void AddMapDot(IPlayerCharacter pc, bool isFriend, bool isFc, bool isTargeting)
     {
         MapDotKind? kind =
+            isTargeting && config.NearbyMinimapTargeting        ? MapDotKind.Targeting :
             isFriend && config.NearbyMinimapFriends             ? MapDotKind.Friend :
             isFc && config.NearbyMinimapFc                      ? MapDotKind.Fc :
             !isFriend && !isFc && config.NearbyMinimapOthers    ? MapDotKind.Other : null;

@@ -22,6 +22,7 @@ public class Configuration : IPluginConfiguration
     public static readonly Vector4 DefaultNearbyColLocalFc = new(220/255f, 200/255f, 80/255f, 1f);
     public static readonly Vector4 DefaultNearbyColOther     = Theme.ColBlue;
     public static readonly Vector4 DefaultNearbyColHighlight = new(1f, 80/255f, 200/255f, 1f);
+    public static readonly Vector4 DefaultNearbyColTargeting = new(1f, 50/255f, 50/255f, 1f); // ColOrange looks just like a friend on the map
     public const int DefaultNearbyDotSize = 5;
     // RezPls defaults
     public static readonly Vector4 DefaultRaiseColRaised    = new(0f, 1f, 210/255f, 1f);
@@ -205,16 +206,19 @@ public class Configuration : IPluginConfiguration
     public bool    NearbyMinimapFriends      { get; set; } = false;
     public bool    NearbyMinimapFc           { get; set; } = false;
     public bool    NearbyMinimapOthers       { get; set; } = false;
+    public bool    NearbyMinimapTargeting    { get; set; } = false;
     public bool    NearbyBigMapEnabled       { get; set; } = false; // the same dots on the big map too
     public bool    NearbyMinimapHideInCombat { get; set; } = false;
     public int     NearbyMinimapDotSize      { get; set; } = DefaultNearbyDotSize; // from before every group had its own, still used for the unset ones
     public int?    NearbyMapSizeFriend       { get; set; }
     public int?    NearbyMapSizeFc           { get; set; }
     public int?    NearbyMapSizeOther        { get; set; }
+    public int?    NearbyMapSizeTargeting    { get; set; }
     public int?    NearbyMapSizeHighlight    { get; set; }
     public Vector4 NearbyMinimapColOther     { get; set; } = DefaultNearbyColOther;
+    public Vector4 NearbyMapColTargeting     { get; set; } = DefaultNearbyColTargeting;
     public Vector4 NearbyMapColHighlight     { get; set; } = DefaultNearbyColHighlight; // hovered or locked
-    internal bool  NearbyMinimapAny => NearbyMinimapFriends || NearbyMinimapFc || NearbyMinimapOthers;
+    internal bool  NearbyMinimapAny => NearbyMinimapFriends || NearbyMinimapFc || NearbyMinimapOthers || NearbyMinimapTargeting;
 
     public bool   CommendationEnabled           { get; set; } = false;
     public string CommendationOneThirdPath      { get; set; } = "";
