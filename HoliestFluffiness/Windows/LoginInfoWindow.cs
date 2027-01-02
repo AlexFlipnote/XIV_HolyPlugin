@@ -51,7 +51,7 @@ public class LoginInfoWindow : HfPopupWindow
         .PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(12, 10))
         .PushStyle(ImGuiStyleVar.CellPadding,   new Vector2(8, 4));
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         if (changingCharacter)
         {

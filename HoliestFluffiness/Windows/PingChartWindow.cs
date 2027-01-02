@@ -14,7 +14,7 @@ public sealed class PingChartWindow : HfChartWindow
         InitSize();
     }
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         var data = handler.PingChartData;
 

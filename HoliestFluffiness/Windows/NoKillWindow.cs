@@ -28,7 +28,7 @@ public class NoKillWindow : HfPopupWindow
         IsOpen = true;
     }
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         Ui.Title("Lobby error intercepted");
         Ui.DimmedText("The error was converted to a connection lost.");

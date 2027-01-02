@@ -67,7 +67,7 @@ public sealed class NearbyWindow : HfThemedWindow
         return true;
     }
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         selection.KeepAlive();
         DrawNearbyTable();

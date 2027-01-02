@@ -21,7 +21,7 @@ public sealed class CommandListWindow : HfThemedWindow
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         using var padding = ImRaii.PushStyle(ImGuiStyleVar.CellPadding, UiConst.CellPadding);
         using var table   = ImRaii.Table("##commands", 2, ImGuiTableFlags.ScrollY | ConfigTable.Lines | ImGuiTableFlags.PadOuterX);

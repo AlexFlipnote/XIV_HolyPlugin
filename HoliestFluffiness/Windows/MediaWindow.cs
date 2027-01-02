@@ -65,7 +65,7 @@ public class MediaWindow : HfPopupWindow, IDisposable
         base.BeforeBegin();
     }
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         var song = media.Current;
         if (song == null || song.Title.Length == 0)

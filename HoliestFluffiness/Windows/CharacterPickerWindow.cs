@@ -89,7 +89,7 @@ public class CharacterPickerWindow : HfPopupWindow
         .PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero)
         .PushStyle(ImGuiStyleVar.CellPadding,   UiConst.CellPadding);
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         if (needsMeasure && records.Count > 0)
         {

@@ -37,7 +37,7 @@ public sealed class HouseReminderWindow : HfPopupWindow
 
     public override void PreOpenCheck() => IsOpen = handler.IsOpen;
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         var risks = handler.GetAtRisk();
         if (risks.Count == 0) DrawAllSafe();

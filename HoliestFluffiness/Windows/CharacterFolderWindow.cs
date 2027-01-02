@@ -37,7 +37,7 @@ public sealed class CharacterFolderWindow : HfPopupWindow
     // Centred the first time only; after that ImGui remembers where it was left
     protected override ImGuiCond CenterCondition => ImGuiCond.FirstUseEver;
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         var current = handler.Current;
         if (current == null)

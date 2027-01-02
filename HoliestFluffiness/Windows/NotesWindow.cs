@@ -57,7 +57,7 @@ public sealed partial class NotesWindow : HfThemedWindow
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         DrawFilter();
         var visibleNotes = GetFilteredNotes();

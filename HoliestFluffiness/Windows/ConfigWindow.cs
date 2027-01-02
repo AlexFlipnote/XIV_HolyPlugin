@@ -184,7 +184,7 @@ public partial class ConfigWindow : HfWindow, IDisposable
         fileDialogManager.Draw();
     }
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         if (!searchIndexWarmed || countsStale)
         {

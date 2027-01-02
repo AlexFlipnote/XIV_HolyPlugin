@@ -81,7 +81,7 @@ public sealed class AddressWindow : HfThemedWindow
         error     = null;
     }
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         if (loadedVersion != characterDb.AddressesVersion)
         {

@@ -58,8 +58,7 @@ internal static class Styles
             .Push(ImGuiCol.ResizeGrip, T(Theme.ColGoldSub, ImGuiCol.ResizeGrip))
             .Push(ImGuiCol.ResizeGripHovered, T(Theme.ColGoldMid, ImGuiCol.ResizeGripHovered))
             .Push(ImGuiCol.ResizeGripActive, T(Theme.ColGold, ImGuiCol.ResizeGripActive)),
-        ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding)
-            .Push(ImGuiStyleVar.FramePadding, new Vector2(8f, ImGui.GetStyle().FramePadding.Y)));
+        ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding));
 
     // The grip would sit on top of the graph or text that fills these
     internal static UiScope ChartWindowTheme() => WindowTheme()

@@ -42,7 +42,7 @@ public sealed class FateListWindow : HfThemedWindow
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         // FATE handles wrap native pointers, so they are re-fetched each frame rather than cached
         List<IFate> fates = [];

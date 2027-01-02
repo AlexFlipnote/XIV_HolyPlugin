@@ -71,7 +71,7 @@ public sealed partial class ProcessMonitorWindow : HfWindow
         return new Vector2(0, Math.Max(ImGui.GetContentRegionAvail().Y, minH));
     }
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         // Plugin stats refresh from the handler's own draw hook, so they keep up even while collapsed
         DrawMeters();

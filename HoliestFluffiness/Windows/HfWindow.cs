@@ -22,6 +22,15 @@ public abstract class HfWindow(string name, ImGuiWindowFlags flags = ImGuiWindow
     // Work that must run after the window's styles are popped
     protected virtual void AfterEnd() { }
 
+    protected abstract void DrawContent();
+
+    // Roomier buttons, but only in here: Dalamud places the title bar buttons by the same padding and they end up touching
+    public sealed override void Draw()
+    {
+        using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(8f, ImGui.GetStyle().FramePadding.Y)))
+            DrawContent();
+    }
+
     public sealed override void PreDraw()
     {
         BeforeBegin();
@@ -85,7 +94,7 @@ public abstract class HfFormWindow : HfPopupWindow
         BringToFront();
     }
 
-    public sealed override void Draw()
+    protected sealed override void DrawContent()
     {
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ContentWidth);
         var submit = DrawFields();

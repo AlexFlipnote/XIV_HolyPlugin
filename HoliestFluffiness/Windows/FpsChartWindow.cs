@@ -12,7 +12,7 @@ public sealed class FpsChartWindow : HfChartWindow
         InitSize();
     }
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         var data = handler.FpsChartData;
         if (data.Length == 0)

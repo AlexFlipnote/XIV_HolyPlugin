@@ -94,7 +94,7 @@ public class NotePreviewWindow : HfWindow
 
     private protected override UiScope PushFrameStyle() => Styles.ChartWindowTheme();
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         if (notes.Count == 0) { IsOpen = false; return; }
         if (pageIndex >= notes.Count) pageIndex = notes.Count - 1;

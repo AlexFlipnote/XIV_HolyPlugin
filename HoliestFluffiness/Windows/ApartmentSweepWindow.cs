@@ -24,7 +24,7 @@ public sealed class ApartmentSweepWindow : HfPopupWindow
 
     public override void PreOpenCheck() => IsOpen = handler.IsRunning || handler.Result != null;
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         if (handler.IsRunning) DrawProgress();
         else if (handler.Result is { } result) DrawResult(result);

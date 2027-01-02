@@ -136,7 +136,7 @@ public sealed class LotterySaleWindow : HfWindow
         Toasts.Show("Lottery", "Sale auto-copied to clipboard.");
     }
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         if (sale == null) return;
 

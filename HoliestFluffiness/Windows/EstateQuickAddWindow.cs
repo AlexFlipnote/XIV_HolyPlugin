@@ -85,7 +85,7 @@ public sealed class EstateQuickAddWindow : HfWindow
         IsOpen = plot != null;
     }
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         if (plot == null) return;
 

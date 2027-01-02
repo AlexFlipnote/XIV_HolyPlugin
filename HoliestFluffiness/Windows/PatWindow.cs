@@ -17,7 +17,7 @@ public sealed class PatWindow : HfThemedWindow
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         using var padding = ImRaii.PushStyle(ImGuiStyleVar.CellPadding, UiConst.CellPadding);
         using var table   = ImRaii.Table("##pats", 3, ImGuiTableFlags.ScrollY | ConfigTable.Lines | ImGuiTableFlags.PadOuterX);

@@ -134,7 +134,7 @@ public sealed class WardInfoWindow : HfWindow
     // Our auto-sweep-all or Lifestream is driving the character; don't dock or accept input.
     private bool IsBusy => handler.IsAutoSweeping || apartmentSweep.IsRunning || isLifestreamBusy();
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         var busy = IsBusy;
 
