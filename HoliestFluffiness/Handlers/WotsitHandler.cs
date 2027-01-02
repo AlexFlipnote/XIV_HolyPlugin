@@ -8,7 +8,7 @@ using Dalamud.Plugin.Services;
 namespace HoliestFluffiness.Handlers;
 
 // Something to find in Wotsit, and what picking it does
-public sealed record WotsitEntry(string Title, Action Run);
+public sealed record WotsitEntry(string Title, Action Run, bool LowPriority = false);
 
 // Puts our commands and settings in the Wotsit plugin's search, each behind its own toggle
 public sealed class WotsitHandler : IDisposable
@@ -18,16 +18,19 @@ public sealed class WotsitHandler : IDisposable
     private const uint IconId      = 90460; // closest thing to our logo, Wotsit only takes game icons
     private const int  SyncDelayMs = 1000;
 
+    // Wotsit has no priorities, but a match loses a point per character before it, so junk in front it is
+    private static readonly string LowPriorityPadding = new('|', 20);
+
     private readonly Configuration           config;
     private readonly IDalamudPluginInterface pluginInterface;
     private readonly IFramework              framework;
     private readonly IPluginLog              log;
 
-    private readonly ICallGateSubscriber<string, string, uint, string> register;
-    private readonly ICallGateSubscriber<string, bool>                 unregisterAll;
-    private readonly ICallGateSubscriber<bool>                         isAvailable;
-    private readonly ICallGateSubscriber<bool>                         available;
-    private readonly ICallGateSubscriber<string, bool>                 invoke;
+    private readonly ICallGateSubscriber<string, string, string, uint, string> register;
+    private readonly ICallGateSubscriber<string, bool>                         unregisterAll;
+    private readonly ICallGateSubscriber<bool>                                 isAvailable;
+    private readonly ICallGateSubscriber<bool>                                 available;
+    private readonly ICallGateSubscriber<string, bool>                         invoke;
 
     private readonly Dictionary<string, Action> actions = [];
     private List<string> registered = [];
@@ -41,7 +44,7 @@ public sealed class WotsitHandler : IDisposable
         this.framework       = framework;
         this.log             = log;
 
-        register      = pluginInterface.GetIpcSubscriber<string, string, uint, string>("FA.Register");
+        register      = pluginInterface.GetIpcSubscriber<string, string, string, uint, string>("FA.RegisterWithSearch");
         unregisterAll = pluginInterface.GetIpcSubscriber<string, bool>("FA.UnregisterAll");
         isAvailable   = pluginInterface.GetIpcSubscriber<bool>("FA.IsAvailable");
         available     = pluginInterface.GetIpcSubscriber<bool>("FA.Available");
@@ -98,7 +101,10 @@ public sealed class WotsitHandler : IDisposable
             unregisterAll.InvokeFunc(pluginInterface.InternalName);
             Forget();
             foreach (var entry in entries)
-                actions[register.InvokeFunc(pluginInterface.InternalName, entry.Title, IconId)] = entry.Run;
+            {
+                var search = entry.LowPriority ? LowPriorityPadding + entry.Title : entry.Title;
+                actions[register.InvokeFunc(pluginInterface.InternalName, entry.Title, search, IconId)] = entry.Run;
+            }
             registered = titles;
             log.Debug("Wotsit: registered {Count} entries", titles.Count);
         }

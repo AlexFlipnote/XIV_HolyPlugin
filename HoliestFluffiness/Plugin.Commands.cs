@@ -127,7 +127,7 @@ public sealed partial class Plugin
 
         if (!configuration.WotsitSettingsEnabled) yield break;
         foreach (var entry in configWindow.VisibleSettings())
-            yield return new WotsitEntry(ConfigWindow.LabelFor(entry), () => configWindow.OpenSetting(entry));
+            yield return new WotsitEntry(ConfigWindow.LabelFor(entry), () => configWindow.OpenSetting(entry), LowPriority: true);
     }
 
     private void UnregisterCommands()
