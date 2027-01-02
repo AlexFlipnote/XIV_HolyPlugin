@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 
 namespace HoliestFluffiness.Windows;
@@ -35,7 +36,7 @@ public sealed partial class NotesWindow
         Ui.Title(isDraft ? "Create Note" : "Edit Note");
 
         var dutyLabel = editDutyId is int boundId ? DutyName(boundId) : "General note";
-        var dutyBtnW  = ImGui.CalcTextSize(dutyLabel).X + ImGui.GetStyle().FramePadding.X * 2;
+        var dutyBtnW  = Widgets.ButtonWidth(dutyLabel);
 
         ImGui.SameLine();
         var avail = ImGui.GetContentRegionAvail().X;
@@ -44,7 +45,7 @@ public sealed partial class NotesWindow
 
         using (Styles.GoldButton())
         {
-            if (ImGui.Button($"{dutyLabel}##dutypicker", new Vector2(dutyBtnW, 0)))
+            if (Widgets.Button(FontAwesomeIcon.MapMarkerAlt, $"{dutyLabel}##dutypicker", dutyBtnW))
             {
                 dutyPickerSearch = "";
                 ImGui.OpenPopup("##dutypickerpopup");
@@ -57,18 +58,18 @@ public sealed partial class NotesWindow
 
     private void DrawBottomRow()
     {
-        const float saveW = 70f, settingsW = 80f, gap = 8f;
+        const float gap = 8f;
 
         using (Styles.PrimaryButton())
         {
-            if (ImGui.Button("Save", new Vector2(saveW, 0)))
+            if (Widgets.Button(FontAwesomeIcon.Save, "Save"))
                 SaveIfDirty();
         }
 
         ImGui.SameLine(0, gap);
         using (Styles.GreyButton())
         {
-            if (ImGui.Button("Settings##notesettings", new Vector2(settingsW, 0)))
+            if (Widgets.Button(FontAwesomeIcon.Cog, "Settings##notesettings"))
                 ImGui.OpenPopup("##notesettingspopup");
         }
         DrawSettingsPopup();
@@ -83,8 +84,8 @@ public sealed partial class NotesWindow
         var confirming = !isDraft && deleteConfirmExpiresAt is double expires && ImGui.GetTime() < expires;
         if (deleteConfirmExpiresAt.HasValue && !confirming) deleteConfirmExpiresAt = null;
 
-        var label = confirming ? "Are you sure?" : "Delete";
-        var width = Math.Max(70f, ImGui.CalcTextSize(label).X + ImGui.GetStyle().FramePadding.X * 2);
+        var label = confirming ? "Are you sure?##notedelete" : "Delete##notedelete";
+        var width = Widgets.ButtonWidth(label);
 
         ImGui.SameLine();
         var avail = ImGui.GetContentRegionAvail().X;
@@ -93,7 +94,7 @@ public sealed partial class NotesWindow
 
         using (ImRaii.PushColor(ImGuiCol.Button,        confirming ? Theme.ColRed : Theme.ColGrey).Push(ImGuiCol.ButtonHovered,  Theme.ColRed).Push(ImGuiCol.ButtonActive,   Theme.ColRed).Push(ImGuiCol.Text,           Theme.ColWhite))
         {
-            if (ImGui.Button(label, new Vector2(width, 0)))
+            if (Widgets.Button(FontAwesomeIcon.Trash, label, width))
             {
                 if (isDraft || confirming) { deleteConfirmExpiresAt = null; DeleteSelected(); }
                 else deleteConfirmExpiresAt = ImGui.GetTime() + 4.0;

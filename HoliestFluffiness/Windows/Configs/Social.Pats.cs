@@ -1,4 +1,5 @@
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
@@ -24,7 +25,7 @@ public partial class ConfigWindow
         RowGap();
         using (ButtonStyle())
         {
-            if (ImGui.Button("Import from Pat Me##patimport"))
+            if (Widgets.Button(FontAwesomeIcon.FileImport, "Import from Pat Me##patimport"))
                 Toasts.Show("Pat Me import", patHandler.ImportPatMe());
         }
         Ui.TooltipOnHover("Copies your totals over from the Pat Me plugin. The higher number is kept, so importing twice is fine.");
@@ -55,14 +56,14 @@ public partial class ConfigWindow
         RowGap();
         using (ButtonStyle())
         {
-            if (ImGui.Button("Test combo##patcombotest")) patHandler.TestCombo();
+            if (Widgets.Button(FontAwesomeIcon.Play, "Test combo##patcombotest")) patHandler.TestCombo();
         }
         ImGui.EndDisabled();
         ImGui.SameLine();
         ImGui.BeginDisabled(!configuration.PatMilestoneText);
         using (ButtonStyle())
         {
-            if (ImGui.Button("Test splash##patsplashtest")) patHandler.TestSplash();
+            if (Widgets.Button(FontAwesomeIcon.Play, "Test splash##patsplashtest")) patHandler.TestSplash();
         }
         ImGui.EndDisabled();
 
@@ -83,7 +84,7 @@ public partial class ConfigWindow
         RowGap();
         using (ButtonStyle())
         {
-            if (ImGui.Button("Reset sizes to default##patsizereset"))
+            if (Widgets.Button(FontAwesomeIcon.Undo, "Reset sizes to default##patsizereset"))
             {
                 configuration.PatTextScale   = Configuration.DefaultPatTextScale;
                 configuration.PatFeedScale   = Configuration.DefaultPatFeedScale;
@@ -109,7 +110,7 @@ public partial class ConfigWindow
         RowGap();
         using (ButtonStyle())
         {
-            if (ImGui.Button("Test vanilla##patvanillatest")) patHandler.TestVanilla();
+            if (Widgets.Button(FontAwesomeIcon.Play, "Test vanilla##patvanillatest")) patHandler.TestVanilla();
         }
         ImGui.EndDisabled();
         ImGui.Unindent(NestedIndent);
@@ -132,7 +133,7 @@ public partial class ConfigWindow
         RowGap();
         using (ButtonStyle())
         {
-            if (ImGui.Button("Test on yourself##patgiventest")) patHandler.TestGiven();
+            if (Widgets.Button(FontAwesomeIcon.Play, "Test on yourself##patgiventest")) patHandler.TestGiven();
         }
         ImGui.EndDisabled();
         ImGui.EndDisabled();

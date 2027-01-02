@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using HoliestFluffiness.Handlers;
 
 namespace HoliestFluffiness.Windows;
@@ -62,7 +63,7 @@ public partial class ConfigWindow
             var testing = repairHandler.TestPct.HasValue;
             using (ButtonStyle())
             {
-                if (ImGui.Button(testing ? "Stop testing##repairtest" : "Test at 69%##repairtest"))
+                if (Widgets.Button(testing ? FontAwesomeIcon.Stop : FontAwesomeIcon.Play, testing ? "Stop testing##repairtest" : "Test at 69%##repairtest"))
                     repairHandler.TestPct = testing ? null : 69f;
             }
             ImGui.SameLine();
@@ -78,7 +79,7 @@ public partial class ConfigWindow
             SectionRow();
             using (ButtonStyle())
             {
-                if (ImGui.Button("Test food check##foodchecktest"))
+                if (Widgets.Button(FontAwesomeIcon.Play, "Test food check##foodchecktest"))
                     foodCheckHandler?.ForceCheck();
             }
             ImGui.SameLine();
@@ -173,7 +174,7 @@ public partial class ConfigWindow
             RowGap();
             using (ButtonStyle())
             {
-                if (ImGui.Button("Test overlay##rctest"))
+                if (Widgets.Button(FontAwesomeIcon.Play, "Test overlay##rctest"))
                     readyCheckHandler.Simulate();
             }
             ImGui.SameLine();
@@ -233,7 +234,7 @@ public partial class ConfigWindow
             RowGap();
             using (ButtonStyle())
             {
-                if (ImGui.Button("Set to default##raisecoldefault"))
+                if (Widgets.Button(FontAwesomeIcon.Undo, "Set to default##raisecoldefault"))
                 {
                     configuration.RaiseColRaised    = Configuration.DefaultRaiseColRaised;
                     configuration.RaiseColRaising   = Configuration.DefaultRaiseColRaising;

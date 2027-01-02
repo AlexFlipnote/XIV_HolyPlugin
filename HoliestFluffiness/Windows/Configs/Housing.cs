@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using HoliestFluffiness.Handlers;
 
@@ -117,7 +118,7 @@ public partial class ConfigWindow
             ImGui.SameLine();
             using (ButtonStyle())
             {
-                if (ImGui.Button("Show reminder##housereminderopen"))
+                if (Widgets.Button(FontAwesomeIcon.Home, "Show reminder##housereminderopen"))
                     houseReminderHandler.Show();
             }
             ImGui.EndDisabled();
@@ -230,7 +231,7 @@ public partial class ConfigWindow
         ImGui.SameLine();
         using (ButtonStyle())
         {
-            if (ImGui.Button($"Test##{id}test")) onTest();
+            if (Widgets.Button(FontAwesomeIcon.Play, $"Test##{id}test")) onTest();
         }
 
         // Row 1: [x] Print in chat  [message]  [Reset]  <player> = name
@@ -252,7 +253,7 @@ public partial class ConfigWindow
         ImGui.SameLine();
         using (ButtonStyle())
         {
-            if (ImGui.Button($"Reset##{id}txtrst")) { setText(defaultText); configuration.Save(); }
+            if (Widgets.Button(FontAwesomeIcon.Undo, $"Reset##{id}txtrst")) { setText(defaultText); configuration.Save(); }
         }
         ImGui.SameLine();
         Ui.DimmedText("<player> = name");

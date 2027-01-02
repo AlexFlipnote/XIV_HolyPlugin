@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 
 namespace HoliestFluffiness.Windows;
 
@@ -108,7 +109,7 @@ public partial class ConfigWindow
             RowGap();
             using (ButtonStyle())
             {
-                if (ImGui.Button("Set to default##nearbycoldefault"))
+                if (Widgets.Button(FontAwesomeIcon.Undo, "Set to default##nearbycoldefault"))
                 {
                     configuration.NearbyColParty         = Configuration.DefaultNearbyColParty;
                     configuration.NearbyColFriend        = Configuration.DefaultNearbyColFriend;

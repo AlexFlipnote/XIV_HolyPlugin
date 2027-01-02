@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 
 namespace HoliestFluffiness.Windows;
@@ -82,12 +83,12 @@ public partial class ConfigWindow
         SectionRow();
         using (ButtonStyle())
         {
-            if (ImGui.Button($"Reset to default##{id}reset")) setPath("");
+            if (Widgets.Button(FontAwesomeIcon.Undo, $"Reset to default##{id}reset")) setPath("");
         }
         ImGui.SameLine();
         using (ButtonStyle())
         {
-            if (ImGui.Button($"Browse...##{id}browse"))
+            if (Widgets.Button(FontAwesomeIcon.FolderOpen, $"Browse...##{id}browse"))
                 fileDialogManager.OpenFileDialog(
                     "Select sound file",
                     SoundEngine.FileFilter,
@@ -104,7 +105,7 @@ public partial class ConfigWindow
         {
             using (ButtonStyle())
             {
-                if (ImGui.Button($"Test sound##{id}test"))
+                if (Widgets.Button(FontAwesomeIcon.Play, $"Test sound##{id}test"))
                     HoliestFluffiness.SoundEngine.Play(string.IsNullOrEmpty(configPath) ? defaultPath : configPath, volume);
             }
             ImGui.SameLine();

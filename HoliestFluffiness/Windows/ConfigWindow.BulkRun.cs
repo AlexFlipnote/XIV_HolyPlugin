@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using HoliestFluffiness.Handlers;
 
@@ -46,13 +47,13 @@ public partial class ConfigWindow
         ImGui.Dummy(new Vector2(0, 6));
         var btnW  = UiConst.DialogButtonWidth;
         var style = ImGui.GetStyle();
-        var copyW = summary.Copy != null ? ImGui.CalcTextSize(summary.Copy.Label).X + style.FramePadding.X * 2 + style.ItemSpacing.X : 0;
+        var copyW = summary.Copy != null ? Widgets.ButtonWidth(summary.Copy.Label) + style.ItemSpacing.X : 0;
         Ui.CenterCursorForWidth(btnW + copyW);
         if (summary.Copy is { } copy)
         {
             using (Styles.GoldButton())
             {
-                if (ImGui.Button($"{copy.Label}##bulkruncopy")) ImGui.SetClipboardText(copy.Text);
+                if (Widgets.Button(FontAwesomeIcon.Copy, $"{copy.Label}##bulkruncopy")) ImGui.SetClipboardText(copy.Text);
             }
             if (ImGui.IsItemHovered()) Ui.Tooltip(copy.Tooltip);
             ImGui.SameLine();
@@ -67,7 +68,6 @@ public partial class ConfigWindow
     {
         const float barWidth = 320f;
         var btnW    = UiConst.DialogButtonWidth;
-        var btnSize = new Vector2(btnW, 0);
         var spacing = ImGui.GetStyle().ItemSpacing.X;
 
         ImGui.Dummy(new Vector2(0, 12));
@@ -106,7 +106,7 @@ public partial class ConfigWindow
             using (Styles.GoldButton())
             using (ImRaii.Disabled(run.PauseRequested))
             {
-                if (ImGui.Button("Pause##bulkrun", btnSize)) run.RequestPause();
+                if (Widgets.Button(FontAwesomeIcon.Pause, "Pause##bulkrunpause", btnW)) run.RequestPause();
             }
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tooltip($"Pauses once the current {run.ItemName} is done.");
         }
@@ -116,14 +116,14 @@ public partial class ConfigWindow
             var onError = run.PausedOnError;
             using (Styles.GreenButton())
             {
-                if (ImGui.Button(onError ? "Retry##bulkrun" : "Resume##bulkrun", btnSize)) run.Resume();
+                if (Widgets.Button(onError ? FontAwesomeIcon.Redo : FontAwesomeIcon.Play, onError ? "Retry##bulkrunresume" : "Resume##bulkrunresume", btnW)) run.Resume();
             }
             if (onError)
             {
                 ImGui.SameLine();
                 using (StopButtonStyle())
                 {
-                    if (ImGui.Button("Skip##bulkrun", btnSize)) run.Skip();
+                    if (Widgets.Button(FontAwesomeIcon.StepForward, "Skip##bulkrunskip", btnW)) run.Skip();
                 }
                 if (ImGui.IsItemHovered()) Ui.Tooltip($"Leave this {run.ItemName} and go on with the next one.");
             }
@@ -131,7 +131,7 @@ public partial class ConfigWindow
         ImGui.SameLine();
         using (StopButtonStyle())
         {
-            if (ImGui.Button("Stop##bulkrun", btnSize)) run.Stop();
+            if (Widgets.Button(FontAwesomeIcon.Stop, "Stop##bulkrunstop", btnW)) run.Stop();
         }
     }
 

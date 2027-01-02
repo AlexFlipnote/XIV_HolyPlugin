@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 
 namespace HoliestFluffiness.Windows;
 
@@ -143,7 +144,7 @@ public class NotePreviewWindow : HfWindow
 
         using (Styles.GoldButton())
         {
-            if (ImGui.ArrowButton("##noteprev", ImGuiDir.Left)) PrevPage();
+            if (Widgets.IconButton("##noteprev", FontAwesomeIcon.ChevronLeft, new Vector2(ImGui.GetFrameHeight()))) PrevPage();
         }
 
         ImGui.SameLine();
@@ -153,7 +154,7 @@ public class NotePreviewWindow : HfWindow
         ImGui.SameLine();
         using (Styles.GoldButton())
         {
-            if (ImGui.ArrowButton("##notenext", ImGuiDir.Right)) NextPage();
+            if (Widgets.IconButton("##notenext", FontAwesomeIcon.ChevronRight, new Vector2(ImGui.GetFrameHeight()))) NextPage();
         }
     }
 

@@ -73,7 +73,7 @@ public partial class ConfigWindow
             SectionRow();
             using (ButtonStyle())
             {
-                if (ImGui.Button("Reset order##loginorder"))
+                if (Widgets.Button(FontAwesomeIcon.Undo, "Reset order##loginorder"))
                 {
                     configuration.LoginInfoOrder = [0, 1, 2, 3, 4];
                     configuration.Save();
@@ -83,7 +83,7 @@ public partial class ConfigWindow
             ImGui.SameLine();
             using (ButtonStyle())
             {
-                if (ImGui.Button("Test##loginall"))
+                if (Widgets.Button(FontAwesomeIcon.Play, "Test##loginall"))
                 {
                     Async.CancelAndDispose(ref testAllCts);
                     testAllCts = new CancellationTokenSource();
@@ -122,7 +122,7 @@ public partial class ConfigWindow
             SectionRow();
             using (ButtonStyle())
             {
-                if (ImGui.Button("Test##accessory"))
+                if (Widgets.Button(FontAwesomeIcon.Play, "Test##accessory"))
                 {
                     Async.CancelAndDispose(ref accessoryCts);
                     accessoryCts = new CancellationTokenSource();

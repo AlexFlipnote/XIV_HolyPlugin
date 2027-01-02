@@ -129,7 +129,7 @@ public partial class ConfigWindow
                         ImGui.TableNextRow();
                         ImGui.TableSetColumnIndex(0);
                         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + numColW - ImGui.CalcTextSize(statNums[i]).X);
-                        ImGui.TextUnformatted(statNums[i]);
+                        Ui.GoldText(statNums[i]);
                         ImGui.TableSetColumnIndex(1);
                         ImGui.TextUnformatted(statLabels[i]);
                     }
@@ -140,7 +140,7 @@ public partial class ConfigWindow
                         ImGui.TableNextRow();
                         ImGui.TableSetColumnIndex(0);
                         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + numColW - ImGui.CalcTextSize(richestNum).X);
-                        ImGui.TextUnformatted(richestNum);
+                        Ui.GoldText(richestNum);
                         ImGui.TableSetColumnIndex(1);
                         ImGui.TextUnformatted($"is the highest gil amount, owned by {richest.Name} @ {richest.World}");
                     }
@@ -156,7 +156,7 @@ public partial class ConfigWindow
                         ImGui.TableNextRow();
                         ImGui.TableSetColumnIndex(0);
                         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + numColW - ImGui.CalcTextSize(num).X);
-                        ImGui.TextUnformatted(num);
+                        Ui.GoldText(num);
                         ImGui.TableSetColumnIndex(1);
                         ImGui.TextUnformatted(label);
                     }
@@ -252,35 +252,38 @@ public partial class ConfigWindow
         var all     = characterDb.GetAllCached();
         var days    = configuration.CharactersDbStaleDays;
         var stale   = StaleForBulkUpdate(all, days);
-        var skipped = all.Count - stale.Count;
-        var dayWord = days == 1 ? "day" : "days";
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        var tileW   = MathF.Min(150f, (ImGui.GetContentRegionAvail().X - 16f - spacing * 2f) / 3f);
+
+        SectionRow();
+        Widgets.Tile(stale.Count.ToString(), "stale", tileW);
+        ImGui.SameLine();
+        Widgets.Tile((all.Count - stale.Count).ToString(), "up to date", tileW);
+        ImGui.SameLine();
+        Widgets.Tile(all.Count.ToString(), "in total", tileW);
+        ImGui.Dummy(new Vector2(0, 2));
 
         ConfigInputInt("Days##dbstaledays", days, 0, 3650,
             v => configuration.CharactersDbStaleDays = v, width: 90,
             desc: "Only characters last seen longer ago than this get logged in");
-        ImGui.SameLine();
-        var busy = BulkRunBusyReason();
-        using (ButtonStyle())
-        {
-            using (ImRaii.Disabled(stale.Count == 0 || busy != null))
-            {
-                if (ImGui.Button($"Update stale characters ({stale.Count})##dbupdatestale"))
-                    characterUpdate.Start(stale);
-            }
-            if (busy != null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tooltip(busy);
-            ImGui.SameLine();
-            using (ImRaii.Disabled(all.Count == 0 || busy != null))
-            {
-                if (ImGui.Button($"Update all characters ({all.Count})##dbupdateall"))
-                    characterUpdate.Start(OrderForBulkUpdate(all));
-            }
-            if (busy != null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tooltip(busy);
-        }
 
         ImGui.Dummy(new Vector2(0, 2));
         SectionRow();
-        Ui.DimmedText(stale.Count == 0
-            ? $"All {all.Count} characters were seen within the last {days} {dayWord}, nothing is stale"
-            : $"{stale.Count} will be logged in, {skipped} skipped (seen within the last {days} {dayWord})");
+        var busy = BulkRunBusyReason();
+        using (Styles.PrimaryButton())
+        using (ImRaii.Disabled(stale.Count == 0 || busy != null))
+        {
+            if (Widgets.Button(FontAwesomeIcon.SyncAlt, stale.Count == 0 ? "Nothing is stale##dbupdatestale" : $"Update {stale.Count} stale##dbupdatestale"))
+                characterUpdate.Start(stale);
+        }
+        if (busy != null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tooltip(busy);
+        ImGui.SameLine();
+        using (Styles.GreyButton())
+        using (ImRaii.Disabled(all.Count == 0 || busy != null))
+        {
+            if (Widgets.Button(FontAwesomeIcon.Users, $"Update all {all.Count}##dbupdateall"))
+                characterUpdate.Start(OrderForBulkUpdate(all));
+        }
+        if (busy != null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tooltip(busy);
     }
 }

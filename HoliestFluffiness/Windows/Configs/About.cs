@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.Utility.Raii;
 
 namespace HoliestFluffiness.Windows;
 
@@ -81,32 +80,14 @@ public partial class ConfigWindow
             var isInstalled = Changelog.IsVersion(e.Tag, installed);
 
             SectionRow();
-            var flags = i == 0 ? ImGuiTreeNodeFlags.DefaultOpen : ImGuiTreeNodeFlags.None;
-            bool open;
-            using (ImRaii.PushColor(ImGuiCol.Text, isInstalled ? Theme.ColGold : Theme.ColWhite))
-            {
-                open = ImGui.TreeNodeEx($"{e.Tag}##changelog_{e.Tag}", flags);
-            }
+            var note = e.Date?.ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? "";
+            if (isInstalled) note = $"Installed   {note}";
+            if (i == 0) note = $"Latest   {note}";
 
-            if (e.Date is { } date)
-            {
-                ImGui.SameLine();
-                Ui.DimmedText(date.ToString("d MMM yyyy", CultureInfo.InvariantCulture));
-            }
-            if (i == 0)
-            {
-                ImGui.SameLine();
-                Ui.GoldText("Latest");
-            }
-            if (isInstalled)
-            {
-                ImGui.SameLine();
-                Ui.DimmedText("(installed)");
-            }
-
-            if (!open) continue;
+            if (!Widgets.Foldout($"changelog_{e.Tag}", e.Tag, i == 0, note, isInstalled ? Theme.ColGold : null, 8f)) continue;
+            ImGui.Indent(20f);
             DrawReleaseNotes(e);
-            ImGui.TreePop();
+            ImGui.Unindent(20f);
         }
     }
 

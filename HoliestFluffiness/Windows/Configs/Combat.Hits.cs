@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Game.Gui.FlyText;
 using HoliestFluffiness.Handlers;
 
@@ -102,7 +103,7 @@ public partial class ConfigWindow
         RowGap();
         using (ButtonStyle())
         {
-            if (ImGui.Button("Reset text to default##pvpkilltextreset"))
+            if (Widgets.Button(FontAwesomeIcon.Undo, "Reset text to default##pvpkilltextreset"))
             {
                 configuration.PvpKillTextScale  = Configuration.DefaultPvpKillTextScale;
                 configuration.PvpKillTextHeight = Configuration.DefaultPvpKillTextHeight;
@@ -142,7 +143,7 @@ public partial class ConfigWindow
                 rowMin.Y + (rowMax.Y - rowMin.Y - ImGui.GetFrameHeight()) * 0.5f));
             using (ButtonStyle())
             {
-                if (ImGui.Button($"Test##pvpkilltest{c.Id}")) pvpKillHandler.Test(c);
+                if (Widgets.Button(FontAwesomeIcon.Play, $"Test##pvpkilltest{c.Id}")) pvpKillHandler.Test(c);
             }
         }
         ImGui.Unindent(NestedIndent);
@@ -167,7 +168,7 @@ public partial class ConfigWindow
         ImGui.SameLine();
         using (ButtonStyle())
         {
-            if (ImGui.Button($"Test##{id}test"))
+            if (Widgets.Button(FontAwesomeIcon.Play, $"Test##{id}test"))
                 combatHitHandler.TestHit(testKind, showText, text, enabled, sound, defaultSound, vol);
         }
 
