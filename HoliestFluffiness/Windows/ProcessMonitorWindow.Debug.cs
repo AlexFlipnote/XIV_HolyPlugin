@@ -8,7 +8,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility.Raii;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility;
 using Dalamud.Plugin;
 using FFXIVClientStructs.FFXIV.Component.GUI;
@@ -256,10 +256,15 @@ public sealed partial class ProcessMonitorWindow
         var hooks  = HookRegistry.Snapshot();
         var faults = FeatureFaults.Snapshot();
 
-        if (ImGui.Button("Refresh")) RefreshDebug();
-        Ui.TooltipOnHover("Rescans sigs, rereads ClientStructs and checks Lifestream.");
-        ImGui.SameLine();
-        if (ImGui.Button("Copy debug info"))
+        bool copy;
+        using (Styles.GreyButton())
+        {
+            if (Widgets.Button(FontAwesomeIcon.SyncAlt, "Refresh##dbgrefresh")) RefreshDebug();
+            Ui.TooltipOnHover("Rescans sigs, rereads ClientStructs and checks Lifestream.");
+            ImGui.SameLine();
+            copy = Widgets.Button(FontAwesomeIcon.Copy, "Copy debug info##dbgcopy");
+        }
+        if (copy)
         {
             ImGui.SetClipboardText(BuildDebugReport(hooks, faults));
             Toasts.Show("hdebug", "Debug info copied to clipboard", Toasts.ShortSec);
@@ -278,21 +283,21 @@ public sealed partial class ProcessMonitorWindow
         // Features
         var states  = Features.Select(f => (Def: f, Health: FeatureHealth(f, hooks, faults, out var d), Detail: d)).ToList();
         var bad     = states.Count(s => s.Health is Health.Broken or Health.Degraded);
-        if (Header($"Features: {(bad == 0 ? "all healthy" : $"{bad} need attention")}###dbgFeatures", bad > 0, true))
+        if (Header("Features", bad == 0 ? "all healthy" : $"{bad} need attention", bad > 0, true))
             DrawFeatureTable(states);
 
         // Faults
-        if (Header($"Faults: {(faults.Count == 0 ? "none" : $"{faults.Count} reported")}###dbgFaults", faults.Count > 0, faults.Count > 0))
+        if (Header("Faults", $"{(faults.Count == 0 ? "none" : $"{faults.Count} reported")}", faults.Count > 0, faults.Count > 0))
             DrawFaultTable(faults);
 
         // Signatures
         var missing = sigResults!.Count(s => s.Address == 0);
-        if (Header($"Signatures: {(missing == 0 ? $"all {sigResults!.Count} found" : $"{missing} of {sigResults!.Count} missing")}###dbgSigs", missing > 0, missing > 0))
+        if (Header("Signatures", missing == 0 ? $"all {sigResults!.Count} found" : $"{missing} of {sigResults!.Count} missing", missing > 0, missing > 0))
             DrawSigTable();
 
         // Hooks
         var failed = hooks.Count(h => h.Hook == null);
-        if (Header($"Hooks: {(failed == 0 ? $"all {hooks.Count} created" : $"{failed} of {hooks.Count} failed")}###dbgHooks", failed > 0, failed > 0))
+        if (Header("Hooks", failed == 0 ? $"all {hooks.Count} created" : $"{failed} of {hooks.Count} failed", failed > 0, failed > 0))
             DrawHookTable(hooks);
 
         // ClientStructs
@@ -301,21 +306,18 @@ public sealed partial class ProcessMonitorWindow
         var csLabel = csError != null ? "unavailable"
             : csBroken == 0 ? $"all {csTotal} resolved"
             : $"{csBroken} of {csTotal} unresolved, {csUsedBroken} used by us";
-        if (Header($"ClientStructs: {csLabel}###dbgCs", csUsedBroken > 0 || csError != null, csUsedBroken > 0))
+        if (Header("ClientStructs", csLabel, csUsedBroken > 0 || csError != null, csUsedBroken > 0))
             DrawClientStructsTable();
 
         // Dependencies
         var ipcMissing = ipcResults?.Count(r => !r.Registered) ?? 0;
-        if (Header($"Lifestream: {lifestreamState}{(ipcMissing > 0 ? $", {ipcMissing} IPC missing" : "")}###dbgDeps", ipcMissing > 0, false))
+        if (Header("Lifestream", $"{lifestreamState}{(ipcMissing > 0 ? $", {ipcMissing} IPC missing" : "")}", ipcMissing > 0, false))
             DrawIpcTable();
     }
 
-    // Collapsing header whose label turns red when its section has a problem
-    private static bool Header(string label, bool problem, bool defaultOpen)
-    {
-        using (ImRaii.PushColor(ImGuiCol.Text, problem ? Theme.ColRed : Theme.ColGold))
-            return ImGui.CollapsingHeader(label, defaultOpen ? ImGuiTreeNodeFlags.DefaultOpen : ImGuiTreeNodeFlags.None);
-    }
+    // Turns red when its section has a problem
+    private static bool Header(string title, string state, bool problem, bool defaultOpen) =>
+        Widgets.Foldout($"dbg{title}", title, defaultOpen, state, problem ? Theme.ColRed : null);
 
     private static void DebugRow(string label, string value)
     {

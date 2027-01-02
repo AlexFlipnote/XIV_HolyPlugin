@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Utility;
 using HoliestFluffiness.Handlers;
 
@@ -261,10 +260,7 @@ public sealed partial class ProcessMonitorWindow
         Ui.SameLineRight(last);
         ImGui.TextUnformatted(last);
 
-        using (ImRaii.PushColor(ImGuiCol.PlotLines, Theme.ColPlot))
-        {
-            ImGui.PlotLines($"##{label}", data, data.Length, "", min, max, new Vector2(ImGui.GetContentRegionAvail().X, 50 * ImGuiHelpers.GlobalScale));
-        }
+        Widgets.Graph(data, min, max, new Vector2(ImGui.GetContentRegionAvail().X, 50 * ImGuiHelpers.GlobalScale), "");
     }
 
     private static string Bytes(long b) => TextFormat.Bytes(b);

@@ -16,6 +16,9 @@ public sealed partial class ProcessMonitorWindow : HfWindow
     private readonly ISigScanner           sigScanner;
     private readonly IDalamudPluginInterface pluginInterface;
 
+    private static readonly string[] TabNames = ["Plugins", "Sources", "Spikes", "Threads", "Injected", "I/O", "Memory", "Debug"];
+    private int tab;
+
     private string pluginSearch = "";
     private string sourceSearch = "";
     private bool   hideIdlePlugins;
@@ -48,11 +51,7 @@ public sealed partial class ProcessMonitorWindow : HfWindow
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
-    // Tabs follow the gold accent
     private protected override UiScope PushFrameStyle() => Styles.WindowTheme()
-        .Push(ImGuiCol.Tab,           Styles.Themed(Theme.ColPrimary, ImGuiCol.Tab))
-        .Push(ImGuiCol.TabHovered,    Styles.Themed(Theme.ColGoldMid, ImGuiCol.TabHovered))
-        .Push(ImGuiCol.TabActive,     Styles.Themed(Theme.ColGoldSub, ImGuiCol.TabActive))
         .PushStyle(ImGuiStyleVar.CellPadding,   UiConst.CellPadding);
 
     public override void OnOpen()  => handler.Start();
@@ -78,15 +77,19 @@ public sealed partial class ProcessMonitorWindow : HfWindow
         DrawMeters();
         ImGui.Spacing();
 
-        if (!ImGui.BeginTabBar("##hdbgTabs")) return;
-        if (ImGui.BeginTabItem("Plugins"))  { DrawPlugins();  ImGui.EndTabItem(); }
-        if (ImGui.BeginTabItem("Sources"))  { DrawSources();  ImGui.EndTabItem(); }
-        if (ImGui.BeginTabItem("Spikes"))   { DrawSpikes();   ImGui.EndTabItem(); }
-        if (ImGui.BeginTabItem("Threads"))  { DrawThreads();  ImGui.EndTabItem(); }
-        if (ImGui.BeginTabItem("Injected")) { DrawInjected(); ImGui.EndTabItem(); }
-        if (ImGui.BeginTabItem("I/O"))      { DrawIo();       ImGui.EndTabItem(); }
-        if (ImGui.BeginTabItem("Memory"))   { DrawMemory();   ImGui.EndTabItem(); }
-        if (ImGui.BeginTabItem("Debug"))    { DrawDebug();    ImGui.EndTabItem(); }
-        ImGui.EndTabBar();
+        tab = Widgets.Segmented("hdbgtabs", TabNames, tab);
+        ImGui.Spacing();
+
+        switch (TabNames[tab])
+        {
+            case "Plugins":  DrawPlugins();  break;
+            case "Sources":  DrawSources();  break;
+            case "Spikes":   DrawSpikes();   break;
+            case "Threads":  DrawThreads();  break;
+            case "Injected": DrawInjected(); break;
+            case "I/O":      DrawIo();       break;
+            case "Memory":   DrawMemory();   break;
+            case "Debug":    DrawDebug();    break;
+        }
     }
 }

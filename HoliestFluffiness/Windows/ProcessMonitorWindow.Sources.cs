@@ -119,8 +119,7 @@ public sealed partial class ProcessMonitorWindow
         var shown = rows.Where(MatchesSourceSearch).ToList();
         var count = countOverride >= 0 ? countOverride : rows.Count;
 
-        ImGui.SetNextItemOpen(open, ImGuiCond.Always);
-        open = ImGui.CollapsingHeader($"{title} ({count})##src{title}");
+        Widgets.Foldout($"src{title}", title, ref open, count.ToString());
         Ui.TooltipOnHover(tip);
         if (!open) return;
 
@@ -240,8 +239,7 @@ public sealed partial class ProcessMonitorWindow
         covered.Sort(CompareRepo);
 
         var pluginCount = rows.Select(r => r.InternalName).Distinct().Count();
-        ImGui.SetNextItemOpen(open, ImGuiCond.Always);
-        open = ImGui.CollapsingHeader($"Overlapping ({pluginCount})##srcOverlap");
+        Widgets.Foldout("srcOverlap", "Overlapping", ref open, pluginCount.ToString());
         if (ImGui.IsItemHovered())
             Ui.Tooltip("Plugins offered by more than one of your enabled repos, from the lists Dalamud's installer already downloaded.\n" +
                              "Handy for spotting repos that only mirror what another repo has.");
@@ -339,8 +337,7 @@ public sealed partial class ProcessMonitorWindow
     {
         var shown = repos.Where(r => sourceSearch.Length == 0 || r.Url.Contains(sourceSearch, StringComparison.OrdinalIgnoreCase)).ToList();
 
-        ImGui.SetNextItemOpen(open, ImGuiCond.Always);
-        open = ImGui.CollapsingHeader($"Unused third-party repos ({repos.Count})##srcUnused");
+        Widgets.Foldout("srcUnused", "Unused third-party repos", ref open, repos.Count.ToString());
         if (ImGui.IsItemHovered())
             Ui.Tooltip("Custom repos in Dalamud's settings that none of your installed plugins came from.\n" +
                              "Safe to remove unless you plan to install something from them.");

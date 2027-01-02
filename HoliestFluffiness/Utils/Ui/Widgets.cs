@@ -80,21 +80,21 @@ internal static class Widgets
     private static readonly Dictionary<string, bool> foldouts = [];
 
     // Remembers by itself whether it's open, until the plugin reloads
-    internal static bool Foldout(string id, string title, bool defaultOpen, string? note = null, Vector4? colour = null)
+    internal static bool Foldout(string id, string title, bool defaultOpen, string? note = null, Vector4? colour = null, float inset = 0f)
     {
         var open = foldouts.GetValueOrDefault(id, defaultOpen);
-        Foldout(id, title, ref open, note, colour);
+        Foldout(id, title, ref open, note, colour, inset);
         foldouts[id] = open;
         return open;
     }
 
     // Same look as a feature row in the settings. The click area is the last item, so a tooltip can follow.
-    internal static bool Foldout(string id, string title, ref bool open, string? note = null, Vector4? colour = null)
+    internal static bool Foldout(string id, string title, ref bool open, string? note = null, Vector4? colour = null, float inset = 0f)
     {
         var height = ImGui.GetTextLineHeight() + 10f;
         bool clicked;
         using (ImRaii.PushColor(ImGuiCol.Button, Theme.Fade(Theme.ColCard)).Push(ImGuiCol.ButtonHovered, Theme.ColCardHov).Push(ImGuiCol.ButtonActive, Theme.ColCardHov))
-            clicked = ImGui.Button($"##{id}", new Vector2(MathF.Max(80f, ImGui.GetContentRegionAvail().X), height));
+            clicked = ImGui.Button($"##{id}", new Vector2(MathF.Max(80f, ImGui.GetContentRegionAvail().X - inset), height));
         if (clicked) open = !open;
 
         var min = ImGui.GetItemRectMin();
@@ -224,7 +224,7 @@ internal static class Widgets
         OverlayDraw.DrawTextShadowed(ImGui.GetWindowDrawList(), label, pos + (size - ImGui.CalcTextSize(label)) / 2f, 2);
     }
 
-    // A row of buttons where one is picked.
+    // A row of buttons where one is picked. Wraps when the window is too narrow.
     internal static int Segmented(string id, string[] names, int selected)
     {
         var padX = ImGui.GetStyle().FramePadding.X;
@@ -232,10 +232,11 @@ internal static class Widgets
             .Push(ImGuiStyleVar.FrameRounding, UiConst.Rounding);
         for (var i = 0; i < names.Length; i++)
         {
-            if (i > 0) ImGui.SameLine();
+            var width = ImGui.CalcTextSize(names[i]).X + padX * 2f + 6f;
+            if (i > 0) FlowLine(width, 2f);
             using (i == selected ? Styles.GoldButton() : Styles.GreyButton())
             {
-                if (ImGui.Button($"{names[i]}##{id}", new Vector2(ImGui.CalcTextSize(names[i]).X + padX * 2f + 6f, 0)))
+                if (ImGui.Button($"{names[i]}##{id}", new Vector2(width, 0)))
                     selected = i;
             }
         }

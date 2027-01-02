@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Utility;
 using HoliestFluffiness.Handlers;
@@ -112,7 +113,7 @@ public sealed partial class ProcessMonitorWindow
         ImGui.SameLine();
         using (Styles.GreyButton())
         {
-            if (ImGui.Button("Clear")) handler.ClearSpikes();
+            if (Widgets.Button(FontAwesomeIcon.Eraser, "Clear##spikeclear")) handler.ClearSpikes();
         }
 
         var typical = handler.TypicalFrameMs();
@@ -123,13 +124,10 @@ public sealed partial class ProcessMonitorWindow
         if (ft.Length > 1)
         {
             var max = Math.Max(handler.SpikeThresholdMs * 1.5f, ft.Max() * 1.1f);
-            using (ImRaii.PushColor(ImGuiCol.PlotLines, Theme.ColPlot))
-            {
-                ImGui.PlotLines("##frametimes", ft, ft.Length, "", 0f, max, new Vector2(ImGui.GetContentRegionAvail().X, 60 * ImGuiHelpers.GlobalScale));
-            }
+            Widgets.Graph(ft, 0f, max, new Vector2(ImGui.GetContentRegionAvail().X, 60 * ImGuiHelpers.GlobalScale), "ms");
             var min = ImGui.GetItemRectMin();
             var mx  = ImGui.GetItemRectMax();
-            var y   = mx.Y - (mx.Y - min.Y) * (handler.SpikeThresholdMs / max);
+            var y   = mx.Y - 3f - (mx.Y - min.Y - 6f) * (handler.SpikeThresholdMs / max);
             ImGui.GetWindowDrawList().AddLine(new Vector2(min.X, y), new Vector2(mx.X, y), ImGui.GetColorU32(Theme.ColRed with { W = 0.6f }));
         }
 

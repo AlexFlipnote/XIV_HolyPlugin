@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility.Raii;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility;
 using HoliestFluffiness.Handlers;
 
@@ -36,7 +36,7 @@ public sealed partial class ProcessMonitorWindow
         ImGui.SameLine();
         using (Styles.GreyButton())
         {
-            if (ImGui.Button("Reset peaks")) handler.ResetStats();
+            if (Widgets.Button(FontAwesomeIcon.Undo, "Reset peaks")) handler.ResetStats();
         }
         if (ImGui.IsItemHovered())
             Ui.Tooltip("Clears Dalamud's draw and update history, so peaks from loading screens or plugin startup drop out.");
@@ -45,7 +45,7 @@ public sealed partial class ProcessMonitorWindow
         var frozen = frozenPlugins != null;
         using (frozen ? Styles.BlueButton() : Styles.GreyButton())
         {
-            if (ImGui.Button(frozen ? "Unfreeze##hdbgFreeze" : "Freeze##hdbgFreeze"))
+            if (Widgets.Button(frozen ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause, frozen ? "Unfreeze##hdbgFreeze" : "Freeze##hdbgFreeze"))
                 frozenPlugins = frozen ? null : handler.Plugins;
         }
         if (ImGui.IsItemHovered())
@@ -257,11 +257,9 @@ public sealed partial class ProcessMonitorWindow
 
         float lo = data.Min(), hi = data.Max();
         var pad = Math.Max(0.5f, (hi - lo) * 0.2f);
-        using (ImRaii.PushColor(ImGuiCol.PlotLines, Theme.ColPlot).Push(ImGuiCol.FrameBg, Vector4.Zero))
-        {
-            ImGui.PlotLines($"##trend{p.InternalName}", data, data.Length, growth, Math.Max(0, lo - pad), hi + pad,
-                            new Vector2(ImGui.GetContentRegionAvail().X, ImGui.GetTextLineHeight()));
-        }
+        Widgets.Graph(data, Math.Max(0, lo - pad), hi + pad, new Vector2(ImGui.GetContentRegionAvail().X, ImGui.GetTextLineHeight()), "MB");
+        var centre = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2f;
+        OverlayDraw.DrawTextShadowed(ImGui.GetWindowDrawList(), growth, centre - ImGui.CalcTextSize(growth) / 2f, 1);
     }
 
     private static int GpuRank(PluginStatRow p) => p.GpuHooks.Length > 0 ? 2 : p.GpuTypes.Length > 0 ? 1 : 0;

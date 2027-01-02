@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Utility;
 using HoliestFluffiness.Handlers;
@@ -82,7 +83,8 @@ public sealed partial class ProcessMonitorWindow
         // Copy report, pinned to the right end of the Net row
         const string copyLabel = "Copy report";
         var pad  = new Vector2(12f, 3f) * ImGuiHelpers.GlobalScale;
-        var btnW = ImGui.CalcTextSize(copyLabel).X + pad.X * 2;
+        float btnW;
+        using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, pad)) btnW = Widgets.ButtonWidth(copyLabel);
         ImGui.SameLine();
         var off = ImGui.GetContentRegionAvail().X - btnW - 4f * ImGuiHelpers.GlobalScale;
         if (off > 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + off);
@@ -91,7 +93,7 @@ public sealed partial class ProcessMonitorWindow
         using (Styles.GoldButton())
         using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, pad))
         {
-            if (ImGui.Button(copyLabel))
+            if (Widgets.Button(FontAwesomeIcon.Copy, copyLabel))
             {
                 ImGui.SetClipboardText(BuildReport());
                 Toasts.Show("hdebug", "Report copied to clipboard", Toasts.ShortSec);
