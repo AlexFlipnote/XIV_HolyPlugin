@@ -95,6 +95,40 @@ internal static class Widgets
         OverlayDraw.DrawTextShadowed(ImGui.GetWindowDrawList(), label, pos + (size - ImGui.CalcTextSize(label)) / 2f, 2);
     }
 
+    // A row of buttons where one is picked.
+    internal static int Segmented(string id, string[] names, int selected)
+    {
+        var padX = ImGui.GetStyle().FramePadding.X;
+        using var style = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(2f, ImGui.GetStyle().ItemSpacing.Y))
+            .Push(ImGuiStyleVar.FrameRounding, UiConst.Rounding);
+        for (var i = 0; i < names.Length; i++)
+        {
+            if (i > 0) ImGui.SameLine();
+            using (i == selected ? Styles.GoldButton() : Styles.GreyButton())
+            {
+                if (ImGui.Button($"{names[i]}##{id}", new Vector2(ImGui.CalcTextSize(names[i]).X + padX * 2f + 6f, 0)))
+                    selected = i;
+            }
+        }
+        return selected;
+    }
+
+    internal static float SegmentedWidth(string[] names)
+    {
+        var width = 0f;
+        foreach (var name in names) width += ImGui.CalcTextSize(name).X + ImGui.GetStyle().FramePadding.X * 2f + 8f;
+        return width;
+    }
+
+    // Takes its colours from whatever button style is pushed
+    internal static bool IconButton(string id, FontAwesomeIcon icon, Vector2 size)
+    {
+        var clicked = ImGui.Button(id, size);
+        Icon(ImGui.GetWindowDrawList(), icon, (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2f,
+            ImGui.GetStyle().Colors[(int)ImGuiCol.Text], 0.85f);
+        return clicked;
+    }
+
     // A big number over what it means, in a sunken box
     internal static void Tile(string value, string label, float width)
     {

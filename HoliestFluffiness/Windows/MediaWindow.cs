@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility.Raii;
+using Dalamud.Interface;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Plugin.Services;
 using HoliestFluffiness.Handlers;
@@ -267,14 +267,7 @@ public class MediaWindow : HfPopupWindow, IDisposable
             ? $"{TextFormat.Clock(song.Duration * scrubFraction)} / {TextFormat.Clock(song.Duration)}"
             : song.TimeText;
 
-        // Gold fill to match the rest of the plugin; the time is drawn with an outline on top so it
-        // stays readable over both the gold and the dark part of the bar
-        using (ImRaii.PushColor(ImGuiCol.PlotHistogram, Theme.ColGold, Theme.UseCustom)
-                     .Push(ImGuiCol.FrameBg, Theme.ColGoldSub, Theme.UseCustom))
-            ImGui.ProgressBar(fraction, size, "");
-
-        var labelSize = ImGui.CalcTextSize(label);
-        OverlayDraw.DrawTextShadowed(ImGui.GetWindowDrawList(), label, pos + (size - labelSize) / 2f, 2);
+        Widgets.Bar(fraction, size, label);
 
         if (!song.CanSeek) return;
 
@@ -305,7 +298,7 @@ public class MediaWindow : HfPopupWindow, IDisposable
 
         using (Styles.GreyButton())
         {
-            if (ImGui.Button("<<##hfmediaprev", size))
+            if (Widgets.IconButton("##hfmediaprev", FontAwesomeIcon.StepBackward, size))
                 media.Send(MediaAction.Previous);
         }
 
@@ -313,14 +306,14 @@ public class MediaWindow : HfPopupWindow, IDisposable
         // Green while playing, gold while paused, so the state reads at a glance
         using (song.IsPlaying ? Styles.GreenButton() : Styles.GoldButton())
         {
-            if (ImGui.Button((song.IsPlaying ? "II" : ">") + "##hfmediatoggle", size))
+            if (Widgets.IconButton("##hfmediatoggle", song.IsPlaying ? FontAwesomeIcon.Pause : FontAwesomeIcon.Play, size))
                 media.Send(MediaAction.TogglePlayPause);
         }
 
         ImGui.SameLine(0, 8f);
         using (Styles.GreyButton())
         {
-            if (ImGui.Button(">>##hfmedianext", size))
+            if (Widgets.IconButton("##hfmedianext", FontAwesomeIcon.StepForward, size))
                 media.Send(MediaAction.Next);
         }
     }

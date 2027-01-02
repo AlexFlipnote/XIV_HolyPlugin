@@ -91,7 +91,7 @@ public class NotePreviewWindow : HfWindow
         UpdateTitle();
     }
 
-    private protected override UiScope PushFrameStyle() => Styles.ChartWindowTheme();
+    private protected override UiScope PushFrameStyle() => Styles.ChartWindowTheme().PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding);
 
     public override void Draw()
     {

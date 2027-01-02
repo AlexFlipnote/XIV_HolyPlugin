@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility.Raii;
+using Dalamud.Interface;
 using Dalamud.Plugin.Services;
 using HoliestFluffiness.Handlers;
 using Lumina.Excel.Sheets;
@@ -59,6 +59,7 @@ public sealed partial class NotesWindow : HfThemedWindow
 
     public override void Draw()
     {
+        DrawFilter();
         var visibleNotes = GetFilteredNotes();
         CloseEditPanelIfEditedNoteHidden(visibleNotes);
 
@@ -139,7 +140,7 @@ public sealed partial class NotesWindow : HfThemedWindow
 
         if (notes.Count == 0)
         {
-            DrawEmptyState(listH);
+            Ui.EmptyState("##notesempty", filter == Filter.All && searchText.Length == 0 ? "No notes yet." : "No notes match.", listH);
             return;
         }
 
@@ -149,50 +150,33 @@ public sealed partial class NotesWindow : HfThemedWindow
         ImGui.EndChild();
     }
 
-    // One invisible Selectable spanning all lines with the text drawn on top, so the entry hovers as one row.
     private void DrawNoteRow(NoteRecord n)
     {
-        var isSelected  = selectedId == n.Id;
-        var lineH       = ImGui.GetTextLineHeight();
-        const float topPad = 3f, lineGap = 2f, bottomPad = 3f, indent = 8f;
-        var hasDutyLine = n.DutyId != null;
-        var lineCount   = hasDutyLine ? 3 : 2;
-        var rowH = topPad + lineH * lineCount + lineGap * (lineCount - 1) + bottomPad;
+        var isSelected = selectedId == n.Id;
+        var lineH      = ImGui.GetTextLineHeight();
 
-        var rowStart = ImGui.GetCursorPos();
-
-        bool clicked;
-        using (ImRaii.PushColor(ImGuiCol.Header,        isSelected ? Theme.ColGoldMid : Vector4.Zero).Push(ImGuiCol.HeaderHovered, Theme.ColGoldSub).Push(ImGuiCol.HeaderActive,  Theme.ColGoldMid))
-        {
-            // No SpanAllColumns: it's meant for tables and breaks scroll-wheel hit-testing in a plain child.
-            clicked = ImGui.Selectable($"##noterow{n.Id}", isSelected, ImGuiSelectableFlags.None, new Vector2(0, rowH));
-        }
-
+        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
+        var clicked = Widgets.Card($"##noterow{n.Id}", lineH * 2f + 14f, isSelected, out var min, out var max);
         if (clicked)
             SelectNote(isSelected ? null : n.Id);
         if (ImGui.IsItemHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
             ImGui.OpenPopup($"##notectx{n.Id}");
-        DrawContextMenu(n);
 
-        var rowEnd = ImGui.GetCursorPos();
-
-        // Gold = will auto-show in popouts ("Popout" setting on), plain white = won't
-        ImGui.SetCursorPos(new Vector2(rowStart.X + indent, rowStart.Y + topPad));
-        Ui.ColoredText(n.Enabled ? Theme.ColGold : Theme.ColWhite, n.Pinned ? $"* {n.Title}" : n.Title);
-
-        var scopeY = rowStart.Y + topPad + lineH + lineGap;
-        ImGui.SetCursorPos(new Vector2(rowStart.X + indent, scopeY));
-        Ui.DimmedText(NoteScopeLine(n));
-
-        if (hasDutyLine)
+        var dl    = ImGui.GetWindowDrawList();
+        var right = max.X - 10f;
+        if (n.Pinned)
         {
-            // Muted gold so the duty line reads as a tag, distinct from the scope line.
-            ImGui.SetCursorPos(new Vector2(rowStart.X + indent, scopeY + lineH + lineGap));
-            Ui.ColoredText(Theme.ColWhiteDim, $"- {DutyName(n.DutyId!.Value)}");
+            Widgets.Icon(dl, FontAwesomeIcon.Thumbtack, new Vector2(max.X - 16f, (min.Y + max.Y) / 2f), Theme.ColWhiteDim, 0.8f);
+            right -= 20f;
         }
 
-        ImGui.SetCursorPos(rowEnd);
-        ImGui.Spacing();
+        // Gold = will auto-show in popouts ("Popout" setting on), plain white = won't
+        var room = right - min.X - 10f;
+        dl.AddText(new Vector2(min.X + 10f, min.Y + 6f), ImGui.GetColorU32(n.Enabled ? Theme.ColGold : Theme.ColWhite), Widgets.Ellipsize(n.Title, room));
+        var line = n.DutyId is int duty ? $"{DutyName(duty)}, {NoteScopeLine(n)}" : NoteScopeLine(n);
+        dl.AddText(new Vector2(min.X + 10f, min.Y + 8f + lineH), ImGui.GetColorU32(Theme.ColWhiteDim), Widgets.Ellipsize(line, room));
+
+        DrawContextMenu(n);
     }
 
     private void DrawContextMenu(NoteRecord n)
@@ -257,18 +241,6 @@ public sealed partial class NotesWindow : HfThemedWindow
         return allDuties;
     }
 
-    // Reserves the same height the list would have used, so the footer never shifts
-    private static void DrawEmptyState(float height)
-    {
-        ImGui.BeginChild("##notesempty", new Vector2(0, height));
-        const string text = "No notes yet.";
-        var avail = ImGui.GetContentRegionAvail();
-        var size  = ImGui.CalcTextSize(text);
-        ImGui.SetCursorPos(new Vector2(Math.Max(0, (avail.X - size.X) / 2f), Math.Max(0, (avail.Y - size.Y) / 2f)));
-        Ui.DimmedText(text);
-        ImGui.EndChild();
-    }
-
     // ── Footer ────────────────────────────────────────────────────────────────
 
     private void DrawFooter()
@@ -277,51 +249,23 @@ public sealed partial class NotesWindow : HfThemedWindow
         const float  margin       = 8f;
 
         ImGui.SetCursorPosX(margin);
-        using (Styles.GoldButton())
+        using (Styles.PrimaryButton())
         {
             if (ImGui.Button(newNoteLabel))
                 CreateNote();
         }
 
         ImGui.SameLine();
-        using (Styles.SearchInput())
-        {
-            var searchW = ImGui.GetContentRegionAvail().X - margin;
-            ImGui.SetNextItemWidth(searchW);
-            ImGui.InputTextWithHint("##notessearch", SearchHint(), ref searchText, 64);
-        }
-
-        // Right-click the search box to pick a filter; the hint text shows the active one.
-        if (ImGui.IsItemHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
-            ImGui.OpenPopup("##notesfilterpopup");
-        DrawFilterPopup();
+        Widgets.SearchField("##notessearch", "Search...", ref searchText, ImGui.GetContentRegionAvail().X - margin);
     }
 
-    private static string FilterLabel(Filter f) => f switch
-    {
-        Filter.Global    => "Global",
-        Filter.Character => "This Character",
-        Filter.Duty      => "Duty-bound",
-        _                => "All Notes",
-    };
+    private static readonly string[] FilterNames = ["All", "Global", "This character", "Duty"]; // same order as Filter
 
-    private string SearchHint() => filter switch
+    private void DrawFilter()
     {
-        Filter.Global    => "Search global notes...",
-        Filter.Character => "Search this character's notes...",
-        Filter.Duty      => "Search duty-bound notes...",
-        _                => "Search... (right-click to filter)",
-    };
-
-    private void DrawFilterPopup()
-    {
-        if (ImGui.BeginPopup("##notesfilterpopup"))
-        {
-            foreach (var tab in Enum.GetValues<Filter>())
-                if (ImGui.Selectable(FilterLabel(tab), filter == tab))
-                    filter = tab;
-            ImGui.EndPopup();
-        }
+        ImGui.Dummy(new Vector2(0, 2));
+        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
+        filter = (Filter)Widgets.Segmented("notesfilter", FilterNames, (int)filter);
     }
 
     private void CreateNote()

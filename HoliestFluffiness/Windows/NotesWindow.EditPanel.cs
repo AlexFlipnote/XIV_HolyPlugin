@@ -16,13 +16,15 @@ public sealed partial class NotesWindow
         DrawEditHeader();
 
         ImGui.SetNextItemWidth(-1);
-        dirty |= ImGui.InputText("##notetitle", ref editTitle, 128);
+        using (Styles.SearchInput())
+            dirty |= ImGui.InputText("##notetitle", ref editTitle, 128);
         ImGui.Spacing();
 
         // Only the bottom action row is left below the content box, so this reserve is exact.
         var footerH  = ImGui.GetFrameHeightWithSpacing();
         var contentH = Math.Max(80f, ImGui.GetContentRegionAvail().Y - footerH);
-        dirty |= ImGui.InputTextMultiline("##notecontent", ref editContent, 4000, new Vector2(-1, contentH));
+        using (Styles.SearchInput())
+            dirty |= ImGui.InputTextMultiline("##notecontent", ref editContent, 4000, new Vector2(-1, contentH));
 
         DrawBottomRow();
     }
@@ -30,8 +32,7 @@ public sealed partial class NotesWindow
     // Title left, duty button pinned top-right.
     private void DrawEditHeader()
     {
-        ImGui.AlignTextToFramePadding();
-        Ui.GoldText(isDraft ? "Create Note" : "Edit Note");
+        Ui.Title(isDraft ? "Create Note" : "Edit Note");
 
         var dutyLabel = editDutyId is int boundId ? DutyName(boundId) : "General note";
         var dutyBtnW  = ImGui.CalcTextSize(dutyLabel).X + ImGui.GetStyle().FramePadding.X * 2;
@@ -51,8 +52,6 @@ public sealed partial class NotesWindow
         }
 
         DrawDutyPickerPopup();
-
-        ImGui.Separator();
         ImGui.Spacing();
     }
 
@@ -60,7 +59,7 @@ public sealed partial class NotesWindow
     {
         const float saveW = 70f, settingsW = 80f, gap = 8f;
 
-        using (Styles.GoldButton())
+        using (Styles.PrimaryButton())
         {
             if (ImGui.Button("Save", new Vector2(saveW, 0)))
                 SaveIfDirty();
@@ -160,8 +159,7 @@ public sealed partial class NotesWindow
                     ImGui.Separator();
                 }
 
-                ImGui.SetNextItemWidth(-1);
-                ImGui.InputTextWithHint("##dutypickersearch", "Search duties...", ref dutyPickerSearch, 64);
+                Widgets.SearchField("##dutypickersearch", "Search duties...", ref dutyPickerSearch, -1f);
 
                 ImGui.BeginChild("##dutypickerlist", new Vector2(0, 220));
                 foreach (var duty in GetAllDuties())

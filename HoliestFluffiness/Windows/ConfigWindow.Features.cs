@@ -158,26 +158,14 @@ public partial class ConfigWindow
     // All / On / Off, pushed to the right end of the title line
     private void DrawFeatureFilter()
     {
-        var padX  = ImGui.GetStyle().FramePadding.X;
         var names = Enum.GetNames<FeatureFilter>();
-        var width = 0f;
-        foreach (var name in names) width += ImGui.CalcTextSize(name).X + padX * 2f + 8f;
+        var width = Widgets.SegmentedWidth(names);
 
         ImGui.SameLine();
         var x = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - width - FeatureInset;
         if (x < ImGui.GetCursorPosX()) ImGui.NewLine(); // too narrow to share the line
         else ImGui.SetCursorPosX(x);
 
-        using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(2f, ImGui.GetStyle().ItemSpacing.Y));
-        for (var i = 0; i < names.Length; i++)
-        {
-            if (i > 0) ImGui.SameLine();
-            var selected = (int)featureFilter == i;
-            using (selected ? ButtonStyle() : Styles.GreyButton())
-            {
-                if (ImGui.Button($"{names[i]}##featurefilter", new Vector2(ImGui.CalcTextSize(names[i]).X + padX * 2f + 6f, 0)))
-                    featureFilter = (FeatureFilter)i;
-            }
-        }
+        featureFilter = (FeatureFilter)Widgets.Segmented("featurefilter", names, (int)featureFilter);
     }
 }
