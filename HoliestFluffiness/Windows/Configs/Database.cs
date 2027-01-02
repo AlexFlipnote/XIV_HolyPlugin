@@ -74,99 +74,102 @@ public partial class ConfigWindow
                 "from the character you are on into another one. Their old files are backed up first.");
 
             DrawUpdater();
-
-            ImGui.Dummy(new Vector2(0, 8));
-            ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-            Ui.GoldText("Did you know?");
-            ImGui.Dummy(new Vector2(0, 2));
-            SectionRow();
-
-            var stats         = characterDb.GetStats();
-            var count         = stats.Count;
-            var totalGil      = stats.TotalGil;
-            var totalMgp      = stats.TotalMgp;
-            var withFc        = stats.WithFc;
-            var uniqueFc      = stats.UniqueFc;
-            var uniqueFcHouse = stats.UniqueFcHouse;
-            var withHouse     = stats.WithPrivateHouse;
-            var loneWolves    = count - withFc;
-            var withStory     = stats.WithSearchInfo;
-            var richest       = stats.Richest;
-            var avgGil        = stats.AverageGil;
-            var totalCeruleum = stats.InventoryTotals.GetValueOrDefault(10155u);
-            var totalMagitek  = stats.InventoryTotals.GetValueOrDefault(10373u);
-            var totalFcPoints = stats.TotalFcPoints;
-
-            var shorten  = configuration.CharactersDbShortenNumbers;
-            var statNums = new[]
-            {
-                FormatStatNum(count, shorten), FormatStatNum(withFc, shorten), FormatStatNum(loneWolves, shorten),
-                FormatStatNum(uniqueFcHouse, shorten), FormatStatNum(withHouse, shorten), FormatStatNum(withStory, shorten),
-                FormatStatNum(totalGil, shorten), FormatStatNum(avgGil, shorten),
-            };
-            var statLabels = new[]
-            {
-                $"character{(count == 1 ? "" : "s")} are indexed",
-                $"are in a free company ({uniqueFc:N0} being unique)",
-                $"lone {(loneWolves == 1 ? "wolf roams" : "wolves roam")} without a free company",
-                $"free {(uniqueFcHouse == 1 ? "company has" : "companies have")} a house",
-                $"character{(withHouse == 1 ? "" : "s")} have a private house",
-                $"character{(withStory == 1 ? "" : "s")} have written their search comment",
-                "gil is spread across all your characters",
-                "is the average gil per character",
-            };
-
-            var numColW = statNums.Max(n => ImGui.CalcTextSize(n).X) + 4f;
-            using (ImRaii.PushColor(ImGuiCol.Text, Theme.ColWhiteDim))
-            {
-                if (ImGui.BeginTable("##dbstats", 2))
-                {
-                    ImGui.TableSetupColumn("##n", ImGuiTableColumnFlags.WidthFixed, numColW);
-                    ImGui.TableSetupColumn("##l", ImGuiTableColumnFlags.WidthStretch);
-
-                    for (var i = 0; i < statNums.Length; i++)
-                    {
-                        ImGui.TableNextRow();
-                        ImGui.TableSetColumnIndex(0);
-                        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + numColW - ImGui.CalcTextSize(statNums[i]).X);
-                        Ui.GoldText(statNums[i]);
-                        ImGui.TableSetColumnIndex(1);
-                        ImGui.TextUnformatted(statLabels[i]);
-                    }
-
-                    if (richest != null)
-                    {
-                        var richestNum = FormatStatNum(richest.Gil, shorten);
-                        ImGui.TableNextRow();
-                        ImGui.TableSetColumnIndex(0);
-                        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + numColW - ImGui.CalcTextSize(richestNum).X);
-                        Ui.GoldText(richestNum);
-                        ImGui.TableSetColumnIndex(1);
-                        ImGui.TextUnformatted($"is the highest gil amount, owned by {richest.Name} @ {richest.World}");
-                    }
-
-                    foreach (var (num, label) in new[]
-                    {
-                        (FormatStatNum(totalMgp, shorten), "MGP across all your characters"),
-                        (FormatStatNum(totalFcPoints, shorten), "FC points earned across your unique free companies"),
-                        (FormatStatNum(totalCeruleum, shorten), "Ceruleum Tanks across all your characters"),
-                        (FormatStatNum(totalMagitek, shorten), "Magitek Repair Materials across all your characters"),
-                    })
-                    {
-                        ImGui.TableNextRow();
-                        ImGui.TableSetColumnIndex(0);
-                        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + numColW - ImGui.CalcTextSize(num).X);
-                        Ui.GoldText(num);
-                        ImGui.TableSetColumnIndex(1);
-                        ImGui.TextUnformatted(label);
-                    }
-
-                    ImGui.EndTable();
-                }
-            }
+            DrawDatabaseStats();
         }
 
         EndSection(10);
+    }
+
+    private void DrawDatabaseStats()
+    {
+        if (!FeatureRow("dbstats", "Did you know?", "Fun numbers about all your characters put together.",
+                false, null, null, true, true)) return;
+
+        var stats         = characterDb.GetStats();
+        var count         = stats.Count;
+        var totalGil      = stats.TotalGil;
+        var totalMgp      = stats.TotalMgp;
+        var withFc        = stats.WithFc;
+        var uniqueFc      = stats.UniqueFc;
+        var uniqueFcHouse = stats.UniqueFcHouse;
+        var withHouse     = stats.WithPrivateHouse;
+        var loneWolves    = count - withFc;
+        var withStory     = stats.WithSearchInfo;
+        var richest       = stats.Richest;
+        var avgGil        = stats.AverageGil;
+        var totalCeruleum = stats.InventoryTotals.GetValueOrDefault(10155u);
+        var totalMagitek  = stats.InventoryTotals.GetValueOrDefault(10373u);
+        var totalFcPoints = stats.TotalFcPoints;
+
+        var shorten  = configuration.CharactersDbShortenNumbers;
+        var statNums = new[]
+        {
+            FormatStatNum(count, shorten), FormatStatNum(withFc, shorten), FormatStatNum(loneWolves, shorten),
+            FormatStatNum(uniqueFcHouse, shorten), FormatStatNum(withHouse, shorten), FormatStatNum(withStory, shorten),
+            FormatStatNum(totalGil, shorten), FormatStatNum(avgGil, shorten),
+        };
+        var statLabels = new[]
+        {
+            $"character{(count == 1 ? "" : "s")} are indexed",
+            $"are in a free company ({uniqueFc:N0} being unique)",
+            $"lone {(loneWolves == 1 ? "wolf roams" : "wolves roam")} without a free company",
+            $"free {(uniqueFcHouse == 1 ? "company has" : "companies have")} a house",
+            $"character{(withHouse == 1 ? "" : "s")} have a private house",
+            $"character{(withStory == 1 ? "" : "s")} have written their search comment",
+            "gil is spread across all your characters",
+            "is the average gil per character",
+        };
+
+        var numColW = statNums.Max(n => ImGui.CalcTextSize(n).X) + 4f;
+        using (ImRaii.PushColor(ImGuiCol.Text, Theme.ColWhiteDim))
+        {
+            SectionRow();
+            if (ImGui.BeginTable("##dbstats", 2, ImGuiTableFlags.None, new Vector2(featureRight - ImGui.GetCursorScreenPos().X, 0)))
+            {
+                ImGui.TableSetupColumn("##n", ImGuiTableColumnFlags.WidthFixed, numColW);
+                ImGui.TableSetupColumn("##l", ImGuiTableColumnFlags.WidthStretch);
+
+                for (var i = 0; i < statNums.Length; i++)
+                {
+                    ImGui.TableNextRow();
+                    ImGui.TableSetColumnIndex(0);
+                    ImGui.SetCursorPosX(ImGui.GetCursorPosX() + numColW - ImGui.CalcTextSize(statNums[i]).X);
+                    Ui.GoldText(statNums[i]);
+                    ImGui.TableSetColumnIndex(1);
+                    ImGui.TextUnformatted(statLabels[i]);
+                }
+
+                if (richest != null)
+                {
+                    var richestNum = FormatStatNum(richest.Gil, shorten);
+                    ImGui.TableNextRow();
+                    ImGui.TableSetColumnIndex(0);
+                    ImGui.SetCursorPosX(ImGui.GetCursorPosX() + numColW - ImGui.CalcTextSize(richestNum).X);
+                    Ui.GoldText(richestNum);
+                    ImGui.TableSetColumnIndex(1);
+                    ImGui.TextUnformatted($"is the highest gil amount, owned by {richest.Name} @ {richest.World}");
+                }
+
+                foreach (var (num, label) in new[]
+                {
+                    (FormatStatNum(totalMgp, shorten), "MGP across all your characters"),
+                    (FormatStatNum(totalFcPoints, shorten), "FC points earned across your unique free companies"),
+                    (FormatStatNum(totalCeruleum, shorten), "Ceruleum Tanks across all your characters"),
+                    (FormatStatNum(totalMagitek, shorten), "Magitek Repair Materials across all your characters"),
+                })
+                {
+                    ImGui.TableNextRow();
+                    ImGui.TableSetColumnIndex(0);
+                    ImGui.SetCursorPosX(ImGui.GetCursorPosX() + numColW - ImGui.CalcTextSize(num).X);
+                    Ui.GoldText(num);
+                    ImGui.TableSetColumnIndex(1);
+                    ImGui.TextUnformatted(label);
+                }
+
+                ImGui.EndTable();
+            }
+        }
+        EndFeature();
     }
 
     // Beside the big section title, nudged down so it sits on the title's middle
@@ -240,30 +243,17 @@ public partial class ConfigWindow
 
     private void DrawUpdater()
     {
-        ImGui.Dummy(new Vector2(0, 8));
-        SectionRow();
-        Ui.GoldText("Updater");
-        SectionRow();
-        DimWrapped("Logs into your characters one by one to refresh their info. " +
-            "Stale only picks characters not seen within the set amount of days, plus any that were " +
-            "only spotted on the character select screen and never logged into.");
-        ImGui.Dummy(new Vector2(0, 2));
+        var all   = characterDb.GetAllCached();
+        var days  = configuration.CharactersDbStaleDays;
+        var stale = StaleForBulkUpdate(all, days);
 
-        var all     = characterDb.GetAllCached();
-        var days    = configuration.CharactersDbStaleDays;
-        var stale   = StaleForBulkUpdate(all, days);
-        var spacing = ImGui.GetStyle().ItemSpacing.X;
-        var tileW   = MathF.Min(150f, (ImGui.GetContentRegionAvail().X - 16f - spacing * 2f) / 3f);
+        // No switch and nothing to count as on, so the row says how many are stale instead
+        if (!FeatureRow("dbupdater", "Update stale characters",
+                "Logs into the characters you haven't played in a while, one by one, to refresh their info. " +
+                "Ones only seen on the character select screen count as stale too.",
+                false, null, $"{stale.Count} of {all.Count} stale", true, true)) return;
 
-        SectionRow();
-        Widgets.Tile(stale.Count.ToString(), "stale", tileW);
-        ImGui.SameLine();
-        Widgets.Tile((all.Count - stale.Count).ToString(), "up to date", tileW);
-        ImGui.SameLine();
-        Widgets.Tile(all.Count.ToString(), "in total", tileW);
-        ImGui.Dummy(new Vector2(0, 2));
-
-        ConfigInputInt("Days##dbstaledays", days, 0, 3650,
+        ConfigInputInt("Days until a character is stale##dbstaledays", days, 0, 3650,
             v => configuration.CharactersDbStaleDays = v, width: 90,
             desc: "Only characters last seen longer ago than this get logged in");
 
@@ -285,5 +275,6 @@ public partial class ConfigWindow
                 characterUpdate.Start(OrderForBulkUpdate(all));
         }
         if (busy != null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Ui.Tooltip(busy);
+        EndFeature();
     }
 }
