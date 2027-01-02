@@ -18,14 +18,12 @@ public sealed class PingChartWindow : HfChartWindow
     {
         var data = handler.PingChartData;
 
-        var address = handler.ConnectedAddress;
-        if (IPAddress.IsLoopback(address))
-            Ui.RedText("Not connected");
-        else
-            Ui.GoldText($"Server: {address}");
+        var address   = handler.ConnectedAddress;
+        var connected = !IPAddress.IsLoopback(address);
 
         if (data.Length == 0)
         {
+            DrawServer(address, connected);
             Ui.DimmedText("Waiting for ping data...");
             return;
         }
@@ -34,6 +32,12 @@ public sealed class PingChartWindow : HfChartWindow
         var (samples, avg, min, max) = Stats;
         var timeouts = data.Length - samples;
 
+        Ui.Title($"{avg} ms");
+        var rangeText = $"min {min}  max {max}";
+        Ui.SameLineRight(rangeText);
+        Ui.DimmedText(rangeText);
+
+        DrawServer(address, connected);
         var timeoutText = $"{timeouts} TimeOut";
         Ui.SameLineRight(timeoutText);
         if (timeouts > 0)
@@ -47,12 +51,12 @@ public sealed class PingChartWindow : HfChartWindow
         else
             Ui.DimmedText(timeoutText);
 
-        Ui.GoldText($"avg {avg}ms");
+        Plot(data, max > 0 ? max * 1.3f : 200f, "ms", markGaps: true);
+    }
 
-        var rangeText = $"min {min}ms  max {max}ms";
-        Ui.SameLineRight(rangeText);
-        Ui.DimmedText(rangeText);
-
-        Plot("##ping", data, max > 0 ? max * 1.3f : 200f);
+    private static void DrawServer(IPAddress address, bool connected)
+    {
+        if (connected) Ui.DimmedText($"Server {address}");
+        else Ui.RedText("Not connected");
     }
 }

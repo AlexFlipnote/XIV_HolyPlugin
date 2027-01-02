@@ -28,7 +28,6 @@ public partial class ConfigWindow
         }
         var matches = cachedSearchMatches;
 
-
         ImGui.Dummy(new Vector2(0, 6));
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
         using (ImRaii.PushColor(ImGuiCol.Text, Theme.ColGold, Theme.UseCustom))
@@ -81,44 +80,45 @@ public partial class ConfigWindow
     private void DrawSearchResultRow(SettingEntry entry)
     {
         SectionRow();
-        var width = ImGui.GetContentRegionAvail().X - 8f;
-        var height = entry.Desc != null ? 42f : 26f;
+        var lineH   = ImGui.GetTextLineHeight();
+        var clicked = Widgets.Card($"##searchres_{entry.Section}_{entry.Key}", entry.Desc != null ? lineH * 2f + 14f : lineH + 12f,
+            false, out var min, out var max);
+        if (!ImGui.IsItemVisible()) return;
+        var hovered = ImGui.IsItemHovered();
 
-        bool clicked;
-        var custom = Theme.UseCustom;
-        using (ImRaii.PushColor(ImGuiCol.Header, Theme.ColGoldSub, custom)
-                     .Push(ImGuiCol.HeaderHovered, Theme.ColGoldMid, custom)
-                     .Push(ImGuiCol.HeaderActive,  Theme.ColGold,    custom))
-            clicked = ImGui.Selectable($"##searchres_{entry.Section}_{entry.Key}", false,
-                ImGuiSelectableFlags.None, new Vector2(width, height));
-
-        var min   = ImGui.GetItemRectMin();
-        var max   = ImGui.GetItemRectMax();
-        var textX = min.X + 6f;
-
-        ImGui.SetCursorScreenPos(new Vector2(textX, min.Y + 4f));
-        Ui.GoldText(entry.Title);
-        ImGui.SameLine();
-        Ui.DimmedText(entry.Kind switch
+        var where = entry.Kind switch
         {
-            SearchEntryKind.Section    => "[ Section ]",
-            SearchEntryKind.Subsection => $"[ {SearchIndex.DisplayName(entry.Section)} / group ]",
-            _                          => $"[ {SearchIndex.DisplayName(entry.Section)} ]",
-        });
+            SearchEntryKind.Section => "Page",
+            SearchEntryKind.Setting when featureOfSetting.TryGetValue((entry.Section, entry.Key), out var feature)
+                && feature != entry.Key && FeatureTitle(entry.Section, feature) is { } parent
+                => $"{SearchIndex.DisplayName(entry.Section)} > {parent}",
+            _ => SearchIndex.DisplayName(entry.Section),
+        };
+
+        var dl     = ImGui.GetWindowDrawList();
+        var textX  = min.X + FeatureIndent + FeatureInset;
+        var whereX = max.X - ImGui.CalcTextSize(where).X - 10f;
+        Widgets.Icon(dl, SectionIcon(entry.Section), new Vector2(min.X + 18f, (min.Y + max.Y) / 2f),
+            entry.Kind == SearchEntryKind.Section ? Theme.ColGold : Theme.ColWhiteDim, 0.9f);
+        dl.AddText(new Vector2(textX, min.Y + 6f), ImGui.GetColorU32(Theme.ColWhite), Widgets.Ellipsize(entry.Title, whereX - 12f - textX));
+        dl.AddText(new Vector2(whereX, min.Y + 6f), ImGui.GetColorU32(Theme.ColWhiteDim), where);
 
         if (entry.Desc != null)
         {
-            ImGui.SetCursorScreenPos(new Vector2(textX, min.Y + 21f));
-            DimWrapped(entry.Desc);
+            var line = Widgets.Ellipsize(entry.Desc, max.X - 10f - textX);
+            dl.AddText(new Vector2(textX, min.Y + 8f + lineH), ImGui.GetColorU32(Theme.ColWhiteDim), line);
+            if (hovered && !ReferenceEquals(line, entry.Desc)) Widgets.WrappedTooltip(entry.Desc);
         }
-
-        // The SetCursorScreenPos calls above leave the cursor mid-row, so later rows would overlap
-        ImGui.SetCursorScreenPos(new Vector2(min.X, max.Y));
-
-        ImGui.Dummy(new Vector2(0, 2));
 
         if (clicked)
             JumpTo(entry.Section, entry.Kind == SearchEntryKind.Section ? null : entry.Key);
+    }
+
+    private static string? FeatureTitle(ConfigSection section, string key)
+    {
+        foreach (var entry in SearchIndex.Entries)
+            if (entry.Section == section && entry.Key == key) return entry.Title;
+        return null;
     }
 
     // ── Search anchoring ──────────────────────────────────────────────────────

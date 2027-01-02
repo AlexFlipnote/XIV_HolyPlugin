@@ -311,14 +311,14 @@ public partial class ConfigWindow : HfWindow, IDisposable
             using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(8, 2));
             ImGui.Dummy(new Vector2(0, 2));
 
-            SidebarItem(ConfigSection.Client,      FontAwesomeIcon.Desktop);
-            SidebarItem(ConfigSection.Performance, FontAwesomeIcon.TachometerAlt);
-            SidebarItem(ConfigSection.Indicators,  FontAwesomeIcon.WindowMaximize);
-            SidebarItem(ConfigSection.Combat,      FontAwesomeIcon.Crosshairs);
-            SidebarItem(ConfigSection.Login,       FontAwesomeIcon.SignInAlt);
-            SidebarItem(ConfigSection.Social,      FontAwesomeIcon.Users);
-            SidebarItem(ConfigSection.Housing,     FontAwesomeIcon.Home);
-            SidebarItem(ConfigSection.Database,    FontAwesomeIcon.Database);
+            SidebarItem(ConfigSection.Client);
+            SidebarItem(ConfigSection.Performance);
+            SidebarItem(ConfigSection.Indicators);
+            SidebarItem(ConfigSection.Combat);
+            SidebarItem(ConfigSection.Login);
+            SidebarItem(ConfigSection.Social);
+            SidebarItem(ConfigSection.Housing);
+            SidebarItem(ConfigSection.Database);
 
             // Opt-in pages get their own group between the lines, gone when nothing is turned on
             if (OptInSections.Any(section => !IsSectionHidden(section)))
@@ -326,13 +326,13 @@ public partial class ConfigWindow : HfWindow, IDisposable
                 ImGui.Dummy(new Vector2(0, 4));
                 SidebarSeparator();
                 foreach (var section in OptInSections)
-                    if (!IsSectionHidden(section) && SidebarItem(section, OptInIcon(section)))
+                    if (!IsSectionHidden(section) && SidebarItem(section))
                         LoadSection(section);
             }
 
             ImGui.Dummy(new Vector2(0, 4));
             SidebarSeparator();
-            SidebarItem(ConfigSection.About, FontAwesomeIcon.InfoCircle);
+            SidebarItem(ConfigSection.About);
 
             ImGui.EndChild();
         }
@@ -371,14 +371,23 @@ public partial class ConfigWindow : HfWindow, IDisposable
             searchModeActive = true;
     }
 
-    private static FontAwesomeIcon OptInIcon(ConfigSection section) => section switch
+    private static FontAwesomeIcon SectionIcon(ConfigSection section) => section switch
     {
-        ConfigSection.Characters => FontAwesomeIcon.AddressCard,
-        ConfigSection.Bids       => FontAwesomeIcon.Gavel,
-        _                        => FontAwesomeIcon.Terminal,
+        ConfigSection.Client      => FontAwesomeIcon.Desktop,
+        ConfigSection.Performance => FontAwesomeIcon.TachometerAlt,
+        ConfigSection.Indicators  => FontAwesomeIcon.WindowMaximize,
+        ConfigSection.Combat      => FontAwesomeIcon.Crosshairs,
+        ConfigSection.Login       => FontAwesomeIcon.SignInAlt,
+        ConfigSection.Social      => FontAwesomeIcon.Users,
+        ConfigSection.Housing     => FontAwesomeIcon.Home,
+        ConfigSection.Database    => FontAwesomeIcon.Database,
+        ConfigSection.Characters  => FontAwesomeIcon.AddressCard,
+        ConfigSection.Bids        => FontAwesomeIcon.Gavel,
+        ConfigSection.About       => FontAwesomeIcon.InfoCircle,
+        _                         => FontAwesomeIcon.Terminal,
     };
 
-    private bool SidebarItem(ConfigSection index, FontAwesomeIcon icon)
+    private bool SidebarItem(ConfigSection index)
     {
         bool active = selectedSection == index;
 
@@ -406,7 +415,7 @@ public partial class ConfigWindow : HfWindow, IDisposable
         var max   = ImGui.GetItemRectMax();
         var dl    = ImGui.GetWindowDrawList();
         var textY = min.Y + (max.Y - min.Y - ImGui.GetTextLineHeight()) / 2f;
-        Widgets.Icon(dl, icon, new Vector2(min.X + 17f, (min.Y + max.Y) / 2f), text, 0.9f);
+        Widgets.Icon(dl, SectionIcon(index), new Vector2(min.X + 17f, (min.Y + max.Y) / 2f), text, 0.9f);
         dl.AddText(new Vector2(min.X + 34f, textY), ImGui.GetColorU32(text), SearchIndex.DisplayName(index));
         if (featuresOn.TryGetValue(index, out var on))
         {

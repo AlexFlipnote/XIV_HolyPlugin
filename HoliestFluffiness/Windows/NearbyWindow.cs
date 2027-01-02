@@ -106,7 +106,7 @@ public sealed class NearbyWindow : HfThemedWindow
 
         if (handler.NearbyPlayers.Count == 0)
         {
-            DrawEmptyState(tableH);
+            Ui.EmptyState("##nearbyempty", "No one nearby.", tableH);
             return;
         }
 
@@ -114,6 +114,7 @@ public sealed class NearbyWindow : HfThemedWindow
                          ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Hideable |
                          ImGuiTableFlags.Reorderable;
 
+        using var padding = ImRaii.PushStyle(ImGuiStyleVar.CellPadding, UiConst.CellPadding);
         if (!ImGui.BeginTable("##nearby", 5, tableFlags, new Vector2(0, tableH)))
             return;
 
@@ -130,22 +131,12 @@ public sealed class NearbyWindow : HfThemedWindow
             ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
 
             leftmostIdx = ConfigTable.LeftmostVisibleColumn(5);
-
-            ImGui.TableSetColumnIndex(0);
-            if (leftmostIdx == 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-            ImGui.TableHeader("Name");
-            ImGui.TableSetColumnIndex(1);
-            if (leftmostIdx == 1) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-            ImGui.TableHeader("Job");
-            ImGui.TableSetColumnIndex(2);
-            if (leftmostIdx == 2) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-            ImGui.TableHeader("Lv");
-            ImGui.TableSetColumnIndex(3);
-            if (leftmostIdx == 3) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-            ImGui.TableHeader("World");
-            ImGui.TableSetColumnIndex(4);
-            if (leftmostIdx == 4) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
-            ImGui.TableHeader("FC");
+            for (var i = 0; i < 5; i++)
+            {
+                ImGui.TableSetColumnIndex(i);
+                if (i == leftmostIdx) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
+                ImGui.TableHeader(ImGui.TableGetColumnName(i));
+            }
         }
 
         // The handler swaps these list references on update, so reference equality detects changes
@@ -191,6 +182,7 @@ public sealed class NearbyWindow : HfThemedWindow
             // Selectable (not a hover-rect) spans every column, so it also blocks window-drag on the row
             bool clicked;
             using (ImRaii.PushColor(ImGuiCol.Header,        isPinned ? Theme.ColGoldMid : isCrossHovered ? Theme.ColGoldSub : Vector4.Zero).Push(ImGuiCol.HeaderHovered, isPinned ? Theme.ColGoldMid : Theme.ColGoldSub).Push(ImGuiCol.HeaderActive,  Theme.ColGoldMid).Push(ImGuiCol.Text,          col))
+            using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(8f, UiConst.CellPadding.Y * 2f))) // or the highlight is thinner than the row
             {
                 clicked = ImGui.Selectable(
                     $"{(isTargeter ? $"+ {p.Name}" : p.Name)}##row{p.GameObjectId}",
@@ -239,27 +231,12 @@ public sealed class NearbyWindow : HfThemedWindow
         ImGui.EndTable();
     }
 
-    // Reserves the same height the table would have used, so the footer never shifts, then
-    // centers the empty-state message in it like the game's own "No active FATEs" panel.
-    private static void DrawEmptyState(float height)
-    {
-        ImGui.BeginChild("##nearbyempty", new Vector2(0, height));
-
-        const string text = "No one nearby.";
-        var avail = ImGui.GetContentRegionAvail();
-        var size  = ImGui.CalcTextSize(text);
-        ImGui.SetCursorPos(new Vector2(Math.Max(0, (avail.X - size.X) / 2f), Math.Max(0, (avail.Y - size.Y) / 2f)));
-        Ui.DimmedText(text);
-
-        ImGui.EndChild();
-    }
-
     // ── Footer ────────────────────────────────────────────────────────────────
 
     private void DrawFooter()
     {
         const string historyLabel  = "Target History";
-        const float  margin        = 24f;
+        const float  margin        = 8f;
         var showHistory = config.NearbyShowTargeters;
 
         if (!showHistory) historyOpen = false;
@@ -275,8 +252,7 @@ public sealed class NearbyWindow : HfThemedWindow
         {
             ImGui.SameLine();
 
-            var isActive = historyOpen || hasActive;
-            using (isActive ? Styles.GoldButton() : Styles.GreyButton())
+            using (historyOpen ? Styles.PrimaryButton() : hasActive ? Styles.GoldButton() : Styles.GreyButton())
             using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 4f))
             {
                 if (ImGui.Button(historyLabel))
@@ -295,9 +271,7 @@ public sealed class NearbyWindow : HfThemedWindow
 
     private void DrawHistoryPanel()
     {
-        Ui.GoldText("Target History");
-        ImGui.Separator();
-        ImGui.Spacing();
+        Ui.Title("Target History");
 
         var current  = handler.CurrentTargeters;
         var previous = handler.PreviousTargeters;
@@ -316,7 +290,6 @@ public sealed class NearbyWindow : HfThemedWindow
             if (current.Count > 0)
             {
                 Ui.GoldText("Currently targeting you");
-                ImGui.Separator();
                 foreach (var t in current)
                     DrawTargeterRow(t, false);
             }
@@ -325,7 +298,6 @@ public sealed class NearbyWindow : HfThemedWindow
             {
                 if (current.Count > 0) ImGui.Spacing();
                 Ui.DimmedText("Previously");
-                ImGui.Separator();
                 foreach (var t in previous)
                     DrawTargeterRow(t, true);
             }
@@ -335,7 +307,7 @@ public sealed class NearbyWindow : HfThemedWindow
 
         var clearW = ImGui.CalcTextSize("Clear history").X + ImGui.GetStyle().FramePadding.X * 2 + 16;
         ImGui.SetCursorPosX((ImGui.GetContentRegionAvail().X - clearW) * 0.5f);
-        using (ImRaii.PushColor(ImGuiCol.Button,        Theme.ColGoldSub).Push(ImGuiCol.ButtonHovered, Theme.ColGoldMid).Push(ImGuiCol.ButtonActive,  Theme.ColGold).Push(ImGuiCol.Text,          Theme.ColGold))
+        using (Styles.GoldButton())
         {
             if (ImGui.Button("Clear history##histclear", new Vector2(clearW, 0)))
                 handler.ClearTargeterHistory();

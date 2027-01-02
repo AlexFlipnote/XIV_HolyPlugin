@@ -148,10 +148,45 @@ public abstract class HfChartWindow(string name)
         Stats    = SampleStats.Compute(data);
     }
 
-    // The line plot filling the rest of the window
-    protected static void Plot(string id, float[] data, float scaleMax)
+    // Fills the rest of the window. Missing samples leave a gap, or a red mark when the gap is a timeout.
+    protected static void Plot(float[] data, float scaleMax, string unit, bool markGaps = false)
     {
-        using (ImRaii.PushColor(ImGuiCol.PlotLines, Theme.ColPlot))
-            ImGui.PlotLines(id, data, data.Length, "", 0f, scaleMax, ImGui.GetContentRegionAvail());
+        var size = Vector2.Max(ImGui.GetContentRegionAvail(), new Vector2(20f, 20f));
+        ImGui.Dummy(size);
+        var min     = ImGui.GetItemRectMin();
+        var max     = ImGui.GetItemRectMax();
+        var hovered = ImGui.IsItemHovered();
+        var dl      = ImGui.GetWindowDrawList();
+        dl.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Fade(Theme.ColInput)), UiConst.Rounding);
+        if (data.Length < 2) return;
+
+        var line = ImGui.GetColorU32(Theme.ColPlot);
+        var fill = ImGui.GetColorU32(Theme.ColPlot with { W = 0.15f });
+        var gap  = ImGui.GetColorU32(Theme.ColRed with { W = 0.6f });
+        var step = (size.X - 8f) / (data.Length - 1);
+        var floor = max.Y - 4f;
+
+        Vector2 At(int i) => new(min.X + 4f + step * i, floor - Math.Clamp(data[i] / scaleMax, 0f, 1f) * (size.Y - 8f));
+
+        for (var i = 0; i < data.Length; i++)
+        {
+            var point = At(i);
+            if (data[i] <= 0f)
+            {
+                if (markGaps) dl.AddLine(new Vector2(point.X, min.Y + 4f), new Vector2(point.X, floor), gap, 2f);
+                continue;
+            }
+            if (i == 0 || data[i - 1] <= 0f) continue;
+            var previous = At(i - 1);
+            dl.AddQuadFilled(previous, point, new Vector2(point.X, floor), new Vector2(previous.X, floor), fill);
+            dl.AddLine(previous, point, line, 1.5f);
+        }
+
+        if (!hovered) return;
+        var at   = Math.Clamp((int)MathF.Round((ImGui.GetMousePos().X - min.X - 4f) / step), 0, data.Length - 1);
+        var spot = At(at);
+        dl.AddLine(new Vector2(spot.X, min.Y + 4f), new Vector2(spot.X, floor), ImGui.GetColorU32(Theme.ColWhiteDim));
+        if (data[at] > 0f) dl.AddCircleFilled(spot, 3f, line);
+        Ui.Tooltip(data[at] > 0f ? $"{data[at]:0} {unit}" : markGaps ? "Timed out" : "No data");
     }
 }

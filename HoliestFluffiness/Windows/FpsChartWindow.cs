@@ -24,12 +24,11 @@ public sealed class FpsChartWindow : HfChartWindow
         UpdateStats(data);
         var (_, avg, min, max) = Stats;
 
-        Ui.GoldText($"avg {avg} fps");
-
+        Ui.Title($"{avg} fps");
         var rangeText = $"min {min}  max {max}";
         Ui.SameLineRight(rangeText);
         Ui.DimmedText(rangeText);
 
-        Plot("##fps", data, max > 0 ? max * 1.15f : 60f);
+        Plot(data, max > 0 ? max * 1.15f : 60f, "fps");
     }
 }
