@@ -24,17 +24,17 @@
             "fluffiness",
             "cute"
         ],
-        "AssemblyVersion": "1.1.25",
+        "AssemblyVersion": "1.2.0",
         "DalamudApiLevel": 15,
         "IconUrl": "https://raw.githubusercontent.com/AlexFlipnote/XIV_HolyPlugin/master/HoliestFluffiness/Images/icon.png",
         "ImageUrls": [],
         "IsHide": false,
         "IsTestingExclusive": false,
-        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.25/latest.zip",
-        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.25/latest.zip",
-        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.1.25/latest.zip",
-        "Changelog": "Settings:\n- New Housing page with addresses, ward info, house bids, the private house reminder and the house doorbell. They used to be spread over Indicators, Social and Database.\n- Long sections are now split into smaller groups, like nearby players, pats and hugs, FPS and the PvP kill announcer.\n- Everything you already had set stays the way it was, some of it just moved.\n\nSocial:\n- Friends, FC members, everyone else and the highlight now each have their own dot size on the map (#20). They start at the size you already had.\n- All the nearby colours are in one place, and \"Set to default\" resets the map colours and dot sizes too.",
-        "DownloadCount": 816,
-        "LastUpdate": 1798853626
+        "DownloadLinkInstall": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.2.0/latest.zip",
+        "DownloadLinkTesting": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.2.0/latest.zip",
+        "DownloadLinkUpdate": "https://github.com/AlexFlipnote/XIV_HolyPlugin/releases/download/1.2.0/latest.zip",
+        "Changelog": "New look:\n- Every window has been restyled to match: settings, nearby, ward info, house bids, notes, FATEs, the media player and the rest.\n- Settings now have one row per feature, which you open to see its options.\n- Tables are thinner and all look the same, and FATE rows fill up with their progress.\n- Rows and cards stay visible when the window opacity is low.\n- Everything you already had set stays the way it was.\n\nSocial:\n- People targeting you can now show on the map in their own colour and size. It's off by default, under the map dot settings.\n- The nearby list and map dot settings are now in one place.\n- Only pats, dotes and hugs given to real players count now. NPCs you've patted no longer show up in the list.\n\nCombat:\n- The combat hit texts have a reset button to get the default text back.\n\nOther:\n- /hhelp no longer has a search box.\n- Wotsit is listed as an optional plugin on the About page.",
+        "DownloadCount": 820,
+        "LastUpdate": 1798861795
     }
 ]
