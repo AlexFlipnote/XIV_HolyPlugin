@@ -325,7 +325,7 @@ public sealed partial class ProcessMonitorWindow
     }
 
     private const ImGuiTableFlags DebugTableFlags =
-        ConfigTable.Lines | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Resizable;
+        ConfigTable.Lines | ImGuiTableFlags.PadOuterX | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Resizable;
 
     private static void Cell(string text) { ImGui.TableNextColumn(); ImGui.TextUnformatted(text); }
     private static void DimCell(string text) { ImGui.TableNextColumn(); Ui.DimmedText(text); }
@@ -348,6 +348,7 @@ public sealed partial class ProcessMonitorWindow
         foreach (var (def, health, detail) in states.OrderBy(s => s.Health is Health.Ok or Health.Off).ThenBy(s => s.Def.Name))
         {
             ImGui.TableNextRow();
+            ConfigTable.HoverRow();
             Cell(def.Name);
             DimCell(def.Config == null ? "always" : health == Health.Off ? "off" : "on");
             var (text, col) = HealthText(health);
@@ -374,6 +375,7 @@ public sealed partial class ProcessMonitorWindow
         foreach (var f in faults.OrderBy(f => f.Key, StringComparer.Ordinal))
         {
             ImGui.TableNextRow();
+            ConfigTable.HoverRow();
             Cell(f.Key);
             if (f.Disabled) ColCell("disabled until reload", Theme.ColRed);
             else            ColCell("failing", Theme.ColWarning);
@@ -398,6 +400,7 @@ public sealed partial class ProcessMonitorWindow
         foreach (var s in sigResults!)
         {
             ImGui.TableNextRow();
+            ConfigTable.HoverRow();
             Cell(s.Name);
             if (s.Address != 0) ColCell("found", Theme.ColGreen);
             else                ColCell("MISSING", Theme.ColRed);
@@ -426,6 +429,7 @@ public sealed partial class ProcessMonitorWindow
         foreach (var h in hooks.OrderBy(h => h.Owner, StringComparer.Ordinal).ThenBy(h => h.Name, StringComparer.Ordinal))
         {
             ImGui.TableNextRow();
+            ConfigTable.HoverRow();
             Cell(h.Owner);
             Cell(h.Name);
             var (text, col) = HookStatus(h);
@@ -464,6 +468,7 @@ public sealed partial class ProcessMonitorWindow
         foreach (var r in csResults!)
         {
             ImGui.TableNextRow();
+            ConfigTable.HoverRow();
             Cell(ShortCsName(r.Name));
             if (r.Used) Cell("yes"); else DimCell("-");
             if (r.Value != 0)  ColCell("resolved",   Theme.ColGreen, $"0x{r.Value:X}");
@@ -484,6 +489,7 @@ public sealed partial class ProcessMonitorWindow
         foreach (var r in ipcResults!)
         {
             ImGui.TableNextRow();
+            ConfigTable.HoverRow();
             Cell(r.Name);
             if (r.Registered) ColCell("registered", Theme.ColGreen);
             else              ColCell("missing",    Theme.ColRed);

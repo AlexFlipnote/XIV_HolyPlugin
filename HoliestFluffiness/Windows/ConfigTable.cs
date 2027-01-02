@@ -132,7 +132,7 @@ internal static class ConfigTable
         return leftmostIdx;
     }
 
-    // Lights up the row under the mouse. Call after the row's last cell.
+    // Lights up the row under the mouse. Right after TableNextRow is fine for one line rows, taller ones need it after the last cell.
     internal static void HoverRow()
     {
         if (!ImGui.IsWindowHovered()) return;

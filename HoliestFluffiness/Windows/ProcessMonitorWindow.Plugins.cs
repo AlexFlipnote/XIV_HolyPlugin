@@ -23,11 +23,7 @@ public sealed partial class ProcessMonitorWindow
             return;
         }
 
-        ImGui.SetNextItemWidth(200 * ImGuiHelpers.GlobalScale);
-        using (Styles.SearchInput())
-        {
-            ImGui.InputTextWithHint("##hdbgSearch", "Search", ref pluginSearch, 100);
-        }
+        Widgets.SearchField("##hdbgSearch", "Search...", ref pluginSearch, 200 * ImGuiHelpers.GlobalScale, 100);
         ImGui.SameLine();
         using (Styles.GoldCheckbox())
         {
@@ -69,7 +65,7 @@ public sealed partial class ProcessMonitorWindow
             pluginBuf.Add(p);
         }
 
-        var flags = ImGuiTableFlags.ScrollY | ConfigTable.Lines |
+        var flags = ImGuiTableFlags.ScrollY | ConfigTable.Lines | ImGuiTableFlags.PadOuterX |
                     ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Sortable | ImGuiTableFlags.Resizable |
                     ImGuiTableFlags.Hideable | ImGuiTableFlags.Reorderable;
         if (!ImGui.BeginTable("##hdbgPlugins", 10, flags, ScrollTableSize())) return;
@@ -128,6 +124,7 @@ public sealed partial class ProcessMonitorWindow
         foreach (var p in pluginBuf)
         {
             ImGui.TableNextRow();
+            ConfigTable.HoverRow();
             var hovered = false;
 
             if (ImGui.TableSetColumnIndex(PCName))

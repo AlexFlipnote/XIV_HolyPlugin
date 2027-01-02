@@ -23,11 +23,7 @@ public sealed partial class ProcessMonitorWindow
         var all = handler.Sources;
         if (all.Count == 0) { Ui.DimmedText("Reading installed plugins..."); return; }
 
-        ImGui.SetNextItemWidth(200 * ImGuiHelpers.GlobalScale);
-        using (Styles.SearchInput())
-        {
-            ImGui.InputTextWithHint("##hdbgSrcSearch", "Search name, author or repo", ref sourceSearch, 100);
-        }
+        Widgets.SearchField("##hdbgSrcSearch", "Search name, author or repo", ref sourceSearch, 240 * ImGuiHelpers.GlobalScale, 100);
 
         // One entry per InternalName in the main sections, preferring the loaded copy
         var groups     = all.GroupBy(s => s.InternalName).ToList();
@@ -114,7 +110,7 @@ public sealed partial class ProcessMonitorWindow
     private static string NormUrl(string url) => url.Trim().TrimEnd('/').ToLowerInvariant();
 
     private static ImGuiTableFlags SourceTableFlags =>
-        ConfigTable.Lines | ImGuiTableFlags.SizingStretchProp |
+        ConfigTable.Lines | ImGuiTableFlags.PadOuterX | ImGuiTableFlags.SizingStretchProp |
         ImGuiTableFlags.Sortable | ImGuiTableFlags.Resizable;
 
     // A collapsible header plus its table. `open` is the remembered state going in and the new state coming out.
@@ -172,6 +168,7 @@ public sealed partial class ProcessMonitorWindow
         foreach (var s in shown)
         {
             ImGui.TableNextRow();
+            ConfigTable.HoverRow();
 
             ImGui.TableSetColumnIndex(SCName);
             var nameCol = !s.IsLoaded ? Theme.ColWhiteDim : s.IsSelf ? Theme.ColGold : Theme.ColWhite;
@@ -316,6 +313,7 @@ public sealed partial class ProcessMonitorWindow
         foreach (var r in shown)
         {
             ImGui.TableNextRow();
+            ConfigTable.HoverRow();
             ImGui.TableSetColumnIndex(0);
             if (r.InstalledAnywhere) ImGui.TextUnformatted(r.Name); else Ui.DimmedText(r.Name);
             if (ImGui.IsItemHovered() && r.Name != r.InternalName) Ui.Tooltip(r.InternalName);
@@ -373,6 +371,7 @@ public sealed partial class ProcessMonitorWindow
         foreach (var (url, enabled) in shown)
         {
             ImGui.TableNextRow();
+            ConfigTable.HoverRow();
             ImGui.TableSetColumnIndex(0);
             Ui.DimmedText(RepoLine(url));
             if (ImGui.IsItemHovered()) RepoTooltip(url);

@@ -21,7 +21,7 @@ public sealed partial class ProcessMonitorWindow
                                  "CPU is what threads started by that DLL use; hooks running on the game's own threads (most overlays) " +
                                  "show up as main-thread time instead, so test by turning an overlay off.");
 
-        var flags = ImGuiTableFlags.ScrollY | ConfigTable.Lines |
+        var flags = ImGuiTableFlags.ScrollY | ConfigTable.Lines | ImGuiTableFlags.PadOuterX |
                     ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Resizable;
         if (!ImGui.BeginTable("##hdbgInjected", 5, flags, ScrollTableSize())) return;
 
@@ -37,6 +37,7 @@ public sealed partial class ProcessMonitorWindow
         foreach (var mod in mods.OrderBy(m => KindRank(m.Category)).ThenByDescending(m => m.CpuPct).ThenBy(m => m.Label))
         {
             ImGui.TableNextRow();
+            ConfigTable.HoverRow();
             ImGui.TableSetColumnIndex(0);
             if (KindRank(mod.Category) < 4) Ui.GoldText(mod.Label); else ImGui.TextUnformatted(mod.Label);
             if (ImGui.IsItemHovered())
@@ -109,7 +110,7 @@ public sealed partial class ProcessMonitorWindow
         Chart("Down (KB/s, whole system)", handler.NetDownHistory);
         Chart("Up (KB/s, whole system)",   handler.NetUpHistory);
 
-        var flags = ImGuiTableFlags.ScrollY | ConfigTable.Lines |
+        var flags = ImGuiTableFlags.ScrollY | ConfigTable.Lines | ImGuiTableFlags.PadOuterX |
                     ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Resizable;
         if (!ImGui.BeginTable("##hdbgNet", 6, flags, ScrollTableSize())) return;
 
@@ -127,6 +128,7 @@ public sealed partial class ProcessMonitorWindow
                                    .ThenByDescending(c => double.IsNaN(c.InPerSec) ? 0 : c.InPerSec))
         {
             ImGui.TableNextRow();
+            ConfigTable.HoverRow();
             ImGui.TableSetColumnIndex(0);
             ImGui.TextUnformatted(c.Remote);
             ImGui.TableSetColumnIndex(1);

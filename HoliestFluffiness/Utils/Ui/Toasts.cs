@@ -189,7 +189,8 @@ internal static class Toasts
         float titleBarH  = titlePadY + titleTextH + titlePadY;
 
         // Title bar
-        dl.AddRectFilled(pos, new Vector2(pos.X + w, pos.Y + titleBarH), ToastU32(Theme.ColHighlight, a));
+        dl.AddRectFilled(pos, new Vector2(pos.X + w, pos.Y + titleBarH), ToastU32(Theme.ColHighlight, a),
+            UiConst.Rounding * s, ImDrawFlags.RoundCornersTop);
 
         // Content area
         float contentTop = titleBarH;

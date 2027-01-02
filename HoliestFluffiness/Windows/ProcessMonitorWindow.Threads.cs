@@ -28,7 +28,7 @@ public sealed partial class ProcessMonitorWindow
         foreach (var t in threads)
             if (!hideIdleThreads || t.CpuPct >= 0.1 || t.IsMain) threadBuf.Add(t);
 
-        var flags = ImGuiTableFlags.ScrollY | ConfigTable.Lines |
+        var flags = ImGuiTableFlags.ScrollY | ConfigTable.Lines | ImGuiTableFlags.PadOuterX |
                     ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Sortable | ImGuiTableFlags.Resizable;
         if (!ImGui.BeginTable("##hdbgThreads", 5, flags, ScrollTableSize())) return;
 
@@ -64,6 +64,7 @@ public sealed partial class ProcessMonitorWindow
         foreach (var t in threadBuf)
         {
             ImGui.TableNextRow();
+            ConfigTable.HoverRow();
             ImGui.TableSetColumnIndex(TCTid);
             Ui.DimmedText(t.Tid.ToString());
 
@@ -140,7 +141,7 @@ public sealed partial class ProcessMonitorWindow
             return;
         }
 
-        var flags = ImGuiTableFlags.ScrollY | ConfigTable.Lines |
+        var flags = ImGuiTableFlags.ScrollY | ConfigTable.Lines | ImGuiTableFlags.PadOuterX |
                     ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Resizable;
         if (!ImGui.BeginTable("##hdbgSpikes", 5, flags, ScrollTableSize())) return;
 
@@ -158,6 +159,7 @@ public sealed partial class ProcessMonitorWindow
             {
                 var sp = spikes[i];
                 ImGui.TableNextRow();
+                ConfigTable.HoverRow();
                 ImGui.TableSetColumnIndex(0);
                 ImGui.Selectable($"{sp.Time:HH:mm:ss}##spike{i}", false, ImGuiSelectableFlags.SpanAllColumns);
                 var hovered = ImGui.IsItemHovered();
