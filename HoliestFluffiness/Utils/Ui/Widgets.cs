@@ -57,19 +57,6 @@ internal static class Widgets
         return at < 0 ? (label, label) : (label[..at], label[(at + 2)..]);
     }
 
-    // A small on/off button for filters: lit when it's letting things through, sunken when not
-    internal static void Chip(string label, ref bool on, string tooltip)
-    {
-        var (text, _) = SplitLabel(label);
-        using (ImRaii.PushColor(ImGuiCol.Button, on ? Theme.ColGreyHov : Theme.ColInput)
-                     .Push(ImGuiCol.ButtonHovered, Theme.ColGreyAct)
-                     .Push(ImGuiCol.Text, on ? Theme.ColWhite : Theme.ColWhiteDim))
-        {
-            if (ImGui.Button(label, new Vector2(ImGui.CalcTextSize(text).X + 16f, 0))) on = !on;
-        }
-        Ui.TooltipOnHover(tooltip);
-    }
-
     // Stays on the line while the next item fits, or starts a new one
     internal static void FlowLine(float nextWidth, float gap)
     {

@@ -367,30 +367,94 @@ public sealed class WardInfoWindow : HfWindow
 
     private void DrawToolbar()
     {
-        using (hideOwned ? Styles.GoldButton() : Styles.GreyButton())
-        {
-            if (Widgets.Button(hideOwned ? FontAwesomeIcon.EyeSlash : FontAwesomeIcon.Eye, "Hide owned##wardinfohideowned"))
-                hideOwned = !hideOwned;
-        }
+        DrawHideOwnedButton();
+        ImGui.SameLine();
 
-        Chip("S##wardinfosizesmall",  ref showSmall,  "Small plots", 10f);
-        Chip("M##wardinfosizemedium", ref showMedium, "Medium plots");
-        Chip("L##wardinfosizelarge",  ref showLarge,  "Large plots");
-
-        // Plots 1-30 are the main area, 31-60 the subdivision
-        Chip("Main##wardinfoplotmain",       ref showMainPlots,        "Plots 1 to 30", 10f);
-        Chip("Sub##wardinfoplotsubdivision", ref showSubdivisionPlots, "Plots 31 to 60, the subdivision");
-
-        // Set per ward, so these really filter wards
-        Chip("FC##wardinfotenantfc",            ref showFcOnly,       "Wards only Free Companies can buy in", 10f);
-        Chip("Private##wardinfotenantprivate",  ref showPrivateOnly,  "Wards only private buyers can buy in");
-        Chip("Any##wardinfotenantunrestricted", ref showUnrestricted, "Wards anyone can buy in");
+        // The dropdowns share what's left, so the row ends where the search box does
+        var width = MathF.Min(140f, (ImGui.GetContentRegionAvail().X - ImGui.GetStyle().ItemSpacing.X * 2f) / 3f);
+        DrawTenantFilterDropdown(width);
+        ImGui.SameLine();
+        DrawPlotSubsetDropdown(width);
+        ImGui.SameLine();
+        DrawSizeFilterDropdown(width);
     }
 
-    private static void Chip(string label, ref bool on, string tooltip, float gap = 3f)
+    private void DrawHideOwnedButton()
     {
-        Widgets.FlowLine(ImGui.CalcTextSize(label[..label.IndexOf('#')]).X + 16f, gap);
-        Widgets.Chip(label, ref on, tooltip);
+        // Gold while it's hiding something
+        using (hideOwned ? Styles.GoldButton() : Styles.GreyButton())
+        {
+            if (ImGui.Button("Hide owned##wardinfohideowned"))
+                hideOwned = !hideOwned;
+        }
+    }
+
+    // Tenant is per-ward, so this effectively filters wards. Multi-select: each checkbox is independent.
+    private void DrawTenantFilterDropdown(float width)
+    {
+        var preview = (showUnrestricted, showFcOnly, showPrivateOnly) switch
+        {
+            (true,  true,  true)  => "Any tenant",
+            (false, false, false) => "No tenants",
+            _ => string.Join("+", new[] { (showUnrestricted, "Any"), (showFcOnly, "FC"), (showPrivateOnly, "Private") }
+                .Where(t => t.Item1).Select(t => t.Item2)),
+        };
+
+        ImGui.SetNextItemWidth(width);
+        using var style = Styles.GoldCombo();
+        if (ImGui.BeginCombo("##wardinfotenantfilter", preview))
+        {
+            using var boxes = Styles.GoldCheckbox();
+            ImGui.Checkbox("Unrestricted##wardinfotenantunrestricted", ref showUnrestricted);
+            ImGui.Checkbox("FC##wardinfotenantfc",                     ref showFcOnly);
+            ImGui.Checkbox("Private##wardinfotenantprivate",           ref showPrivateOnly);
+            ImGui.EndCombo();
+        }
+    }
+
+    // Plots 1-30 are the main area, 31-60 the subdivision. Every plot is one or the other, so no fail-open case.
+    private void DrawPlotSubsetDropdown(float width)
+    {
+        var preview = (showMainPlots, showSubdivisionPlots) switch
+        {
+            (true,  true)  => "All plots",
+            (false, false) => "No plots",
+            (true,  false) => "Main",
+            (false, true)  => "Subdivision",
+        };
+
+        ImGui.SetNextItemWidth(width);
+        using var style = Styles.GoldCombo();
+        if (ImGui.BeginCombo("##wardinfoplotsubset", preview))
+        {
+            using var boxes = Styles.GoldCheckbox();
+            ImGui.Checkbox("Main##wardinfoplotmain",               ref showMainPlots);
+            ImGui.Checkbox("Subdivision##wardinfoplotsubdivision", ref showSubdivisionPlots);
+            ImGui.EndCombo();
+        }
+    }
+
+    // Checkboxes keep the popup open across clicks, unlike Selectable.
+    private void DrawSizeFilterDropdown(float width)
+    {
+        var preview = (showSmall, showMedium, showLarge) switch
+        {
+            (true,  true,  true)  => "All sizes",
+            (false, false, false) => "No sizes",
+            _ => string.Join("+", new[] { (showSmall, "S"), (showMedium, "M"), (showLarge, "L") }
+                .Where(t => t.Item1).Select(t => t.Item2)),
+        };
+
+        ImGui.SetNextItemWidth(width);
+        using var style = Styles.GoldCombo();
+        if (ImGui.BeginCombo("##wardinfosizefilter", preview))
+        {
+            using var boxes = Styles.GoldCheckbox();
+            ImGui.Checkbox("Small##wardinfosizesmall",   ref showSmall);
+            ImGui.Checkbox("Medium##wardinfosizemedium", ref showMedium);
+            ImGui.Checkbox("Large##wardinfosizelarge",   ref showLarge);
+            ImGui.EndCombo();
+        }
     }
 
     // Two halves under the district name
