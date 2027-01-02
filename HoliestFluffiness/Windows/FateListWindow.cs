@@ -62,7 +62,7 @@ public sealed class FateListWindow : HfThemedWindow
 
     private void DrawTable(List<IFate> fates)
     {
-        var tableFlags = ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerH |
+        var tableFlags = ImGuiTableFlags.ScrollY | ConfigTable.Lines |
                          ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Sortable |
                          ImGuiTableFlags.Reorderable | ImGuiTableFlags.Hideable;
 

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.ManagedFontAtlas;
 
 namespace HoliestFluffiness;
 
@@ -28,6 +29,26 @@ internal static class Ui
         ImGui.PushStyleColor(ImGuiCol.Text, Styles.Themed(Theme.ColGold, ImGuiCol.Text));
         ImGui.TextUnformatted(text);
         ImGui.PopStyleColor();
+    }
+
+    // Set once at startup
+    internal static IFontHandle? TitleFont;
+
+    // The heading of a popup or side panel
+    internal static void Title(string text, Vector4? colour = null)
+    {
+        using (TitleFont?.Push())
+            ColoredText(colour ?? Styles.Themed(Theme.ColGold, ImGuiCol.Text), text);
+    }
+
+    // For lists with nothing in them: fills the height the list would have had, so what's below never shifts
+    internal static void EmptyState(string id, string text, float height)
+    {
+        ImGui.BeginChild(id, new Vector2(0, height));
+        var spare = ImGui.GetContentRegionAvail() - ImGui.CalcTextSize(text);
+        ImGui.SetCursorPos(Vector2.Max(Vector2.Zero, spare / 2f));
+        DimmedText(text);
+        ImGui.EndChild();
     }
 
     // Green and red stay coloured in both modes; with the custom theme off they follow Dalamud's style editor

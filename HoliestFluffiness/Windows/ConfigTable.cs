@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 
 namespace HoliestFluffiness.Windows;
 
@@ -20,13 +21,15 @@ public readonly record struct TableColumn<T>(
 // menu, persisted via its table-settings ini keyed on tableId.
 internal static class ConfigTable
 {
+    // Thin lines between rows, column dividers only in the header until one is grabbed
+    internal const ImGuiTableFlags Lines = ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.NoBordersInBody;
+
     internal const ImGuiTableFlags DefaultFlags = ImGuiTableFlags.Sortable
         | ImGuiTableFlags.Resizable
         | ImGuiTableFlags.Hideable
         | ImGuiTableFlags.Reorderable
         | ImGuiTableFlags.ScrollY
-        | ImGuiTableFlags.BordersInnerV
-        | ImGuiTableFlags.RowBg
+        | Lines
         | ImGuiTableFlags.SizingStretchProp;
 
     // Every column at its natural width, scrolling sideways instead of squeezing headers
@@ -129,6 +132,19 @@ internal static class ConfigTable
         return leftmostIdx;
     }
 
+    // Lights up the row under the mouse. Call after the row's last cell.
+    internal static void HoverRow()
+    {
+        if (!ImGui.IsWindowHovered()) return;
+        var table  = ImGuiP.GetCurrentTable();
+        var mouse  = ImGui.GetMousePos();
+        var bottom = MathF.Max(table.RowPosY2, table.RowPosY1 + ImGui.GetTextLineHeight() + table.CellPaddingY * 2f);
+        // BgClipRect starts under the frozen header, or rows scrolled behind it light up too
+        if (mouse.Y < MathF.Max(table.RowPosY1, table.BgClipRect.Min.Y) || mouse.Y >= bottom) return;
+        if (mouse.X < table.InnerClipRect.Min.X || mouse.X >= table.InnerClipRect.Max.X) return;
+        ImGui.TableSetBgColor(ImGuiTableBgTarget.RowBg1, ImGui.GetColorU32(Theme.ColRowHov));
+    }
+
     public static bool DrawDataTable<T>(
         string tableId,
         IReadOnlyList<TableColumn<T>> columns,
@@ -140,6 +156,7 @@ internal static class ConfigTable
     {
         var tableH = Math.Max(50f, heightOverride ?? ImGui.GetContentRegionAvail().Y - 4f);
 
+        using var padding = ImRaii.PushStyle(ImGuiStyleVar.CellPadding, UiConst.CellPadding);
         if (!ImGui.BeginTable(tableId, columns.Count, tableFlags, new Vector2(0, tableH)))
             return false;
 
@@ -191,6 +208,8 @@ internal static class ConfigTable
         }
         lastSortedRows[tableId] = rows;
 
+        // Selectables grow by half the spacing each way, so this makes them fill the row
+        using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(ImGui.GetStyle().ItemSpacing.X, UiConst.CellPadding.Y * 2f));
         foreach (var row in rows)
         {
             if (filter != null && !filter(row)) continue;
@@ -203,6 +222,7 @@ internal static class ConfigTable
                     ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8f);
                 columns[i].DrawCell(row);
             }
+            HoverRow();
         }
 
         ImGui.EndTable();
@@ -227,11 +247,7 @@ public partial class ConfigWindow
     private void DrawTableToolbar(ref string filter, string filterId, Action controls)
     {
         SectionRow();
-        ImGui.SetNextItemWidth(180f);
-        using (InputStyle())
-        {
-            ImGui.InputText(filterId, ref filter, 128);
-        }
+        Widgets.SearchField(filterId, "Filter...", ref filter, 200f, 128);
         ImGui.SameLine();
         controls();
 

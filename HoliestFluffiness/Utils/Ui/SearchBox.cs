@@ -38,11 +38,7 @@ internal sealed class SearchBox(string id)
         Ui.TooltipOnHover(UseRegex ? "Regex search (click to disable)" : "Plain text search (click to enable regex)");
 
         ImGui.SameLine(0f, RegexGap);
-        using (Styles.SearchInput().Push(ImGuiCol.Border, Theme.ColRed, !IsValid))
-        {
-            ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - reserveRight);
-            ImGui.InputTextWithHint($"##{id}", hint, ref Text, 64);
-        }
+        Widgets.SearchField($"##{id}", hint, ref Text, ImGui.GetContentRegionAvail().X - reserveRight, invalid: !IsValid);
         if (!IsValid) Ui.TooltipOnHover("Invalid regex pattern");
 
         Update();

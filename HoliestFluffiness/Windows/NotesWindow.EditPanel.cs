@@ -9,7 +9,7 @@ public sealed partial class NotesWindow
 {
     // ── Attached edit panel ───────────────────────────────────────────────────
 
-    private void DrawAttachedEditPanel() => Widgets.AttachedPanel("##notesEditPanel", 320, DrawEditPanelContent, themedFrames: true);
+    private void DrawAttachedEditPanel() => Widgets.AttachedPanel("##notesEditPanel", 320, DrawEditPanelContent);
 
     private void DrawEditPanelContent()
     {

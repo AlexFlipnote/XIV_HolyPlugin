@@ -69,7 +69,7 @@ public sealed partial class ProcessMonitorWindow
             pluginBuf.Add(p);
         }
 
-        var flags = ImGuiTableFlags.ScrollY | ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV |
+        var flags = ImGuiTableFlags.ScrollY | ConfigTable.Lines |
                     ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Sortable | ImGuiTableFlags.Resizable |
                     ImGuiTableFlags.Hideable | ImGuiTableFlags.Reorderable;
         if (!ImGui.BeginTable("##hdbgPlugins", 10, flags, ScrollTableSize())) return;

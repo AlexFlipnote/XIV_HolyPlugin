@@ -189,7 +189,7 @@ public partial class ConfigWindow
     {
         var rowH   = ImGui.GetTextLineHeightWithSpacing() + 2f;
         var height = Math.Min(220f, rowH * (chainLines.Count + 1) + 4f);
-        const ImGuiTableFlags flags = ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH |
+        const ImGuiTableFlags flags = ConfigTable.Lines |
                                       ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.ScrollY;
         if (!ImGui.BeginTable("##chainpreview", 5, flags, new Vector2(-8f, height))) return;
 

@@ -364,16 +364,11 @@ public partial class ConfigWindow : HfWindow, IDisposable
     private void DrawSearchBox()
     {
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 6f);
-        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - 6f);
-        using (InputStyle())
-        {
-            ImGui.InputTextWithHint($"##settingssearch{searchBoxGeneration}", "Search settings...", ref searchQuery, 64);
-            if (ImGui.IsItemHovered())
-                Ui.Tooltip("Searches section names, group headers, and individual settings.");
-            // Only latches search mode on; ExitSearchMode is the only thing that turns it off
-            if (ImGui.IsItemActive() || ImGui.IsItemFocused())
-                searchModeActive = true;
-        }
+        Widgets.SearchField($"##settingssearch{searchBoxGeneration}", "Search settings...", ref searchQuery, ImGui.GetContentRegionAvail().X - 6f);
+        Ui.TooltipOnHover("Searches section names, group headers, and individual settings.");
+        // Only latches search mode on; ExitSearchMode is the only thing that turns it off
+        if (ImGui.IsItemActive() || ImGui.IsItemFocused())
+            searchModeActive = true;
     }
 
     private static FontAwesomeIcon OptInIcon(ConfigSection section) => section switch

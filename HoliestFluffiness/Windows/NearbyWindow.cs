@@ -110,7 +110,7 @@ public sealed class NearbyWindow : HfThemedWindow
             return;
         }
 
-        var tableFlags = ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerH |
+        var tableFlags = ImGuiTableFlags.ScrollY | ConfigTable.Lines |
                          ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Hideable |
                          ImGuiTableFlags.Reorderable;
 

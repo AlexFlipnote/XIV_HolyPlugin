@@ -21,7 +21,7 @@ internal static class Styles
     // T plus the opacity knob, so backgrounds fade with the window body instead of sitting on top
     private static Vector4 FadeT(Vector4 custom, ImGuiCol slot) => Theme.Fade(Theme.UseCustom ? custom : Amb(slot));
 
-    // The gold header row every themed table uses
+    // The header row every themed table uses
     internal static void TableHeadersRow()
     {
         using (TableHeader())
@@ -32,11 +32,25 @@ internal static class Styles
 
     internal static UiScope WindowTheme() => new(
         ImRaii.PushColor(ImGuiCol.WindowBg, FadeT(Theme.ColSecondary, ImGuiCol.WindowBg))
+            .Push(ImGuiCol.PopupBg, T(Theme.ColPrimary, ImGuiCol.PopupBg))
             .Push(ImGuiCol.Text, T(Theme.ColWhite, ImGuiCol.Text))
+            .Push(ImGuiCol.TextDisabled, T(Theme.ColWhiteDim, ImGuiCol.TextDisabled))
             .Push(ImGuiCol.TitleBg, T(Theme.ColHighlight, ImGuiCol.TitleBg))
             .Push(ImGuiCol.TitleBgActive, T(Theme.ColHighlight, ImGuiCol.TitleBgActive))
-            .Push(ImGuiCol.FrameBg, T(Theme.ColPrimary, ImGuiCol.FrameBg))
-            .Push(ImGuiCol.FrameBgHovered, T(Theme.ColHighlight, ImGuiCol.FrameBgHovered))
+            .Push(ImGuiCol.FrameBg, T(Theme.ColInput, ImGuiCol.FrameBg))
+            .Push(ImGuiCol.FrameBgHovered, T(Theme.ColInputHov, ImGuiCol.FrameBgHovered))
+            .Push(ImGuiCol.FrameBgActive, T(Theme.ColInputHov, ImGuiCol.FrameBgActive))
+            .Push(ImGuiCol.Button, T(Theme.ColGrey, ImGuiCol.Button))
+            .Push(ImGuiCol.ButtonHovered, T(Theme.ColGreyHov, ImGuiCol.ButtonHovered))
+            .Push(ImGuiCol.ButtonActive, T(Theme.ColGreyAct, ImGuiCol.ButtonActive))
+            .Push(ImGuiCol.Header, T(Theme.ColGoldSub, ImGuiCol.Header))
+            .Push(ImGuiCol.HeaderHovered, T(Theme.ColGoldSub, ImGuiCol.HeaderHovered))
+            .Push(ImGuiCol.HeaderActive, T(Theme.ColGoldMid, ImGuiCol.HeaderActive))
+            .Push(ImGuiCol.CheckMark, T(Theme.ColGold, ImGuiCol.CheckMark))
+            .Push(ImGuiCol.PlotHistogram, T(Theme.ColGold, ImGuiCol.PlotHistogram))
+            .Push(ImGuiCol.Separator, T(Theme.ColLine, ImGuiCol.Separator))
+            .Push(ImGuiCol.TableBorderLight, T(Theme.ColLine, ImGuiCol.TableBorderLight))
+            .Push(ImGuiCol.TableBorderStrong, T(Theme.ColLine, ImGuiCol.TableBorderStrong))
             .Push(ImGuiCol.ScrollbarBg, FadeT(Theme.ColHighlight, ImGuiCol.ScrollbarBg))
             .Push(ImGuiCol.ScrollbarGrab, T(Theme.ColGoldSub, ImGuiCol.ScrollbarGrab))
             .Push(ImGuiCol.ScrollbarGrabHovered, T(Theme.ColGoldMid, ImGuiCol.ScrollbarGrabHovered))
@@ -45,29 +59,16 @@ internal static class Styles
             .Push(ImGuiCol.ResizeGripHovered, T(Theme.ColGoldMid, ImGuiCol.ResizeGripHovered))
             .Push(ImGuiCol.ResizeGripActive, T(Theme.ColGold, ImGuiCol.ResizeGripActive)));
 
-    internal static UiScope PopupTheme() => new(
-        ImRaii.PushColor(ImGuiCol.Text, T(Theme.ColWhite, ImGuiCol.Text))
-            .Push(ImGuiCol.WindowBg, FadeT(Theme.ColSecondary, ImGuiCol.WindowBg))
-            .Push(ImGuiCol.TitleBg, T(Theme.ColHighlight, ImGuiCol.TitleBg))
-            .Push(ImGuiCol.TitleBgActive, T(Theme.ColHighlight, ImGuiCol.TitleBgActive)));
+    // The grip would sit on top of the graph or text that fills these
+    internal static UiScope ChartWindowTheme() => WindowTheme()
+        .Push(ImGuiCol.ResizeGrip, T(Vector4.Zero, ImGuiCol.ResizeGrip));
 
-    internal static UiScope TablePopupTheme() => new(
-        ImRaii.PushColor(ImGuiCol.Text, T(Theme.ColWhite, ImGuiCol.Text))
-            .Push(ImGuiCol.WindowBg, FadeT(Theme.ColSecondary, ImGuiCol.WindowBg))
-            .Push(ImGuiCol.TitleBg, T(Theme.ColHighlight, ImGuiCol.TitleBg))
-            .Push(ImGuiCol.TitleBgActive, T(Theme.ColHighlight, ImGuiCol.TitleBgActive))
-            .Push(ImGuiCol.TableBorderLight, T(Theme.ColGoldMid, ImGuiCol.TableBorderLight))
-            .Push(ImGuiCol.TableBorderStrong, T(Theme.ColGold, ImGuiCol.TableBorderStrong)));
-
-    internal static UiScope ChartWindowTheme() => new(
-        ImRaii.PushColor(ImGuiCol.WindowBg, FadeT(Theme.ColSecondary, ImGuiCol.WindowBg))
-            .Push(ImGuiCol.Text, T(Theme.ColWhite, ImGuiCol.Text))
-            .Push(ImGuiCol.TitleBg, T(Theme.ColHighlight, ImGuiCol.TitleBg))
-            .Push(ImGuiCol.TitleBgActive, T(Theme.ColHighlight, ImGuiCol.TitleBgActive))
-            .Push(ImGuiCol.FrameBg, T(Theme.ColPrimary, ImGuiCol.FrameBg))
-            .Push(ImGuiCol.ResizeGrip, T(Vector4.Zero, ImGuiCol.ResizeGrip))
-            .Push(ImGuiCol.ResizeGripHovered, T(Theme.ColGoldMid, ImGuiCol.ResizeGripHovered))
-            .Push(ImGuiCol.ResizeGripActive, T(Theme.ColGold, ImGuiCol.ResizeGripActive)));
+    // Solid gold for the one thing a window is there for, everything else stays soft
+    internal static UiScope PrimaryButton() => !Theme.UseCustom ? GoldButton() : new(
+        ImRaii.PushColor(ImGuiCol.Button, Theme.ColGold with { W = 0.9f })
+            .Push(ImGuiCol.ButtonHovered, Theme.ColGold)
+            .Push(ImGuiCol.ButtonActive, Theme.ColGold with { W = 0.7f })
+            .Push(ImGuiCol.Text, Theme.ColHighlight));
 
     internal static UiScope GoldButton() => new(
         ImRaii.PushColor(ImGuiCol.Button, Theme.ColGoldSub)
@@ -101,17 +102,17 @@ internal static class Styles
             .Push(ImGuiCol.SliderGrabActive, T(Theme.ColGold, ImGuiCol.SliderGrabActive)));
 
     internal static UiScope TableHeader() => new(
-        ImRaii.PushColor(ImGuiCol.TableHeaderBg, FadeT(Theme.ColPrimary, ImGuiCol.TableHeaderBg))
-            .Push(ImGuiCol.Text, Theme.ColGold));
+        ImRaii.PushColor(ImGuiCol.TableHeaderBg, FadeT(Theme.ColTableHead, ImGuiCol.TableHeaderBg))
+            .Push(ImGuiCol.Text, Theme.ColWhiteDim));
 
     internal static UiScope SearchInput() => new(
-        ImRaii.PushColor(ImGuiCol.Border, T(Theme.ColGoldMid, ImGuiCol.Border)),
+        ImRaii.PushColor(ImGuiCol.Border, T(Theme.ColInputBorder, ImGuiCol.Border)),
         ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 1f));
 
     internal static UiScope GoldCombo() => new(
         ImRaii.PushColor(ImGuiCol.Text, T(Theme.ColWhite, ImGuiCol.Text))
-            .Push(ImGuiCol.Border, T(Theme.ColGoldMid, ImGuiCol.Border))
-            .Push(ImGuiCol.PopupBg, FadeT(Theme.ColSecondary, ImGuiCol.PopupBg))
+            .Push(ImGuiCol.Border, T(Theme.ColInputBorder, ImGuiCol.Border))
+            .Push(ImGuiCol.PopupBg, T(Theme.ColPrimary, ImGuiCol.PopupBg))
             .Push(ImGuiCol.HeaderHovered, T(Theme.ColGoldMid, ImGuiCol.HeaderHovered))
             .Push(ImGuiCol.HeaderActive, T(Theme.ColGold, ImGuiCol.HeaderActive)),
         ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 1f));
@@ -126,7 +127,7 @@ internal static class Styles
 // allocation beyond ImRaii's own.
 internal readonly struct UiScope(ImRaii.ColorDisposable? colors, ImRaii.StyleDisposable? styles = null) : IDisposable
 {
-    // Chain more onto the same scope: Styles.PopupTheme().PushStyle(ImGuiStyleVar.FrameRounding, 4f)
+    // Chain more onto the same scope: Styles.WindowTheme().PushStyle(ImGuiStyleVar.FrameRounding, 4f)
     public UiScope Push(ImGuiCol idx, Vector4 color, bool condition = true) =>
         new(colors?.Push(idx, color, condition) ?? ImRaii.PushColor(idx, color, condition), styles);
 

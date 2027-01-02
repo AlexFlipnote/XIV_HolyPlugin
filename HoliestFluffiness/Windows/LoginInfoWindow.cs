@@ -46,7 +46,7 @@ public class LoginInfoWindow : HfPopupWindow
         IsOpen              = true;
     }
 
-    private protected override UiScope PushFrameStyle() => Styles.TablePopupTheme()
+    private protected override UiScope PushFrameStyle() => Styles.WindowTheme()
         .PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(12, 10))
         .PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding)
         .PushStyle(ImGuiStyleVar.CellPadding,   UiConst.CellPadding);

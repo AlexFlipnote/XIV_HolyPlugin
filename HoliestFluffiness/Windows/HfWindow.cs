@@ -36,7 +36,7 @@ public abstract class HfWindow(string name, ImGuiWindowFlags flags = ImGuiWindow
     }
 }
 
-// A popup centred on the screen: popup theme, roomy padding, rounded frames
+// A popup centred on the screen: roomy padding, rounded frames
 public abstract class HfPopupWindow(string name, ImGuiWindowFlags flags = ImGuiWindowFlags.None) : HfWindow(name, flags)
 {
     // Appearing re-centres on every open; FirstUseEver centres once and then ImGui remembers where it was left
@@ -45,7 +45,7 @@ public abstract class HfPopupWindow(string name, ImGuiWindowFlags flags = ImGuiW
     protected override void BeforeBegin() =>
         ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), CenterCondition, new Vector2(0.5f, 0.5f));
 
-    private protected override UiScope PushFrameStyle() => Styles.PopupTheme()
+    private protected override UiScope PushFrameStyle() => Styles.WindowTheme()
         .PushStyle(ImGuiStyleVar.WindowPadding, UiConst.PopupPadding)
         .PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding);
 }
@@ -77,11 +77,6 @@ public abstract class HfFormWindow : HfPopupWindow
 
     protected override ImGuiCond CenterCondition => ImGuiCond.FirstUseEver;
 
-    // Window theme instead of the popup one, for the input colours
-    private protected override UiScope PushFrameStyle() => Styles.WindowTheme()
-        .PushStyle(ImGuiStyleVar.WindowPadding, UiConst.PopupPadding)
-        .PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding);
-
     // Doesn't focus a field: that would eat the movement keys
     protected void OpenForm(string title)
     {
@@ -104,7 +99,7 @@ public abstract class HfFormWindow : HfPopupWindow
 
         ImGui.Dummy(new Vector2(ContentWidth, 4));
         var size = new Vector2((ContentWidth - ImGui.GetStyle().ItemSpacing.X) / 2f, 0);
-        using (Styles.GreenButton())
+        using (Styles.PrimaryButton())
             submit |= ImGui.Button(IsNew ? "Add##formsave" : "Save##formsave", size);
         ImGui.SameLine();
         using (Styles.GreyButton())

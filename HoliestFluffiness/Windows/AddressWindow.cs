@@ -12,7 +12,7 @@ namespace HoliestFluffiness.Windows;
 public sealed class AddressWindow : HfThemedWindow
 {
     private const ImGuiTableFlags TableFlags = ImGuiTableFlags.Sortable | ImGuiTableFlags.Hideable | ImGuiTableFlags.Reorderable |
-        ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.SizingStretchProp;
+        ImGuiTableFlags.ScrollY | ConfigTable.Lines | ImGuiTableFlags.SizingStretchProp;
 
     private static readonly string[] Districts = [.. HousingDistricts.TerritoryIds.Keys];
 
@@ -92,7 +92,7 @@ public sealed class AddressWindow : HfThemedWindow
         DrawFooter();
 
         if (formOpen)
-            Widgets.AttachedPanel("##addressEditPanel", 280, DrawForm, themedFrames: true);
+            Widgets.AttachedPanel("##addressEditPanel", 280, DrawForm);
     }
 
     // ── List ──────────────────────────────────────────────────────────────────

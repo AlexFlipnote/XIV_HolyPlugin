@@ -27,12 +27,8 @@ public partial class ConfigWindow
             a => a.Enabled,
             a =>
             {
-                var enabled = a.Enabled;
-                using (CheckboxStyle())
-                {
-                    if (!ImGui.Checkbox($"##aliason{a.Name}", ref enabled)) return;
-                }
-                a.Enabled = enabled;
+                if (!Widgets.Switch($"##aliason{a.Name}", a.Enabled)) return;
+                a.Enabled = !a.Enabled;
                 configuration.Save();
             }),
         new("Alias", 1, ImGuiTableColumnFlags.DefaultSort | ImGuiTableColumnFlags.PreferSortAscending | ImGuiTableColumnFlags.NoHide, 0,

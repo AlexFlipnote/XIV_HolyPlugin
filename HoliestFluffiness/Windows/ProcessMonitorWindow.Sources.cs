@@ -114,7 +114,7 @@ public sealed partial class ProcessMonitorWindow
     private static string NormUrl(string url) => url.Trim().TrimEnd('/').ToLowerInvariant();
 
     private static ImGuiTableFlags SourceTableFlags =>
-        ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.SizingStretchProp |
+        ConfigTable.Lines | ImGuiTableFlags.SizingStretchProp |
         ImGuiTableFlags.Sortable | ImGuiTableFlags.Resizable;
 
     // A collapsible header plus its table. `open` is the remembered state going in and the new state coming out.

@@ -21,7 +21,7 @@ public sealed partial class ProcessMonitorWindow
                                  "CPU is what threads started by that DLL use; hooks running on the game's own threads (most overlays) " +
                                  "show up as main-thread time instead, so test by turning an overlay off.");
 
-        var flags = ImGuiTableFlags.ScrollY | ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV |
+        var flags = ImGuiTableFlags.ScrollY | ConfigTable.Lines |
                     ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Resizable;
         if (!ImGui.BeginTable("##hdbgInjected", 5, flags, ScrollTableSize())) return;
 
@@ -109,7 +109,7 @@ public sealed partial class ProcessMonitorWindow
         Chart("Down (KB/s, whole system)", handler.NetDownHistory);
         Chart("Up (KB/s, whole system)",   handler.NetUpHistory);
 
-        var flags = ImGuiTableFlags.ScrollY | ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV |
+        var flags = ImGuiTableFlags.ScrollY | ConfigTable.Lines |
                     ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Resizable;
         if (!ImGui.BeginTable("##hdbgNet", 6, flags, ScrollTableSize())) return;
 

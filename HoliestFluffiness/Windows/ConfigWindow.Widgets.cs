@@ -21,9 +21,16 @@ public partial class ConfigWindow
                 // here would stack a second translucent layer and read as more opaque than asked for.
                 // Default theme: the content children are transparent, so this is the only layer to fade.
                 .Push(ImGuiCol.WindowBg,          custom ? Vector4.Zero : Theme.Fade(ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg]))
-                .Push(ImGuiCol.FrameBg,           Theme.ColPrimary,   custom)
-                .Push(ImGuiCol.FrameBgHovered,    Theme.ColHighlight, custom)
-                .Push(ImGuiCol.FrameBgActive,     Theme.ColHighlight, custom)
+                .Push(ImGuiCol.FrameBg,           Theme.ColInput,     custom)
+                .Push(ImGuiCol.FrameBgHovered,    Theme.ColInputHov,  custom)
+                .Push(ImGuiCol.FrameBgActive,     Theme.ColInputHov,  custom)
+                .Push(ImGuiCol.PopupBg,           Theme.ColPrimary,   custom)
+                .Push(ImGuiCol.Header,            Theme.ColGoldSub,   custom)
+                .Push(ImGuiCol.HeaderHovered,     Theme.ColGoldSub,   custom)
+                .Push(ImGuiCol.HeaderActive,      Theme.ColGoldMid,   custom)
+                .Push(ImGuiCol.Separator,         Theme.ColLine,      custom)
+                .Push(ImGuiCol.TableBorderLight,  Theme.ColLine,      custom)
+                .Push(ImGuiCol.TableBorderStrong, Theme.ColLine,      custom)
                 .Push(ImGuiCol.ResizeGrip,        Theme.ColGoldSub,   custom)
                 .Push(ImGuiCol.ResizeGripHovered, Theme.ColGoldMid,   custom)
                 .Push(ImGuiCol.ResizeGripActive,  Theme.ColGold,      custom)
@@ -59,7 +66,7 @@ public partial class ConfigWindow
     {
         var custom = Theme.UseCustom;
         return new UiScope(
-            ImRaii.PushColor(ImGuiCol.Border,        Theme.ColGold,    custom)
+            ImRaii.PushColor(ImGuiCol.Border,        Theme.ColInputBorder, custom)
                 .Push(ImGuiCol.Button,        Theme.ColGrey,    custom)
                 .Push(ImGuiCol.ButtonHovered, Theme.ColGreyHov, custom)
                 .Push(ImGuiCol.ButtonActive,  Theme.ColGreyAct, custom),

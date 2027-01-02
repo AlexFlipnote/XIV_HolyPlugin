@@ -243,6 +243,7 @@ public sealed partial class Plugin : IDalamudPlugin
             });
 
             var titleFont = Own(PluginInterface.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.Axis, 32f)));
+            Ui.TitleFont  = Own(PluginInterface.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.Axis, 23f)));
             configWindow = Own(new ConfigWindow(new ConfigWindowContext
             {
                 Configuration            = configuration,

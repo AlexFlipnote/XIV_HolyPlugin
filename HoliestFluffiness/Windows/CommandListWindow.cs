@@ -24,7 +24,7 @@ public sealed class CommandListWindow : HfThemedWindow
     public override void Draw()
     {
         using var padding = ImRaii.PushStyle(ImGuiStyleVar.CellPadding, UiConst.CellPadding);
-        using var table   = ImRaii.Table("##commands", 2, ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.PadOuterX);
+        using var table   = ImRaii.Table("##commands", 2, ImGuiTableFlags.ScrollY | ConfigTable.Lines | ImGuiTableFlags.PadOuterX);
         if (!table) return;
 
         ImGui.TableSetupScrollFreeze(0, 1);

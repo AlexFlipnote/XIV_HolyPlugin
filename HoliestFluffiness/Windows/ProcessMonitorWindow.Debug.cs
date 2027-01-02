@@ -325,7 +325,7 @@ public sealed partial class ProcessMonitorWindow
     }
 
     private const ImGuiTableFlags DebugTableFlags =
-        ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Resizable;
+        ConfigTable.Lines | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Resizable;
 
     private static void Cell(string text) { ImGui.TableNextColumn(); ImGui.TextUnformatted(text); }
     private static void DimCell(string text) { ImGui.TableNextColumn(); Ui.DimmedText(text); }

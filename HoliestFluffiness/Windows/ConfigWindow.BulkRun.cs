@@ -93,7 +93,7 @@ public partial class ConfigWindow
 
         ImGui.Dummy(new Vector2(0, 4));
         Ui.CenterCursorForWidth(barWidth);
-        DrawGoldBar(run.Total == 0 ? 0 : (float)run.Done / run.Total, barWidth, $"{run.Done}/{run.Total}");
+        Widgets.Bar(run.Total == 0 ? 0 : (float)run.Done / run.Total, new Vector2(barWidth, ImGui.GetFrameHeight()), $"{run.Done}/{run.Total}");
         var stats = run.Stats;
         if (run.Remaining is { } left && run.Done < run.Total) stats += $", about {FormatDuration(left)} left";
         CenteredText(stats, Theme.ColWhiteDim);
@@ -133,19 +133,6 @@ public partial class ConfigWindow
         {
             if (ImGui.Button("Stop##bulkrun", btnSize)) run.Stop();
         }
-    }
-
-    // Same look as the media player's bar: gold fill, the label outlined so it reads over both halves
-    private static void DrawGoldBar(float fraction, float width, string label)
-    {
-        var pos  = ImGui.GetCursorScreenPos();
-        var size = new Vector2(width, ImGui.GetFrameHeight());
-        using (ImRaii.PushColor(ImGuiCol.PlotHistogram, Theme.ColGold, Theme.UseCustom)
-                     .Push(ImGuiCol.FrameBg, Theme.ColGoldSub, Theme.UseCustom))
-            ImGui.ProgressBar(fraction, size, "");
-
-        var labelSize = ImGui.CalcTextSize(label);
-        OverlayDraw.DrawTextShadowed(ImGui.GetWindowDrawList(), label, pos + (size - labelSize) / 2f, 2);
     }
 
     private static void CenteredText(string text, Vector4? color)

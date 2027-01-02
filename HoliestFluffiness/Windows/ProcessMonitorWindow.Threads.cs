@@ -28,7 +28,7 @@ public sealed partial class ProcessMonitorWindow
         foreach (var t in threads)
             if (!hideIdleThreads || t.CpuPct >= 0.1 || t.IsMain) threadBuf.Add(t);
 
-        var flags = ImGuiTableFlags.ScrollY | ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV |
+        var flags = ImGuiTableFlags.ScrollY | ConfigTable.Lines |
                     ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Sortable | ImGuiTableFlags.Resizable;
         if (!ImGui.BeginTable("##hdbgThreads", 5, flags, ScrollTableSize())) return;
 
@@ -140,7 +140,7 @@ public sealed partial class ProcessMonitorWindow
             return;
         }
 
-        var flags = ImGuiTableFlags.ScrollY | ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV |
+        var flags = ImGuiTableFlags.ScrollY | ConfigTable.Lines |
                     ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Resizable;
         if (!ImGui.BeginTable("##hdbgSpikes", 5, flags, ScrollTableSize())) return;
 

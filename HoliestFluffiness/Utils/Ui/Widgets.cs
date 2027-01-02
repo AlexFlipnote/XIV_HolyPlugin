@@ -21,8 +21,8 @@ internal static class Widgets
     }
 
     // A borderless panel glued to the right edge of the current window, same height, faded like the window
-    // body. Call from inside the window's Draw. themedFrames also gives inputs the panel colour.
-    internal static void AttachedPanel(string id, float width, Action drawContent, bool themedFrames = false)
+    // body. Call from inside the window's Draw.
+    internal static void AttachedPanel(string id, float width, Action drawContent)
     {
         var mainPos  = ImGui.GetWindowPos();
         var mainSize = ImGui.GetWindowSize();
@@ -36,7 +36,6 @@ internal static class Widgets
         var custom = Theme.UseCustom;
         using (ImRaii.PushColor(ImGuiCol.WindowBg, Theme.Fade(custom ? Theme.ColSecondary : ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg]))
                      .Push(ImGuiCol.Text,          Theme.ColWhite,                 custom)
-                     .Push(ImGuiCol.FrameBg,       Theme.ColPrimary,               custom && themedFrames)
                      .Push(ImGuiCol.ScrollbarBg,   Theme.Fade(Theme.ColHighlight), custom)
                      .Push(ImGuiCol.ScrollbarGrab, Theme.ColGoldSub,               custom))
         using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, UiConst.PanelPadding))
@@ -68,6 +67,49 @@ internal static class Widgets
         Ui.CenterCursorForWidth(width);
         using (style)
             return ImGui.Button(label, new Vector2(width, 0));
+    }
+
+    // A text box with a magnifier in it. invalid turns the border red.
+    internal static bool SearchField(string id, string hint, ref string text, float width, int maxLength = 64, bool invalid = false)
+    {
+        bool changed;
+        ImGui.SetNextItemWidth(width);
+        using (Styles.SearchInput().Push(ImGuiCol.Border, Theme.ColRed, invalid))
+        using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(26f, ImGui.GetStyle().FramePadding.Y)))
+            changed = ImGui.InputTextWithHint(id, hint, ref text, maxLength);
+
+        var min = ImGui.GetItemRectMin();
+        Icon(ImGui.GetWindowDrawList(), FontAwesomeIcon.Search, new Vector2(min.X + 13f, (min.Y + ImGui.GetItemRectMax().Y) / 2f),
+            Theme.ColWhiteDim, 0.75f);
+        return changed;
+    }
+
+    // Gold fill with the label outlined on top, so it reads over both halves
+    internal static void Bar(float fraction, Vector2 size, string label)
+    {
+        var pos = ImGui.GetCursorScreenPos();
+        using (ImRaii.PushColor(ImGuiCol.PlotHistogram, Theme.ColGold, Theme.UseCustom)
+                     .Push(ImGuiCol.FrameBg, Theme.ColGoldSub, Theme.UseCustom))
+            ImGui.ProgressBar(fraction, size, "");
+
+        OverlayDraw.DrawTextShadowed(ImGui.GetWindowDrawList(), label, pos + (size - ImGui.CalcTextSize(label)) / 2f, 2);
+    }
+
+    // The background of a list entry and its click area in one. What's drawn on it goes through the draw list,
+    // so clicks always land on the card.
+    internal static bool Card(string id, float height, bool selected, out Vector2 min, out Vector2 max)
+    {
+        bool clicked;
+        using (ImRaii.PushColor(ImGuiCol.Button, Vector4.Zero).Push(ImGuiCol.ButtonHovered, Vector4.Zero).Push(ImGuiCol.ButtonActive, Vector4.Zero))
+            clicked = ImGui.Button(id, new Vector2(MathF.Max(80f, ImGui.GetContentRegionAvail().X - 8f), height));
+
+        min = ImGui.GetItemRectMin();
+        max = ImGui.GetItemRectMax();
+        var dl = ImGui.GetWindowDrawList();
+        dl.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Fade(ImGui.IsItemHovered() ? Theme.ColCardHov : Theme.ColCard)), UiConst.Rounding);
+        if (selected)
+            dl.AddRectFilled(min, max, ImGui.GetColorU32(Theme.ColGoldSub), UiConst.Rounding);
+        return clicked;
     }
 
     internal static readonly Vector2 SwitchSize = new(30f, 16f);

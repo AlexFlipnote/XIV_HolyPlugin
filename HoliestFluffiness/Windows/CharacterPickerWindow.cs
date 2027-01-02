@@ -120,7 +120,7 @@ public class CharacterPickerWindow : HfPopupWindow
                 || r.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
                 || r.World.Contains(filter, StringComparison.OrdinalIgnoreCase),
             tableFlags: ImGuiTableFlags.Sortable | ImGuiTableFlags.Hideable | ImGuiTableFlags.Reorderable
-                | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.SizingStretchProp,
+                | ImGuiTableFlags.ScrollY | ConfigTable.Lines | ImGuiTableFlags.SizingStretchProp,
             heightOverride: tableH);
 
         const float margin = 30f;
