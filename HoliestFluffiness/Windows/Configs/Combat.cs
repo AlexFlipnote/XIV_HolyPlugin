@@ -101,22 +101,11 @@ public partial class ConfigWindow
                 v => { configuration.FoodCheckHighlight = v; if (!v) foodCheckHandler?.Invalidate(); },
                 "Overlays a highlight on the party list of member(s) with missing or low food");
 
-            ConfigCheckbox(
-                "Play sound##foodchecksound",
-                configuration.FoodCheckSound,
-                v => configuration.FoodCheckSound = v,
-                "Plays a sound notification when someone is missing or has low food");
-
-            ImGui.Dummy(new Vector2(0, 2));
-            ImGui.BeginDisabled(!configuration.FoodCheckSound);
-            DrawSoundPicker(
-                "foodcheck", "Food check sound",
-                SoundEngine.Bundled(SoundPaths.FoodCheck),
-                configuration.FoodCheckSoundPath,
-                configuration.FoodCheckSoundVolume,
-                p => { configuration.FoodCheckSoundPath   = p; configuration.Save(); },
-                v => configuration.FoodCheckSoundVolume = v);
-            ImGui.EndDisabled();
+            ConfigSound("Play sound##foodchecksound", "Food check sound",
+                "Plays when someone is missing food or has low food.",
+                configuration.FoodCheckSound, v => configuration.FoodCheckSound = v, SoundEngine.Bundled(SoundPaths.FoodCheck),
+                configuration.FoodCheckSoundPath, p => configuration.FoodCheckSoundPath = p,
+                configuration.FoodCheckSoundVolume, v => configuration.FoodCheckSoundVolume = v);
 
             SubsectionLabel("Duty scope",
                 "Where it checks by itself. Combine freely, at least one must be ticked.");

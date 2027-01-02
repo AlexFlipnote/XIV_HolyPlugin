@@ -1,5 +1,4 @@
 using System;
-using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
@@ -66,21 +65,11 @@ public partial class ConfigWindow
                 configuration.WardInfoAutoSweepEmpyreum, v => configuration.WardInfoAutoSweepEmpyreum = v);
 
             SubsectionLabel("Apartment sound");
-            ConfigCheckbox(
-                "Play sound when an apartment is found##wardinfoapartmentsound",
-                configuration.WardInfoApartmentSound,
-                v => configuration.WardInfoApartmentSound = v,
-                "Plays a sound when \"Find apartment\" reaches a building with a vacant room.");
-
-            ImGui.BeginDisabled(!configuration.WardInfoApartmentSound);
-            DrawSoundPicker(
-                "wardinfoapartment", "Apartment found sound",
-                SoundEngine.Bundled(SoundPaths.ApartmentFound),
-                configuration.WardInfoApartmentSoundPath,
-                configuration.WardInfoApartmentSoundVolume,
-                p => { configuration.WardInfoApartmentSoundPath = p; configuration.Save(); },
-                v => configuration.WardInfoApartmentSoundVolume = v);
-            ImGui.EndDisabled();
+            ConfigSound("Apartment found##wardinfoapartmentsound", "Play sound when an apartment is found",
+                "Plays when \"Find apartment\" reaches a building with a vacant room.",
+                configuration.WardInfoApartmentSound, v => configuration.WardInfoApartmentSound = v, SoundEngine.Bundled(SoundPaths.ApartmentFound),
+                configuration.WardInfoApartmentSoundPath, p => configuration.WardInfoApartmentSoundPath = p,
+                configuration.WardInfoApartmentSoundVolume, v => configuration.WardInfoApartmentSoundVolume = v);
             ImGui.EndDisabled();
             EndFeature();
         }
@@ -162,41 +151,16 @@ public partial class ConfigWindow
     private void DrawBidSounds()
     {
         SubsectionLabel("Bid sounds");
-        ConfigCheckbox(
-            "Play sound when a lottery bid is placed##lotterybidsound",
-            configuration.LotteryBidSound,
-            v => configuration.LotteryBidSound = v,
-            "Plays a sound when the game confirms your lottery entry for a plot.");
-
-        ImGui.BeginDisabled(!configuration.LotteryBidSound);
-        ImGui.Dummy(new Vector2(0, 2));
-        DrawSoundPicker(
-            "lotterybid", "Lottery bid sound",
-            SoundEngine.Bundled(SoundPaths.LotteryBid),
-            configuration.LotteryBidSoundPath,
-            configuration.LotteryBidSoundVolume,
-            p => { configuration.LotteryBidSoundPath = p; configuration.Save(); },
-            v => configuration.LotteryBidSoundVolume = v);
-        ImGui.EndDisabled();
-
-        ImGui.Dummy(new Vector2(0, 10));
-        ConfigCheckbox(
-            "Play sound when Collect results finds a won lottery##lotterywinsound",
-            configuration.LotteryWinSound,
-            v => configuration.LotteryWinSound = v,
-            "Plays a sound when the Collect results button in House bids opens a placard you won. " +
-            "The taskbar flashes either way.");
-
-        ImGui.BeginDisabled(!configuration.LotteryWinSound);
-        ImGui.Dummy(new Vector2(0, 2));
-        DrawSoundPicker(
-            "lotterywin", "Lottery win sound",
-            SoundEngine.Bundled(SoundPaths.LotteryWon),
-            configuration.LotteryWinSoundPath,
-            configuration.LotteryWinSoundVolume,
-            p => { configuration.LotteryWinSoundPath = p; configuration.Save(); },
-            v => configuration.LotteryWinSoundVolume = v);
-        ImGui.EndDisabled();
+        ConfigSound("Bid placed##lotterybidsound", "Play sound when a lottery bid is placed",
+            "Plays when the game confirms your lottery entry for a plot.",
+            configuration.LotteryBidSound, v => configuration.LotteryBidSound = v, SoundEngine.Bundled(SoundPaths.LotteryBid),
+            configuration.LotteryBidSoundPath, p => configuration.LotteryBidSoundPath = p,
+            configuration.LotteryBidSoundVolume, v => configuration.LotteryBidSoundVolume = v);
+        ConfigSound("Lottery won##lotterywinsound", "Play sound when Collect results finds a won lottery",
+            "Plays when the Collect results button in House bids opens a placard you won. The taskbar flashes either way.",
+            configuration.LotteryWinSound, v => configuration.LotteryWinSound = v, SoundEngine.Bundled(SoundPaths.LotteryWon),
+            configuration.LotteryWinSoundPath, p => configuration.LotteryWinSoundPath = p,
+            configuration.LotteryWinSoundVolume, v => configuration.LotteryWinSoundVolume = v);
     }
 
     private void DrawWardInfoAutoSweepCheckbox(string label, bool current, Action<bool> setter)

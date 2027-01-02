@@ -1,4 +1,3 @@
-using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 
@@ -155,22 +154,11 @@ public partial class ConfigWindow
                 v => configuration.NearbyMarkTargetingSize = v, title: "Targeting mark colour and size");
             ImGui.EndDisabled();
 
-            ConfigCheckbox(
-                "Play sound when someone targets you##nearbysound",
-                configuration.NearbyTargeterSound,
-                v => configuration.NearbyTargeterSound = v,
-                "Plays the sound below each time a new player starts targeting you.");
-
-            ImGui.Dummy(new Vector2(0, 2));
-            ImGui.BeginDisabled(!configuration.NearbyTargeterSound);
-            DrawSoundPicker(
-                "nearbytargeter", "Targeting sound",
-                SoundEngine.Bundled(SoundPaths.Targeted),
-                configuration.NearbyTargeterSoundPath,
-                configuration.NearbyTargeterSoundVolume,
-                p => { configuration.NearbyTargeterSoundPath   = p; configuration.Save(); },
-                v => configuration.NearbyTargeterSoundVolume = v);
-            ImGui.EndDisabled();
+            ConfigSound("Play sound##nearbysound", "Play sound when someone targets you",
+                "Plays each time a new player starts targeting you.",
+                configuration.NearbyTargeterSound, v => configuration.NearbyTargeterSound = v, SoundEngine.Bundled(SoundPaths.Targeted),
+                configuration.NearbyTargeterSoundPath, p => configuration.NearbyTargeterSoundPath = p,
+                configuration.NearbyTargeterSoundVolume, v => configuration.NearbyTargeterSoundVolume = v);
             ImGui.EndDisabled();
             EndFeature();
         }
@@ -183,41 +171,26 @@ public partial class ConfigWindow
         {
             ImGui.BeginDisabled(!configuration.CommendationEnabled);
 
-            SubsectionLabel("1/3 commends");
-            DrawSoundPicker(
-                "commendot", "Commendation sound: 1/3",
-                SoundEngine.Bundled(SoundPaths.CommendOneThird),
-                configuration.CommendationOneThirdPath,
-                configuration.CommendationOneThirdVolume,
-                p => { configuration.CommendationOneThirdPath   = p; configuration.Save(); },
-                v => configuration.CommendationOneThirdVolume = v);
-
-            SubsectionLabel("2/3 commends");
-            DrawSoundPicker(
-                "commendtt", "Commendation sound: 2/3",
-                SoundEngine.Bundled(SoundPaths.CommendTwoThirds),
-                configuration.CommendationTwoThirdsPath,
-                configuration.CommendationTwoThirdsVolume,
-                p => { configuration.CommendationTwoThirdsPath   = p; configuration.Save(); },
-                v => configuration.CommendationTwoThirdsVolume = v);
-
-            SubsectionLabel("3/3 commends");
-            DrawSoundPicker(
-                "commendth", "Commendation sound: 3/3",
-                SoundEngine.Bundled(SoundPaths.CommendThreeThirds),
-                configuration.CommendationThreeThirdsPath,
-                configuration.CommendationThreeThirdsVolume,
-                p => { configuration.CommendationThreeThirdsPath   = p; configuration.Save(); },
-                v => configuration.CommendationThreeThirdsVolume = v);
-
-            SubsectionLabel("All 7 (full party)");
-            DrawSoundPicker(
-                "commendas", "Commendation sound: all 7 (full party)",
-                SoundEngine.Bundled(SoundPaths.CommendAllSeven),
-                configuration.CommendationAllSevenPath,
-                configuration.CommendationAllSevenVolume,
-                p => { configuration.CommendationAllSevenPath   = p; configuration.Save(); },
-                v => configuration.CommendationAllSevenVolume = v);
+            ConfigSound("1/3 commends##commendot", "Commendation sound: 1/3",
+                "Up to a third of the people you were matched with commended you.",
+                true, null, SoundEngine.Bundled(SoundPaths.CommendOneThird),
+                configuration.CommendationOneThirdPath, p => configuration.CommendationOneThirdPath = p,
+                configuration.CommendationOneThirdVolume, v => configuration.CommendationOneThirdVolume = v);
+            ConfigSound("2/3 commends##commendtt", "Commendation sound: 2/3",
+                "More than a third of them, up to two thirds.",
+                true, null, SoundEngine.Bundled(SoundPaths.CommendTwoThirds),
+                configuration.CommendationTwoThirdsPath, p => configuration.CommendationTwoThirdsPath = p,
+                configuration.CommendationTwoThirdsVolume, v => configuration.CommendationTwoThirdsVolume = v);
+            ConfigSound("3/3 commends##commendth", "Commendation sound: 3/3",
+                "More than two thirds of them.",
+                true, null, SoundEngine.Bundled(SoundPaths.CommendThreeThirds),
+                configuration.CommendationThreeThirdsPath, p => configuration.CommendationThreeThirdsPath = p,
+                configuration.CommendationThreeThirdsVolume, v => configuration.CommendationThreeThirdsVolume = v);
+            ConfigSound("All 7 (full party)##commendas", "Commendation sound: all 7 (full party)",
+                "All seven others in a full party.",
+                true, null, SoundEngine.Bundled(SoundPaths.CommendAllSeven),
+                configuration.CommendationAllSevenPath, p => configuration.CommendationAllSevenPath = p,
+                configuration.CommendationAllSevenVolume, v => configuration.CommendationAllSevenVolume = v);
 
             ImGui.EndDisabled();
             EndFeature();

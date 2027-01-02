@@ -74,13 +74,33 @@ public partial class ConfigWindow
             ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 1f));
     }
 
-    private void DrawSoundPicker(string id, string title, string defaultPath, string configPath, float volume, Action<string> setPath, Action<float> setVolume)
+    // One sound on one line: its name or checkbox, then the file and volume. Stacked ones line up.
+    private void ConfigSound(string label, string title, string desc, bool on, Action<bool>? setOn,
+        string defaultPath, string path, Action<string> setPath, float volume, Action<float> setVolume)
     {
+        const float controlsX = 140f;
+        var id = ExtractKey(label) ?? label;
+
         SectionRow();
         ImGui.BeginGroup();
-        DrawSoundRow(id, defaultPath, configPath, volume, setPath, setVolume, showTest: true);
+        var left = ImGui.GetCursorPosX();
+        if (setOn != null)
+        {
+            EventToggle(label, on, setOn);
+        }
+        else
+        {
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted(ExtractTitle(label) ?? "");
+        }
+        Ui.TooltipOnHover(desc);
+
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(left + controlsX);
+        using (ImRaii.Disabled(!on))
+            DrawSoundRow(id, defaultPath, path, volume, p => { setPath(p); configuration.Save(); }, setVolume, showTest: true);
         ImGui.EndGroup();
-        Anchor(id, title, "Sound file and volume settings");
+        Anchor(id, title, desc);
     }
 
     // File, volume, test and reset on one line. The file is a button, click it to pick another.
