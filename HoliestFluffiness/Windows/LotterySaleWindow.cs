@@ -71,14 +71,45 @@ public sealed class LotterySaleWindow : HfWindow
 
     private protected override UiScope PushFrameStyle() => Styles.WindowTheme();
 
+    internal bool IsPreview { get; private set; }
+
+    internal void Preview(bool entered)
+    {
+        IsPreview = true;
+        world     = "Phantom";
+        sale      = new SaleInfo("Mist", 17, 45, 44, "1/9/2027 3:59 p.m.", "16,000,000", "Medium", true, false);
+        ownBid    = entered ? new HousingBidRecord { BidNumber = 12, BidType = BidType.FC } : null;
+        ownBidKey = string.Empty; // or the real one never gets looked up again
+    }
+
+    internal void EndPreview()
+    {
+        IsPreview = false;
+        sale      = null;
+        ownBid    = null;
+    }
+
     protected override unsafe void BeforeBegin()
     {
-        Addons.DockNextWindowRightOf(GetAddon(), WindowWidth);
+        if (Addons.DockNextWindowRightOf(GetAddon(), WindowWidth) || !IsPreview) return;
+        ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
+        ImGui.SetNextWindowSize(new Vector2(WindowWidth, 320f), ImGuiCond.Always);
     }
 
     public override unsafe void PreOpenCheck()
     {
         var addon = config.WardInfoWindowEnabled ? GetAddon() : null;
+        if (IsPreview)
+        {
+            // A real placard wins. Returning early also keeps the auto-copy away from the clipboard
+            if (addon == null)
+            {
+                IsOpen = true;
+                return;
+            }
+            EndPreview();
+        }
+
         if (addon == null)
         {
             sale = null;

@@ -283,6 +283,14 @@ public sealed partial class Plugin : IDalamudPlugin
                 OnTestDoorbell           = doorbellHandler.Test,
             }));
 
+            var previewRun       = new PreviewBulkRun();
+            var bulkRunPreview   = new BulkRunPreviewWindow(previewRun);
+            if (PluginInterface.IsDev)
+            {
+                processMonitorWindow.SetGallery(BuildGallery(new GalleryParts(loginInfoWindow, fpsChartWindow, aliasEditWindow, lotterySaleWindow,
+                    estateQuickAddWindow, apartmentSweepWindow, houseReminderWindow, previewRun, raiseCleanseOverlay, pvpKillHandler, patHandler)));
+            }
+
             Window[] windows =
             [
                 configWindow, loginInfoWindow, noKillWindow, charPickerWindow, readyCheckOverlay, raiseCleanseOverlay,
@@ -290,7 +298,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 patOverlay, patWindow,
                 notesWindow, notePreviewWindow, wardInfoWindow, lotterySaleWindow, estateQuickAddWindow,
                 apartmentSweepWindow, houseReminderWindow, characterFolderWindow, mediaWindow, processMonitorWindow,
-                commandListWindow, addressWindow, aliasEditWindow,
+                commandListWindow, addressWindow, aliasEditWindow, bulkRunPreview,
             ];
             foreach (var window in windows)
                 windowSystem.AddWindow(window);

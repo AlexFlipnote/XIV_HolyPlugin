@@ -17,7 +17,7 @@ public partial class ConfigWindow
         switchBusyReason();
 
     // False when there is nothing to show, so the caller draws its normal controls
-    private static bool DrawBulkRun(BulkRun run)
+    internal static bool DrawBulkRun(BulkRun run)
     {
         if (run.IsRunning) DrawBulkRunProgress(run);
         else if (run.Summary is { } summary) DrawBulkRunSummary(run, summary);

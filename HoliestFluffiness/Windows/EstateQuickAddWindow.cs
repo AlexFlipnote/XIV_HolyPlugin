@@ -47,12 +47,32 @@ public sealed class EstateQuickAddWindow : HfWindow
     private bool Enabled =>
         config.AddressesEnabled && config.AddressQuickAddEnabled;
 
+    internal bool IsPreview { get; private set; }
+
+    internal void Preview(bool isSaved)
+    {
+        IsPreview = true;
+        plot      = new EstatePlot("Mist", 17, 45);
+        saved     = isSaved ? new AddressRecord { Name = "Fluffy's house" } : null;
+    }
+
+    internal void EndPreview()
+    {
+        IsPreview = false;
+        plot      = null;
+        saved     = null;
+    }
+
     private protected override UiScope PushFrameStyle() => Styles.WindowTheme();
 
     protected override unsafe void BeforeBegin()
     {
         var addon = Addons.GetVisibleAddon(AddonNames.HousingSignBoard);
-        if (addon == null || addon->WindowNode == null) return;
+        if (addon == null || addon->WindowNode == null)
+        {
+            if (IsPreview) ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.Always, new Vector2(0.5f, 0.5f));
+            return;
+        }
 
         var win = &addon->WindowNode->AtkResNode;
         var topLeft = Addons.GetNodePosition(win);
@@ -63,6 +83,16 @@ public sealed class EstateQuickAddWindow : HfWindow
     public override unsafe void PreOpenCheck()
     {
         var addon = Enabled ? Addons.GetVisibleAddon(AddonNames.HousingSignBoard) : null;
+        if (IsPreview)
+        {
+            if (addon == null)
+            {
+                IsOpen = true;
+                return;
+            }
+            EndPreview();
+        }
+
         if (addon == null)
         {
             plot = null;

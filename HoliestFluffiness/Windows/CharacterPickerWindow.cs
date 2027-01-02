@@ -14,6 +14,7 @@ public class CharacterPickerWindow : HfPopupWindow
     private string search = "";
     private readonly Action<string, string> onLogin;
 
+    private bool isPreview; // made up characters, can't log in to those
     private bool needsMeasure;
     private bool pendingApply;
     private bool forceCenter;
@@ -35,8 +36,9 @@ public class CharacterPickerWindow : HfPopupWindow
         };
     }
 
-    public void Show(List<CharacterRecord> chars)
+    public void Show(List<CharacterRecord> chars, bool isPreview = false)
     {
+        this.isPreview = isPreview;
         records       = [.. chars.OrderByDescending(r => r.LastSeen)];
         search        = "";
         needsMeasure  = true;
@@ -129,7 +131,7 @@ public class CharacterPickerWindow : HfPopupWindow
         if (picked != null)
         {
             IsOpen = false;
-            onLogin(picked.Name, picked.World);
+            if (!isPreview) onLogin(picked.Name, picked.World);
         }
     }
 

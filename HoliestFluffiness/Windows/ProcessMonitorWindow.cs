@@ -17,6 +17,7 @@ public sealed partial class ProcessMonitorWindow : HfWindow
     private readonly IDalamudPluginInterface pluginInterface;
 
     private static readonly string[] TabNames = ["Plugins", "Sources", "Spikes", "Threads", "Injected", "I/O", "Memory", "Debug"];
+    private readonly string[] tabNames;
     private int tab;
 
     private string pluginSearch = "";
@@ -42,6 +43,7 @@ public sealed partial class ProcessMonitorWindow : HfWindow
         this.handler    = handler;
         this.sigScanner = sigScanner;
         this.pluginInterface = pluginInterface;
+        tabNames = pluginInterface.IsDev ? [.. TabNames, "UI"] : TabNames;
         hideIdlePlugins          = config.HdebugHideIdlePlugins;
         hideSelf                 = config.HdebugHideSelf;
         hideIdleThreads          = config.HdebugHideIdleThreads;
@@ -59,6 +61,7 @@ public sealed partial class ProcessMonitorWindow : HfWindow
     {
         handler.Stop();
         frozenPlugins = null;
+        CloseSamples();
     }
 
     // Scrolling tables fill the space left, but never shrink below a header plus 5 rows; on a short
@@ -77,10 +80,10 @@ public sealed partial class ProcessMonitorWindow : HfWindow
         DrawMeters();
         ImGui.Spacing();
 
-        tab = Widgets.Segmented("hdbgtabs", TabNames, tab);
+        tab = Widgets.Segmented("hdbgtabs", tabNames, tab);
         ImGui.Spacing();
 
-        switch (TabNames[tab])
+        switch (tabNames[tab])
         {
             case "Plugins":  DrawPlugins();  break;
             case "Sources":  DrawSources();  break;
@@ -90,6 +93,7 @@ public sealed partial class ProcessMonitorWindow : HfWindow
             case "I/O":      DrawIo();       break;
             case "Memory":   DrawMemory();   break;
             case "Debug":    DrawDebug();    break;
+            case "UI":       DrawGallery();  break;
         }
     }
 }

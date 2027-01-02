@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using HoliestFluffiness.Handlers;
@@ -35,11 +36,23 @@ public sealed class HouseReminderWindow : HfPopupWindow
     // Centred the first time only; after that ImGui remembers where it was left
     protected override ImGuiCond CenterCondition => ImGuiCond.FirstUseEver;
 
-    public override void PreOpenCheck() => IsOpen = handler.IsOpen;
+    // Made up houses from /hdebug, null when it's the real thing
+    private IReadOnlyList<HouseRisk>? preview;
+
+    internal bool IsPreview => preview != null;
+    internal void Preview(IReadOnlyList<HouseRisk>? risks) => preview = risks;
+
+    private void CloseReminder()
+    {
+        if (preview != null) preview = null;
+        else handler.Close();
+    }
+
+    public override void PreOpenCheck() => IsOpen = preview != null || handler.IsOpen;
 
     protected override void DrawContent()
     {
-        var risks = handler.GetAtRisk();
+        var risks = preview ?? handler.GetAtRisk();
         if (risks.Count == 0) DrawAllSafe();
         else DrawRisks(risks);
     }
@@ -52,10 +65,10 @@ public sealed class HouseReminderWindow : HfPopupWindow
         ImGui.Dummy(new Vector2(ContentWidth, 4));
 
         if (Widgets.CenteredButton("OK", Styles.GreenButton()))
-            handler.Close();
+            CloseReminder();
     }
 
-    private void DrawRisks(System.Collections.Generic.IReadOnlyList<HouseRisk> risks)
+    private void DrawRisks(IReadOnlyList<HouseRisk> risks)
     {
         Ui.Title(risks.Count == 1 ? "1 house needs a visit" : $"{risks.Count} houses need a visit");
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ContentWidth);
@@ -64,7 +77,7 @@ public sealed class HouseReminderWindow : HfPopupWindow
         ImGui.PopTextWrapPos();
         ImGui.Dummy(new Vector2(0, 4));
 
-        var busy       = busyReason();
+        var busy       = preview != null ? "Just a preview, this house isn't real." : busyReason();
         var currentKey = currentCharacterKey();
         var rowH       = ImGui.GetTextLineHeight() * 2 + 16f;
         var scroll     = risks.Count > MaxRowsShown;
@@ -78,7 +91,7 @@ public sealed class HouseReminderWindow : HfPopupWindow
 
         ImGui.Dummy(new Vector2(ContentWidth, 4));
         if (Widgets.CenteredButton("Later", Styles.GreyButton()))
-            handler.Close();
+            CloseReminder();
         Ui.TooltipOnHover("Close the reminder. It comes back on the next game start, or from the Housing settings.");
     }
 
