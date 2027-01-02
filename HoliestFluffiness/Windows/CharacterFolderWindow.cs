@@ -57,8 +57,10 @@ public sealed class CharacterFolderWindow : HfPopupWindow
         if (!configuration.CharactersDbEnabled || !configuration.CharacterFolderCopyEnabled) return;
 
         ImGui.Dummy(new Vector2(ContentWidth, 4));
-        ImGui.Separator();
-        ImGui.Dummy(new Vector2(0, 4));
+        // Fixed width, or the row keeps the window wide after a long result text
+        if (!Widgets.Foldout("hfchrimport", "Import settings into other characters", false,
+                handler.Busy ? "Importing..." : null, inset: ImGui.GetContentRegionAvail().X - ContentWidth)) return;
+        ImGui.Dummy(new Vector2(0, 2));
         DrawImport(current);
     }
 
@@ -120,7 +122,6 @@ public sealed class CharacterFolderWindow : HfPopupWindow
 
     private void DrawImport(CharacterFolder current)
     {
-        Ui.GoldText("Import settings into other characters");
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ContentWidth);
         Ui.DimmedTextWrapped($"Copies the ticked settings from {current.Name}. Old files are backed up first.");
         ImGui.PopTextWrapPos();
