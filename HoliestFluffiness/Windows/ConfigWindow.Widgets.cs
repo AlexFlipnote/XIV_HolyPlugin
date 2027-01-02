@@ -155,7 +155,7 @@ public partial class ConfigWindow
     // One thing that can happen in game: its name with a Test button right after it, then a line for the text and one for the sound
     private void DrawEventBlock(
         string id, string label, string searchTitle, string searchDesc, Action onTest,
-        string textLabel, string textTooltip, int textLength, string? defaultText,
+        string textLabel, string textTooltip, int textLength, string defaultText,
         bool showText,     Action<bool>   setShowText,
         string text,       Action<string> setText,
         bool sound,        Action<bool>   setSound,
@@ -199,7 +199,7 @@ public partial class ConfigWindow
                 if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
             }
             Ui.TooltipOnHover(textTooltip);
-            if (defaultText != null && ResetButton($"{id}txtrst", "Back to the default text", text == defaultText))
+            if (ResetButton($"{id}txtrst", "Back to the default text", text == defaultText))
             {
                 setText(defaultText);
                 configuration.Save();

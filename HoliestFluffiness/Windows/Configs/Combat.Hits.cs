@@ -26,7 +26,7 @@ public partial class ConfigWindow
             "dc", "Direct Critical Hit", FlyTextKind.DamageCritDh, SoundEngine.Bundled(SoundPaths.CombatDirectCritical),
             configuration.CombatDcEnabled,   v => configuration.CombatDcEnabled = v,
             configuration.CombatDcShowText,  v => configuration.CombatDcShowText = v,
-            configuration.CombatDcText,      v => configuration.CombatDcText      = v,
+            configuration.CombatDcText,      v => configuration.CombatDcText      = v, Configuration.DefaultCombatDcText,
             configuration.CombatDcSound,     v => { configuration.CombatDcSound    = v; configuration.Save(); },
             configuration.CombatDcVol,       v => configuration.CombatDcVol       = v,
             firstSet: true);
@@ -35,7 +35,7 @@ public partial class ConfigWindow
             "c", "Critical Hit", FlyTextKind.DamageCrit, SoundEngine.Bundled(SoundPaths.CombatCritical),
             configuration.CombatCEnabled,   v => configuration.CombatCEnabled = v,
             configuration.CombatCShowText,  v => configuration.CombatCShowText = v,
-            configuration.CombatCText,      v => configuration.CombatCText       = v,
+            configuration.CombatCText,      v => configuration.CombatCText       = v, Configuration.DefaultCombatCText,
             configuration.CombatCSound,     v => { configuration.CombatCSound    = v; configuration.Save(); },
             configuration.CombatCVol,       v => configuration.CombatCVol        = v);
 
@@ -43,7 +43,7 @@ public partial class ConfigWindow
             "d", "Direct Hit", FlyTextKind.DamageDh, SoundEngine.Bundled(SoundPaths.CombatCritical),
             configuration.CombatDEnabled,   v => configuration.CombatDEnabled = v,
             configuration.CombatDShowText,  v => configuration.CombatDShowText = v,
-            configuration.CombatDText,      v => configuration.CombatDText       = v,
+            configuration.CombatDText,      v => configuration.CombatDText       = v, Configuration.DefaultCombatDText,
             configuration.CombatDSound,     v => { configuration.CombatDSound    = v; configuration.Save(); },
             configuration.CombatDVol,       v => configuration.CombatDVol        = v);
 
@@ -51,7 +51,7 @@ public partial class ConfigWindow
             "cho", "Critical Heal (own)", FlyTextKind.HealingCrit, SoundEngine.Bundled(SoundPaths.CombatCritical),
             configuration.CombatChoEnabled,   v => configuration.CombatChoEnabled = v,
             configuration.CombatChoShowText,  v => configuration.CombatChoShowText = v,
-            configuration.CombatChoText,      v => configuration.CombatChoText      = v,
+            configuration.CombatChoText,      v => configuration.CombatChoText      = v, Configuration.DefaultCombatChoText,
             configuration.CombatChoSound,     v => { configuration.CombatChoSound    = v; configuration.Save(); },
             configuration.CombatChoVol,       v => configuration.CombatChoVol       = v);
 
@@ -59,7 +59,7 @@ public partial class ConfigWindow
             "cht", "Critical Heal (others + fairies)", FlyTextKind.HealingCrit, SoundEngine.Bundled(SoundPaths.CombatHeal),
             configuration.CombatChtEnabled,   v => configuration.CombatChtEnabled = v,
             configuration.CombatChtShowText,  v => configuration.CombatChtShowText = v,
-            configuration.CombatChtText,      v => configuration.CombatChtText      = v,
+            configuration.CombatChtText,      v => configuration.CombatChtText      = v, Configuration.DefaultCombatChtText,
             configuration.CombatChtSound,     v => { configuration.CombatChtSound    = v; configuration.Save(); },
             configuration.CombatChtVol,       v => configuration.CombatChtVol       = v);
         EndFeature();
@@ -153,14 +153,14 @@ public partial class ConfigWindow
         string id, string label, FlyTextKind testKind, string defaultSound,
         bool enabled,  Action<bool>   setEnabled,
         bool showText, Action<bool>   setShowText,
-        string text,   Action<string> setText,
+        string text,   Action<string> setText, string defaultText,
         string sound,  Action<string> setSound,
         float vol,     Action<float>  setVol,
         bool firstSet = false) =>
         DrawEventBlock(
             id, label, $"Combat hit: {label}", "Audio/visual feedback settings for this hit type",
             () => combatHitHandler.TestHit(testKind, showText, text, enabled, sound, defaultSound, vol),
-            "Text", "Shown next to the damage number", 64, null,
+            "Text", "Shown next to the damage number", 64, defaultText,
             showText, setShowText, text, setText,
             enabled, setEnabled, defaultSound, sound, setSound, vol, setVol, firstSet);
 }

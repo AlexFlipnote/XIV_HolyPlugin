@@ -284,31 +284,36 @@ public class Configuration : IPluginConfiguration
     public string CombatDcSound     { get; set; } = "";
     public float  CombatDcVol       { get; set; } = 0.5f;
     public bool   CombatDcShowText  { get; set; } = false;
-    public string CombatDcText      { get; set; } = "DIRECT CRITICAL HIT!";
+    public const string DefaultCombatDcText = "DIRECT CRITICAL HIT!";
+    public string CombatDcText      { get; set; } = DefaultCombatDcText;
     // D - Direct Damage
     public bool   CombatDEnabled    { get; set; } = false;
     public string CombatDSound      { get; set; } = "";
     public float  CombatDVol        { get; set; } = 0.5f;
     public bool   CombatDShowText   { get; set; } = false;
-    public string CombatDText       { get; set; } = "Mini crit!";
+    public const string DefaultCombatDText = "Mini crit!";
+    public string CombatDText       { get; set; } = DefaultCombatDText;
     // C - Critical Damage
     public bool   CombatCEnabled    { get; set; } = false;
     public string CombatCSound      { get; set; } = "";
     public float  CombatCVol        { get; set; } = 0.5f;
     public bool   CombatCShowText   { get; set; } = false;
-    public string CombatCText       { get; set; } = "CRITICAL HIT!";
+    public const string DefaultCombatCText = "CRITICAL HIT!";
+    public string CombatCText       { get; set; } = DefaultCombatCText;
     // CHO - Critical Heal (own + own fairy)
     public bool   CombatChoEnabled  { get; set; } = false;
     public string CombatChoSound    { get; set; } = "";
     public float  CombatChoVol      { get; set; } = 0.5f;
     public bool   CombatChoShowText { get; set; } = false;
-    public string CombatChoText     { get; set; } = "CRITICAL HEAL!";
+    public const string DefaultCombatChoText = "CRITICAL HEAL!";
+    public string CombatChoText     { get; set; } = DefaultCombatChoText;
     // CHT - Critical Heal (others + their fairies)
     public bool   CombatChtEnabled  { get; set; } = false;
     public string CombatChtSound    { get; set; } = "";
     public float  CombatChtVol      { get; set; } = 0.5f;
     public bool   CombatChtShowText { get; set; } = false;
-    public string CombatChtText     { get; set; } = "THANK YOUR HEALER!";
+    public const string DefaultCombatChtText = "THANK YOUR HEALER!";
+    public string CombatChtText     { get; set; } = DefaultCombatChtText;
 
     // PvP multikill announcer
     public bool  PvpKillEnabled       { get; set; } = false;
