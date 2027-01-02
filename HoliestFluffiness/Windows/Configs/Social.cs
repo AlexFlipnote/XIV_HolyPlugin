@@ -10,10 +10,37 @@ public partial class ConfigWindow
     {
         BeginSection("Social", "Nearby players, targeting tracker, pats and hugs, commendation sounds, and nameplate tweaks.", filter: true);
 
-        if (BeginFeatureGroup("Nearby players", "A window listing every player around you. Open or close it with the /nearby command.",
+        if (BeginFeatureGroup("Nearby players", "Everyone around you, in a list you open with /nearby and as dots on the map.",
                 configuration.NearbyDtrEnabled, configuration.NearbyHideInCombat, configuration.NearbyHideInDuty,
-                configuration.NearbyFilterAfk, configuration.NearbyFilterLowLevel, configuration.NearbyColorJobs))
+                configuration.NearbyFilterAfk, configuration.NearbyFilterLowLevel, configuration.NearbyColorJobs,
+                configuration.NearbyMinimapFriends, configuration.NearbyMinimapFc, configuration.NearbyMinimapOthers,
+                configuration.NearbyMinimapTargeting, configuration.NearbyBigMapEnabled, configuration.NearbyMinimapHideInCombat))
         {
+            ConfigCheckbox(
+                "Filter AFK players##nearbyafk",
+                configuration.NearbyFilterAfk,
+                v => configuration.NearbyFilterAfk = v,
+                "Leaves players flagged as Away from Keyboard out of the list and off the map.");
+
+            ConfigCheckbox(
+                "Filter low-level players (≤ 3)##nearbylowlevel",
+                configuration.NearbyFilterLowLevel,
+                v => configuration.NearbyFilterLowLevel = v,
+                "Hides level 3 and below characters, usually brand new alts or throwaway characters.");
+
+            ConfigCheckbox(
+                "Debug: add yourself to nearby list##nearbydebugself",
+                configuration.NearbyDebugSelf,
+                v => configuration.NearbyDebugSelf = v);
+            ImGui.SameLine(0, 12);
+            ImGui.BeginDisabled(!configuration.NearbyDebugSelf);
+            var debugSelfAsModes = new[] { "as Normal", "as Friend", "as FC member", "as Party member", "as Targeting you" };
+            ConfigCombo("##nearbydebugselfa", configuration.NearbyDebugSelfAs, debugSelfAsModes,
+                v => configuration.NearbyDebugSelfAs = v, width: 140, padding: false,
+                title: "Nearby: debug self display mode");
+            ImGui.EndDisabled();
+
+            SubsectionLabel("Nearby list");
             ConfigCheckbox(
                 "Show nearby player count in server bar##nearbydtr",
                 configuration.NearbyDtrEnabled,
@@ -33,50 +60,20 @@ public partial class ConfigWindow
                 "Hides the window while you are inside an instanced duty (dungeon, trial, raid, etc.).");
 
             ConfigCheckbox(
-                "Filter AFK players##nearbyafk",
-                configuration.NearbyFilterAfk,
-                v => configuration.NearbyFilterAfk = v,
-                "Leaves players flagged as Away from Keyboard out of the list.");
-
-            ConfigCheckbox(
-                "Filter low-level players (≤ 3)##nearbylowlevel",
-                configuration.NearbyFilterLowLevel,
-                v => configuration.NearbyFilterLowLevel = v,
-                "Hides level 3 and below characters, usually brand new alts or throwaway characters.");
-
-            ConfigCheckbox(
                 "Colour job names by role##nearbycolorjobs",
                 configuration.NearbyColorJobs,
                 v => configuration.NearbyColorJobs = v,
                 "Colours the job column by role: tanks blue, healers green, DPS red, everything else grey.");
 
-            ConfigCheckbox(
-                "Debug: add yourself to nearby list##nearbydebugself",
-                configuration.NearbyDebugSelf,
-                v => configuration.NearbyDebugSelf = v);
-            ImGui.SameLine(0, 12);
-            ImGui.BeginDisabled(!configuration.NearbyDebugSelf);
-            var debugSelfAsModes = new[] { "as Normal", "as Friend", "as FC member", "as Party member", "as Targeting you" };
-            ConfigCombo("##nearbydebugselfa", configuration.NearbyDebugSelfAs, debugSelfAsModes,
-                v => configuration.NearbyDebugSelfAs = v, width: 140, padding: false,
-                title: "Nearby: debug self display mode");
-            ImGui.EndDisabled();
-            EndFeature();
-        }
-
-        if (BeginFeatureGroup("Players on the map",
-                "Dots on the minimap for the people around you. Hover one to see who it is and focus them, click to lock that, same as in the nearby list. Hovering someone in the list highlights them on the map. Only reaches as far as the game loads players. " +
-                "Your party is left out since the game shows them already, and it's always off in PvP.",
-                configuration.NearbyMinimapFriends, configuration.NearbyMinimapFc, configuration.NearbyMinimapOthers,
-                configuration.NearbyMinimapTargeting, configuration.NearbyBigMapEnabled, configuration.NearbyMinimapHideInCombat))
-        {
+            SubsectionLabel("Players on the map",
+                "Dots on the minimap for the people around you. Hover one to see who it is and focus them, click to lock that, same as in the list. Hovering someone in the list highlights them on the map. Only reaches as far as the game loads players. " +
+                "Your party is left out since the game shows them already, and it's always off in PvP.");
             ConfigCheckbox("Show friends##nearbymapfriends", configuration.NearbyMinimapFriends,
                 v => configuration.NearbyMinimapFriends = v);
             ConfigCheckbox("Show FC members##nearbymapfc", configuration.NearbyMinimapFc,
                 v => configuration.NearbyMinimapFc = v);
             ConfigCheckbox("Show everyone else##nearbymapothers", configuration.NearbyMinimapOthers,
-                v => configuration.NearbyMinimapOthers = v,
-                "The AFK and low-level filters from Nearby players count here too.");
+                v => configuration.NearbyMinimapOthers = v);
             ConfigCheckbox("Show people targeting me##nearbymaptargeting", configuration.NearbyMinimapTargeting,
                 v => configuration.NearbyMinimapTargeting = v,
                 "Gives anyone targeting you their own colour, even if they're a friend or FC member. Works without the other groups ticked.");
@@ -90,7 +87,7 @@ public partial class ConfigWindow
             ImGui.EndDisabled();
 
             SubsectionLabel("Colours",
-                "Friend and FC colours are used for both names in the nearby list and dots on the map. Everyone else, targeting me and highlight are only for the map, and so are the sizes.");
+                "Friend and FC colours count for both the list and the map. Party is only for the list, the rest and all the sizes are only for the map.");
 
             SectionRow();
             ConfigColorEdit4("Party##nearbycolparty", configuration.NearbyColParty, v => configuration.NearbyColParty = v,
