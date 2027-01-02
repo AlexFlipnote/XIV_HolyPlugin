@@ -34,7 +34,7 @@ public sealed partial class Plugin
             new("Window", "Ward info", "/wardinfo, or next to the ward list", wardInfoWindow.ShowStandalone,
                 () => wardInfoWindow.IsOpen, () => wardInfoWindow.IsOpen = false, Needs: () => c.WardInfoWindowEnabled ? null : "ward info"),
             new("Window", "New alias", "Adding an alias in the settings", () => p.AliasEdit.Show(null), () => p.AliasEdit.IsOpen, () => p.AliasEdit.IsOpen = false),
-            new("Window", "New address", "Adding an address", () => addressWindow.ShowNew("Mist", 17, 45), () => addressWindow.IsOpen, () => addressWindow.IsOpen = false),
+            new("Window", "New address", "Adding an address", () => addressWindow.ShowNew("Mist", 17, 45), () => addressWindow.IsOpen, () => addressWindow.IsOpen = false, Target: addressWindow),
 
             Popup("Character info", "After logging in", p.LoginInfo, () => p.LoginInfo.SetData("Fluffy Example @ Phantom", "Holy Samples <<Fluff>>",
                 "Just here for the pats", "Mist, Ward 17, Plot 45", "The Goblet, Ward 3, Plot 12", [0, 1, 2, 3, 4])),
@@ -49,9 +49,9 @@ public sealed partial class Plugin
             Popup("Note, one page", "Popping out a note, or entering its duty", notePreviewWindow, () => notePreviewWindow.Show(SampleNotes(1))),
             Popup("Notes, more pages", "A duty with several notes", notePreviewWindow, () => notePreviewWindow.Show(SampleNotes(3))),
 
-            Sample("House reminder", "Houses close to demolition", () => p.HouseReminder.Preview(SampleRisks(3)), () => p.HouseReminder.IsPreview, () => p.HouseReminder.Preview(null)),
-            Sample("House reminder, long list", "More houses than fit", () => p.HouseReminder.Preview(SampleRisks(12)), () => p.HouseReminder.IsPreview, () => p.HouseReminder.Preview(null)),
-            Sample("House reminder, all safe", "Nothing at risk", () => p.HouseReminder.Preview([]), () => p.HouseReminder.IsPreview, () => p.HouseReminder.Preview(null)),
+            Sample("House reminder", "Houses close to demolition", p.HouseReminder, () => p.HouseReminder.Preview(SampleRisks(3)), () => p.HouseReminder.IsPreview, () => p.HouseReminder.Preview(null)),
+            Sample("House reminder, long list", "More houses than fit", p.HouseReminder, () => p.HouseReminder.Preview(SampleRisks(12)), () => p.HouseReminder.IsPreview, () => p.HouseReminder.Preview(null)),
+            Sample("House reminder, all safe", "Nothing at risk", p.HouseReminder, () => p.HouseReminder.Preview([]), () => p.HouseReminder.IsPreview, () => p.HouseReminder.Preview(null)),
 
             Sweep(p.Sweep, "Apartment sweep, running", "While looking for an apartment", new SweepProgress("Shirogane", 12, true, "Checking the building...", 2, 23), null),
             Sweep(p.Sweep, "Apartment sweep, found", "A free room turned up", null, new(ApartmentSweepOutcome.Found, "Shirogane", SampleVacancies, 31, null), canContinue: true),
@@ -60,14 +60,14 @@ public sealed partial class Plugin
             Sweep(p.Sweep, "Apartment sweep, stopped", "Something went wrong", null,
                 new(ApartmentSweepOutcome.Failed, "Shirogane", SampleVacancies, 14, "Could not reach the apartment entrance in time. Try again from the ward's aetheryte."), canContinue: true),
 
-            Sample("Lottery", "Next to a lottery placard", () => p.Lottery.Preview(entered: false), () => p.Lottery.IsPreview, p.Lottery.EndPreview),
-            Sample("Lottery, entered", "Same, after bidding on it", () => p.Lottery.Preview(entered: true), () => p.Lottery.IsPreview, p.Lottery.EndPreview),
-            Sample("Add to addresses", "On top of a house placard", () => p.Estate.Preview(isSaved: false), () => p.Estate.IsPreview, p.Estate.EndPreview),
-            Sample("Add to addresses, saved", "Same, for a saved address", () => p.Estate.Preview(isSaved: true), () => p.Estate.IsPreview, p.Estate.EndPreview),
+            Sample("Lottery", "Next to a lottery placard", p.Lottery, () => p.Lottery.Preview(entered: false), () => p.Lottery.IsPreview, p.Lottery.EndPreview),
+            Sample("Lottery, entered", "Same, after bidding on it", p.Lottery, () => p.Lottery.Preview(entered: true), () => p.Lottery.IsPreview, p.Lottery.EndPreview),
+            Sample("Add to addresses", "On top of a house placard", p.Estate, () => p.Estate.Preview(isSaved: false), () => p.Estate.IsPreview, p.Estate.EndPreview),
+            Sample("Add to addresses, saved", "Same, for a saved address", p.Estate, () => p.Estate.Preview(isSaved: true), () => p.Estate.IsPreview, p.Estate.EndPreview),
 
-            Sample("Bulk run, progress", "During house bids or the updater", p.BulkRun.ShowProgress, () => p.BulkRun.IsRunning, p.BulkRun.Close),
-            Sample("Bulk run, problem", "Paused on something it can't do", p.BulkRun.ShowProblem, () => p.BulkRun.IsRunning, p.BulkRun.Close),
-            Sample("Bulk run, summary", "When a run is done", p.BulkRun.ShowSummary, () => p.BulkRun.Summary != null, p.BulkRun.Close),
+            Sample("Bulk run, progress", "During house bids or the updater", p.BulkRun, p.BulkRun.ShowProgress, () => p.BulkRun.IsShown, p.BulkRun.Close),
+            Sample("Bulk run, problem", "Paused on something it can't do", p.BulkRun, p.BulkRun.ShowProblem, () => p.BulkRun.IsShown, p.BulkRun.Close),
+            Sample("Bulk run, summary", "When a run is done", p.BulkRun, p.BulkRun.ShowSummary, () => p.BulkRun.IsShown, p.BulkRun.Close),
 
             .. Enum.GetValues<RaiseCleanseState>().Select((state, i) => new GalleryEntry("Overlay", $"Raise and cleanse: {RaiseCleanseOverlay.StateNames[i]}", "On the party list",
                 () => (p.RaiseCleanse.DebugEnabled, p.RaiseCleanse.DebugState) = (true, state),
@@ -90,17 +90,17 @@ public sealed partial class Plugin
     }
 
     private static GalleryEntry Win(string name, string when, Window window) =>
-        new("Window", name, when, () => window.IsOpen = true, () => window.IsOpen, () => window.IsOpen = false);
+        new("Window", name, when, () => window.IsOpen = true, () => window.IsOpen, () => window.IsOpen = false, Target: window);
 
     private static GalleryEntry Popup(string name, string when, Window window, Action open) =>
-        new("Popup", name, when, open, () => window.IsOpen, () => window.IsOpen = false);
+        new("Popup", name, when, open, () => window.IsOpen, () => window.IsOpen = false, Target: window);
 
-    private static GalleryEntry Sample(string name, string when, Action open, Func<bool> isOpen, Action close) =>
-        new("Popup", name, when, open, isOpen, close, IsSample: true);
+    private static GalleryEntry Sample(string name, string when, object target, Action open, Func<bool> isOpen, Action close) =>
+        new("Popup", name, when, open, isOpen, close, IsSample: true, Target: target);
 
     private static GalleryEntry Sweep(ApartmentSweepWindow window, string name, string when, SweepProgress? progress,
         ApartmentSweepResult? result, bool canContinue = false) =>
-        Sample(name, when, () => window.Preview(progress, result, canContinue), () => window.IsPreviewing(progress, result), window.EndPreview);
+        Sample(name, when, window, () => window.Preview(progress, result, canContinue), () => window.IsPreviewing(progress, result), window.EndPreview);
 
     private static GalleryEntry Flash(string name, string when, Action play, Func<bool> isOn, string setting) =>
         new("Overlay", name, when, play, Needs: () => isOn() ? null : setting);

@@ -10,6 +10,8 @@ internal sealed class PreviewBulkRun : BulkRun
     private bool running;
     private bool paused;
 
+    public bool IsShown => running || Summary != null;
+
     public override bool IsRunning => running;
     public override bool IsPaused  => paused;
     public override int  Total     => 8;
@@ -77,7 +79,7 @@ internal sealed class BulkRunPreviewWindow : HfPopupWindow
         RespectCloseHotkey = false;
     }
 
-    public override void PreOpenCheck() => IsOpen = run.IsRunning || run.Summary != null;
+    public override void PreOpenCheck() => IsOpen = run.IsShown;
 
     protected override void DrawContent()
     {

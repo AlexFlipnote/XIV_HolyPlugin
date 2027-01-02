@@ -5,9 +5,9 @@ using Dalamud.Interface;
 
 namespace HoliestFluffiness.Windows;
 
-// Close is null for things that go away by themselves. Needs says which setting has to be on first, null when it's fine.
+// Close is null for things that go away by themselves. Target is what the entry opens, several can share one. Needs says which setting has to be on first, null when it's fine.
 internal sealed record GalleryEntry(string Kind, string Name, string When, Action Open,
-    Func<bool>? IsOpen = null, Action? Close = null, Func<string?>? Needs = null, bool IsSample = false)
+    Func<bool>? IsOpen = null, Action? Close = null, Func<string?>? Needs = null, bool IsSample = false, object? Target = null)
 {
     public int Order { get; set; }
 }
@@ -17,6 +17,8 @@ internal sealed record GalleryEntry(string Kind, string Name, string When, Actio
 public sealed partial class ProcessMonitorWindow
 {
     private List<GalleryEntry> gallery = [];
+    // Which entry each shared window is showing, or all of its rows would turn into an X
+    private readonly Dictionary<object, GalleryEntry> galleryShown = [];
     private string gallerySearch = "";
     private List<TableColumn<GalleryEntry>>? galleryColumns;
 
@@ -54,7 +56,7 @@ public sealed partial class ProcessMonitorWindow
             new("Kind", 0, ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.DefaultSort, 80f, e => e.Kind, e => Ui.DimmedText(e.Kind)),
             new("Name", 1, ImGuiTableColumnFlags.WidthStretch, 1f, e => e.Name, e => Ui.GoldText(e.Name)),
             new("When it shows", 2, ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.NoSort, 1.6f, null, DrawGalleryWhen),
-            new("##open", 3, ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoSort, 52f, null, DrawGalleryOpen),
+            new("##open", 3, ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoSort, 32f, null, DrawGalleryOpen),
         ];
 
         var filter = gallerySearch.Trim();
@@ -71,14 +73,22 @@ public sealed partial class ProcessMonitorWindow
         else ImGui.TextUnformatted(e.When);
     }
 
-    private static void DrawGalleryOpen(GalleryEntry e)
+    private bool IsShown(GalleryEntry e) =>
+        e.IsOpen?.Invoke() == true && (e.Target == null || !galleryShown.TryGetValue(e.Target, out var shown) || shown == e);
+
+    private void DrawGalleryOpen(GalleryEntry e)
     {
         if (e.Needs?.Invoke() != null) return;
 
         var id = $"hfgallery{e.Order}";
-        if (Widgets.RowIcon(id, e.Close == null ? FontAwesomeIcon.Play : FontAwesomeIcon.Eye, "Show")) e.Open();
-        if (e.Close == null || e.IsOpen?.Invoke() != true) return;
-        ImGui.SameLine(0, 2f);
-        if (Widgets.RowIcon($"{id}x", FontAwesomeIcon.Times, "Close", Theme.ColRed)) e.Close();
+        if (e.Close != null && IsShown(e))
+        {
+            if (Widgets.RowIcon(id, FontAwesomeIcon.Times, "Close", Theme.ColRed)) e.Close();
+        }
+        else if (Widgets.RowIcon(id, e.Close == null ? FontAwesomeIcon.Play : FontAwesomeIcon.Eye, "Show"))
+        {
+            e.Open();
+            if (e.Target != null) galleryShown[e.Target] = e;
+        }
     }
 }
