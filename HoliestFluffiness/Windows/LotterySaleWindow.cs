@@ -68,7 +68,7 @@ public sealed class LotterySaleWindow : HfWindow
     // Parsing is expensive. A new placard parses at once; an open one rechecks 4x a second since price and size arrive late.
     private readonly AddonPoller poller = new(250);
 
-    private protected override UiScope PushFrameStyle() => Styles.WindowTheme();
+    private protected override UiScope PushFrameStyle() => Styles.WindowTheme().PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding);
 
     protected override unsafe void BeforeBegin()
     {
@@ -139,32 +139,23 @@ public sealed class LotterySaleWindow : HfWindow
     {
         if (sale == null) return;
 
-        Ui.GoldText($"{sale.District} W{sale.Ward} P{sale.Plot}");
-        if (!string.IsNullOrEmpty(world))
-        {
-            ImGui.SameLine();
-            Ui.DimmedText(world);
-        }
-
-        ImGui.Separator();
-
-        ImGui.TextUnformatted($"Currently {sale.Entries} {(sale.Entries == 1 ? "entry" : "entries")}");
+        Ui.Title($"{sale.District} W{sale.Ward} P{sale.Plot}");
+        if (!string.IsNullOrEmpty(world)) Ui.DimmedText(world);
+        ImGui.Dummy(new Vector2(0, 2));
 
         // An entered player is already part of the participant count; otherwise entering adds one.
-        var pool = ownBid != null ? Math.Max(sale.Entries, 1) : sale.Entries + 1;
+        var pool   = ownBid != null ? Math.Max(sale.Entries, 1) : sale.Entries + 1;
         var chance = 100.0 / pool;
-        if (ownBid != null)
-        {
-            Ui.GreenText($"Entered (#{ownBid.BidNumber}, {(ownBid.BidType == BidType.FC ? "FC" : "Private")})");
-            ImGui.TextUnformatted($"Chance of winning: {FormatChance(chance)}");
-        }
-        else
-        {
-            ImGui.TextUnformatted($"Chance if you enter: {FormatChance(chance)}");
-        }
-        Ui.DimmedText($"1 in {pool}");
+        var tileW  = (ImGui.GetContentRegionAvail().X - ImGui.GetStyle().ItemSpacing.X) / 2f;
+        Widgets.Tile(sale.Entries.ToString(), sale.Entries == 1 ? "entry" : "entries", tileW);
+        ImGui.SameLine();
+        Widgets.Tile(FormatChance(chance), ownBid != null ? "chance to win" : "if you enter", tileW);
+        Ui.TooltipOnHover($"1 in {pool}");
 
-        ImGui.Dummy(new Vector2(0, 4));
+        if (ownBid != null)
+            Ui.GreenText($"Entered (#{ownBid.BidNumber}, {(ownBid.BidType == BidType.FC ? "FC" : "Private")})");
+
+        ImGui.Dummy(new Vector2(0, 2));
 
         if (sale.Size  != null) Row("Size",  sale.Size);
         if (sale.Price != null) Row("Price", $"{sale.Price} gil");
@@ -182,7 +173,7 @@ public sealed class LotterySaleWindow : HfWindow
         var bottomY = ImGui.GetWindowHeight() - buttonHeight - ImGui.GetStyle().WindowPadding.Y;
         if (ImGui.GetCursorPosY() < bottomY) ImGui.SetCursorPosY(bottomY);
 
-        using (Styles.GoldButton())
+        using (Styles.PrimaryButton())
         {
             if (ImGui.Button("Copy sale##hflotterycopy", new Vector2(-1, 0)))
             {
@@ -207,7 +198,7 @@ public sealed class LotterySaleWindow : HfWindow
 
     private static void Row(string label, string value)
     {
-        Ui.DimmedText($"{label}:");
+        Ui.DimmedText(label);
         ImGui.SameLine(60f * ImGuiHelpers.GlobalScale);
         ImGui.TextUnformatted(value);
     }

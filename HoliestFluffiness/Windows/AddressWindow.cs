@@ -112,7 +112,7 @@ public sealed class AddressWindow : HfThemedWindow
 
         if (addresses.Count == 0)
         {
-            DrawEmptyState(listH);
+            Ui.EmptyState("##addressesempty", "No addresses yet.", listH);
             return;
         }
 
@@ -155,24 +155,12 @@ public sealed class AddressWindow : HfThemedWindow
             }),
     ];
 
-    // Reserves the same height the table would have used, so the footer never shifts
-    private static void DrawEmptyState(float height)
-    {
-        ImGui.BeginChild("##addressesempty", new Vector2(0, height));
-        const string text = "No addresses yet.";
-        var avail = ImGui.GetContentRegionAvail();
-        var size  = ImGui.CalcTextSize(text);
-        ImGui.SetCursorPos(new Vector2(Math.Max(0, (avail.X - size.X) / 2f), Math.Max(0, (avail.Y - size.Y) / 2f)));
-        Ui.DimmedText(text);
-        ImGui.EndChild();
-    }
-
     private void DrawFooter()
     {
         const float margin = 8f;
 
         ImGui.SetCursorPosX(margin);
-        using (Styles.GoldButton())
+        using (Styles.PrimaryButton())
         {
             if (ImGui.Button("New Address")) OpenForm(null, "", Districts[0], 1, 1);
         }
@@ -184,13 +172,13 @@ public sealed class AddressWindow : HfThemedWindow
 
     private void DrawForm()
     {
-        Ui.GoldText(editingId == null ? "New Address" : "Edit Address");
-        ImGui.Separator();
-        ImGui.Spacing();
+        Ui.Title(editingId == null ? "New Address" : "Edit Address");
 
         Ui.DimmedText("Name");
         ImGui.SetNextItemWidth(-1);
-        var submit = ImGui.InputTextWithHint("##addrname", "e.g. Home", ref name, 64, ImGuiInputTextFlags.EnterReturnsTrue);
+        bool submit;
+        using (Styles.SearchInput())
+            submit = ImGui.InputTextWithHint("##addrname", "e.g. Home", ref name, 64, ImGuiInputTextFlags.EnterReturnsTrue);
 
         Ui.DimmedText("District");
         ImGui.SetNextItemWidth(-1);
@@ -226,7 +214,7 @@ public sealed class AddressWindow : HfThemedWindow
         }
 
         ImGui.Spacing();
-        using (Styles.GoldButton())
+        using (Styles.PrimaryButton())
             submit |= ImGui.Button(editingId == null ? "Add##addrsave" : "Save##addrsave", new Vector2(UiConst.DialogButtonWidth, 0));
         ImGui.SameLine();
         using (Styles.GreyButton())

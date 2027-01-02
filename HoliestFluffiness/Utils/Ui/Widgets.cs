@@ -95,6 +95,22 @@ internal static class Widgets
         OverlayDraw.DrawTextShadowed(ImGui.GetWindowDrawList(), label, pos + (size - ImGui.CalcTextSize(label)) / 2f, 2);
     }
 
+    // A big number over what it means, in a sunken box
+    internal static void Tile(string value, string label, float width)
+    {
+        float valueH;
+        using (Ui.TitleFont?.Push()) valueH = ImGui.GetTextLineHeight();
+        ImGui.Dummy(new Vector2(width, valueH + ImGui.GetTextLineHeight() + 12f));
+
+        var min = ImGui.GetItemRectMin();
+        var max = ImGui.GetItemRectMax();
+        var dl  = ImGui.GetWindowDrawList();
+        dl.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Fade(Theme.ColWell)), UiConst.Rounding);
+        using (Ui.TitleFont?.Push())
+            dl.AddText(new Vector2(min.X + (width - ImGui.CalcTextSize(value).X) / 2f, min.Y + 5f), ImGui.GetColorU32(Theme.ColGold), value);
+        dl.AddText(new Vector2(min.X + (width - ImGui.CalcTextSize(label).X) / 2f, min.Y + 6f + valueH), ImGui.GetColorU32(Theme.ColWhiteDim), label);
+    }
+
     // The background of a list entry and its click area in one. What's drawn on it goes through the draw list,
     // so clicks always land on the card.
     internal static bool Card(string id, float height, bool selected, out Vector2 min, out Vector2 max)

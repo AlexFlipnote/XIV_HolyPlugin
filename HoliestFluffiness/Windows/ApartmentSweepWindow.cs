@@ -32,18 +32,17 @@ public sealed class ApartmentSweepWindow : HfPopupWindow
 
     private void DrawProgress()
     {
-        Ui.GoldText($"Searching {handler.District} for a vacant apartment");
-        ImGui.Dummy(new Vector2(0, 4));
+        Ui.Title("Looking for an apartment");
 
         var division = handler.CurrentIsSubdivision ? "subdivision" : "main";
-        ImGui.TextUnformatted($"Ward {handler.CurrentWard}, {division}");
+        ImGui.TextUnformatted($"{handler.District}, ward {handler.CurrentWard}, {division}");
         Ui.DimmedText(handler.Status);
         if (handler.FoundCount > 0)
             Ui.DimmedText($"Found so far: {handler.FoundCount}");
         ImGui.Dummy(new Vector2(0, 4));
 
         var done = handler.BuildingIndex;
-        ImGui.ProgressBar((float)done / ApartmentSweepHandler.BuildingCount, new Vector2(ContentWidth, 0),
+        Widgets.Bar((float)done / ApartmentSweepHandler.BuildingCount, new Vector2(ContentWidth, ImGui.GetFrameHeight()),
             $"{done}/{ApartmentSweepHandler.BuildingCount}");
         ImGui.Dummy(new Vector2(0, 4));
 
@@ -57,8 +56,7 @@ public sealed class ApartmentSweepWindow : HfPopupWindow
         {
             case ApartmentSweepOutcome.Found:
                 var latest = result.Found[^1];
-                Ui.GoldText("Vacant apartment found!");
-                ImGui.Dummy(new Vector2(0, 4));
+                Ui.Title("Vacant apartment found!");
                 ImGui.TextUnformatted($"{result.District}, {Describe(latest)}");
                 Ui.DimmedText(latest.Vacant > 1
                     ? $"{latest.Vacant} rooms free, the first is room {latest.Room}."
@@ -69,8 +67,7 @@ public sealed class ApartmentSweepWindow : HfPopupWindow
                 break;
 
             case ApartmentSweepOutcome.Exhausted:
-                Ui.GoldText(result.Found.Count == 0 ? "No vacant apartments" : "Apartment sweep finished");
-                ImGui.Dummy(new Vector2(0, 4));
+                Ui.Title(result.Found.Count == 0 ? "No vacant apartments" : "Apartment sweep finished");
                 if (result.Found.Count == 0)
                     Ui.DimmedText($"Every building in {result.District} is full.");
                 else
@@ -78,8 +75,7 @@ public sealed class ApartmentSweepWindow : HfPopupWindow
                 break;
 
             default:
-                Ui.GoldText("Apartment sweep stopped");
-                ImGui.Dummy(new Vector2(0, 4));
+                Ui.Title("Apartment sweep stopped");
                 ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ContentWidth);
                 Ui.DimmedTextWrapped(result.Error ?? "Unknown error.");
                 ImGui.PopTextWrapPos();
@@ -107,7 +103,7 @@ public sealed class ApartmentSweepWindow : HfPopupWindow
             ImGui.SameLine();
         }
 
-        using (Styles.GoldButton())
+        using (Styles.PrimaryButton())
         {
             if (ImGui.Button("OK", new Vector2(btnW, 0)))
                 handler.ClearResult();

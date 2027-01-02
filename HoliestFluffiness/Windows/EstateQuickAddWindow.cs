@@ -16,7 +16,6 @@ public sealed class EstateQuickAddWindow : HfWindow
     private readonly Action<string, int, int> onAdd;
     private readonly Action<int> onEdit;
 
-
     private sealed record EstatePlot(string District, int Ward, int Plot);
 
     private EstatePlot? plot;
@@ -47,7 +46,7 @@ public sealed class EstateQuickAddWindow : HfWindow
     private bool Enabled =>
         config.AddressesEnabled && config.AddressQuickAddEnabled;
 
-    private protected override UiScope PushFrameStyle() => Styles.WindowTheme();
+    private protected override UiScope PushFrameStyle() => Styles.WindowTheme().PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding);
 
     protected override unsafe void BeforeBegin()
     {
@@ -102,7 +101,7 @@ public sealed class EstateQuickAddWindow : HfWindow
             return;
         }
 
-        using (Styles.GreenButton())
+        using (Styles.PrimaryButton())
         {
             if (ImGui.Button("Add to addresses##hfestatequickadd"))
                 onAdd(plot.District, plot.Ward, plot.Plot);

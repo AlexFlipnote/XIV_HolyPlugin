@@ -26,6 +26,7 @@ public sealed class WardInfoWindow : HfWindow
     private readonly Action<string?> openPlacard;
 
     private const float WindowWidth = 430f;
+    private const string NoWards = "No wards recorded yet, browse wards or press Sweep.";
 
     private readonly SearchBox search = new("wardinfosearch");
     // "ward 5", "w5", "plot 12" and "p12" are one term each; anything else splits on spaces and commas
@@ -91,7 +92,7 @@ public sealed class WardInfoWindow : HfWindow
         if (config.WardInfoWindowEnabled) standaloneOpen = true;
     }
 
-    private protected override UiScope PushFrameStyle() => Styles.WindowTheme();
+    private protected override UiScope PushFrameStyle() => Styles.WindowTheme().PushStyle(ImGuiStyleVar.FrameRounding, UiConst.Rounding);
 
     protected override unsafe void BeforeBegin()
     {
@@ -173,8 +174,7 @@ public sealed class WardInfoWindow : HfWindow
 
             if (!showAll && current == null)
             {
-                ImGui.Dummy(new Vector2(0, 12));
-                Ui.DimmedText("No wards recorded yet - browse wards or press Sweep.");
+                Ui.EmptyState("##wardinfoempty", NoWards, ImGui.GetContentRegionAvail().Y);
                 return;
             }
 
@@ -205,8 +205,7 @@ public sealed class WardInfoWindow : HfWindow
 
             if (rowsBuf.Count == 0)
             {
-                ImGui.Dummy(new Vector2(0, 12));
-                Ui.DimmedText("No wards recorded yet - browse wards or press Sweep.");
+                Ui.EmptyState("##wardinfoempty", NoWards, ImGui.GetContentRegionAvail().Y);
                 return;
             }
 
@@ -248,9 +247,9 @@ public sealed class WardInfoWindow : HfWindow
     // No captured count; it shares its row with the Sweep button.
     private void DrawHeader(LandIdent? current)
     {
-        ImGui.TextUnformatted(current == null
-            ? "Not browsing a residential ward yet."
-            : DistrictLabel(current.WorldId, current.TerritoryTypeId));
+        ImGui.AlignTextToFramePadding();
+        if (current == null) Ui.DimmedText("Not browsing a residential ward yet.");
+        else Ui.GoldText(DistrictLabel(current.WorldId, current.TerritoryTypeId));
     }
 
     // Standalone ward picker. `reserveWidth` leaves room for the Sweep-all button, which the caller draws
@@ -262,7 +261,8 @@ public sealed class WardInfoWindow : HfWindow
 
         if (districts.Count == 0)
         {
-            ImGui.TextUnformatted("Not browsing a residential ward yet.");
+            ImGui.AlignTextToFramePadding();
+            Ui.DimmedText("Not browsing a residential ward yet.");
             return;
         }
 
@@ -272,6 +272,7 @@ public sealed class WardInfoWindow : HfWindow
             : current != null ? DistrictLabel(current.WorldId, current.TerritoryTypeId) : "Select district...";
 
         ImGui.SetNextItemWidth(dropdownWidth);
+        using var style = Styles.GoldCombo();
         if (ImGui.BeginCombo("##wardinfodistrict", currentLabel))
         {
             if (ImGui.Selectable("All indexes##wardinfoallindexes", allIndexesSelected))
@@ -375,10 +376,10 @@ public sealed class WardInfoWindow : HfWindow
 
     private void DrawHideOwnedButton()
     {
-        var label = hideOwned ? "Show all##wardinfohideowned" : "Hide owned##wardinfohideowned";
-        using (ImRaii.PushColor(ImGuiCol.Button,        Theme.ColGoldSub).Push(ImGuiCol.ButtonHovered, Theme.ColGoldMid).Push(ImGuiCol.ButtonActive,  Theme.ColGold).Push(ImGuiCol.Text,          Theme.ColGold))
+        // Gold while it's hiding something
+        using (hideOwned ? Styles.GoldButton() : Styles.GreyButton())
         {
-            if (ImGui.Button(label))
+            if (ImGui.Button("Hide owned##wardinfohideowned"))
                 hideOwned = !hideOwned;
         }
     }
@@ -395,8 +396,10 @@ public sealed class WardInfoWindow : HfWindow
         };
 
         ImGui.SetNextItemWidth(100);
+        using var style = Styles.GoldCombo();
         if (ImGui.BeginCombo("##wardinfotenantfilter", preview))
         {
+            using var boxes = Styles.GoldCheckbox();
             ImGui.Checkbox("Unrestricted##wardinfotenantunrestricted", ref showUnrestricted);
             ImGui.Checkbox("FC##wardinfotenantfc",                     ref showFcOnly);
             ImGui.Checkbox("Private##wardinfotenantprivate",           ref showPrivateOnly);
@@ -416,8 +419,10 @@ public sealed class WardInfoWindow : HfWindow
         };
 
         ImGui.SetNextItemWidth(100);
+        using var style = Styles.GoldCombo();
         if (ImGui.BeginCombo("##wardinfoplotsubset", preview))
         {
+            using var boxes = Styles.GoldCheckbox();
             ImGui.Checkbox("Main##wardinfoplotmain",               ref showMainPlots);
             ImGui.Checkbox("Subdivision##wardinfoplotsubdivision", ref showSubdivisionPlots);
             ImGui.EndCombo();
@@ -436,8 +441,10 @@ public sealed class WardInfoWindow : HfWindow
         };
 
         ImGui.SetNextItemWidth(90);
+        using var style = Styles.GoldCombo();
         if (ImGui.BeginCombo("##wardinfosizefilter", preview))
         {
+            using var boxes = Styles.GoldCheckbox();
             ImGui.Checkbox("Small##wardinfosizesmall",   ref showSmall);
             ImGui.Checkbox("Medium##wardinfosizemedium", ref showMedium);
             ImGui.Checkbox("Large##wardinfosizelarge",   ref showLarge);
@@ -527,7 +534,7 @@ public sealed class WardInfoWindow : HfWindow
         if (!handler.HasAutoSweepDistricts)
         {
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                Ui.Tooltip("Pick the districts to check under Settings > Indicators first.");
+                Ui.Tooltip("Pick the districts to check under Settings > Housing first.");
         }
         else if (ImGui.IsItemHovered())
             Ui.Tooltip("Teleports to each housing district's gateway aetheryte, opens its ward menu, and sweeps it - repeating until every district is done.\nRuns unattended once started; press Cancel to stop early.");
