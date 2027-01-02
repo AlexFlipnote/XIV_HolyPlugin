@@ -253,7 +253,7 @@ public sealed class NearbyWindow : HfThemedWindow
 
     private void DrawFooter()
     {
-        const string historyLabel  = "Target History";
+        const string historyLabel  = "History";
         const float  margin        = 8f;
         var showHistory = config.NearbyShowTargeters;
 
@@ -273,7 +273,7 @@ public sealed class NearbyWindow : HfThemedWindow
             using (historyOpen ? Styles.PrimaryButton() : hasActive ? Styles.GoldButton() : Styles.GreyButton())
             using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 4f))
             {
-                if (Widgets.Button(FontAwesomeIcon.Crosshairs, historyLabel))
+                if (Widgets.Button(FontAwesomeIcon.History, historyLabel))
                     ToggleHistory();
             }
         }
